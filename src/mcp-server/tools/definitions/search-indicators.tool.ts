@@ -15,6 +15,7 @@ import {
   getCatalogService,
   seriesOfIndicator,
 } from '@/services/sdg/catalog.js';
+import { listOf } from '@/services/sdg/english.js';
 import { bundledIndicator, findIndicator, findTarget } from '@/services/sdg/framework.js';
 import {
   getSearchIndex,
@@ -103,11 +104,14 @@ export const searchIndicatorsTool = tool('sdg_search_indicators', {
       .default(0)
       .describe('Indicators to skip. Send next_offset here.'),
   }),
+  inputAliases: { topic: 'query' },
   output: z.object({
     indicators: z
       .array(indicatorSchema)
       .describe('Best match first. In numeric order without a query, or for a goal or target.'),
-    unmatched_words: z.array(z.string()).describe('Words of the query that no indicator matches.'),
+    unmatched_words: z
+      .array(z.string())
+      .describe('Words of the query that none of the indicators found is about.'),
     total: z.number().int().describe('Indicators that match, on all pages.'),
     next_offset: z.number().int().optional().describe('Present while more indicators remain.'),
   }),
@@ -250,7 +254,7 @@ export const searchIndicatorsTool = tool('sdg_search_indicators', {
     const text = [
       `${indicators.length} of ${total} indicators.${more}`,
       ...(unmatched_words.length > 0
-        ? [`Words no indicator matches: ${escapeMarkdownInline(unmatched_words.join(', '))}`]
+        ? [`Words nothing here is about: ${escapeMarkdownInline(unmatched_words.join(', '))}`]
         : []),
       ...blocks,
     ];
@@ -329,9 +333,6 @@ function missNotice(form: QueryForm): string | undefined {
     ? `${missing} Goal ${goal} has the targets ${listOf(targets.map((row) => row.target))}.`
     : `${missing} The goals run from 1 to 17.`;
 }
-
-const listFormat = new Intl.ListFormat('en');
-const listOf = (names: readonly string[]): string => listFormat.format(names);
 
 const goalsOf = (hits: readonly Hit[]): string => {
   const goals = [...new Set(hits.map(({ row }) => String(row.goal)))];

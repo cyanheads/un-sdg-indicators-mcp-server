@@ -279,13 +279,46 @@ describe('the words of a question', () => {
     expect(index.search('which countries?').words).toEqual(['countries']);
   });
 
-  it('keeps "rate", "share" and "number"', () => {
-    expect(index.search('the number of teachers and their share').words).toEqual([
-      'number',
-      'teachers',
-      'share',
-    ]);
+  it.each([
+    ['the number of teachers and their share', ['teachers']],
+    ['percentage of people in poverty', ['poverty']],
+    ['total CO2 emissions', ['CO2', 'emissions']],
+    ['current level of corruption', ['corruption']],
+  ])('leaves out the form of a figure in "%s"', (query, words) => {
+    expect(index.search(query).words).toEqual(words);
+  });
+
+  it('searches for "rate" only where a title has it beside the whole subject', () => {
     expect(index.search('suicide rate').words).toEqual(['suicide', 'rate']);
+    expect(numbersOf(index.search('suicide rate'))[0]).toBe('3.4.2');
+
+    expect(index.search('obesity rate').words).toEqual(['obesity']);
+    expect(numbersOf(index.search('obesity rate'))).toEqual(['2.2.2']);
+    expect(index.search('rate').words).toEqual(['rate']);
+  });
+
+  it('does not find an unrelated indicator that shares only the word for the measure', () => {
+    const doctors = index.search('doctors per capita');
+    expect(numbersOf(doctors)).toEqual(['3.c.1']);
+    // Said, because the figures found are not per person for every subject.
+    expect(doctors.words).toEqual(['doctors', 'capita']);
+    expect(doctors.unmatchedWords).toEqual(['capita']);
+    expect(doctors.matches[0]?.matchedWords).toEqual(['doctors']);
+    expect(index.respell('doctors per capita')).toBeUndefined();
+
+    expect(numbersOf(index.search('poverty rate'))).not.toContain('3.2.2');
+    // 16.10.1 is on "verified cases of killing".
+    expect(numbersOf(index.search('malaria cases'))[0]).toBe('3.3.3');
+  });
+
+  it('takes "population" for a subject only where a title has it beside the others', () => {
+    const online = index.search('percentage of population using the internet');
+    expect(numbersOf(online)[0]).toBe('17.8.1');
+    expect(online.unmatchedWords).toEqual(['population']);
+
+    const growth = index.search('population growth');
+    expect(numbersOf(growth)[0]).toBe('11.3.1');
+    expect(growth.unmatchedWords).toEqual([]);
   });
 
   it('counts a word once, in whatever form it is repeated', () => {
@@ -369,9 +402,29 @@ describe('one word, however it is typed', () => {
 
 describe('everyday words for what the source calls something else', () => {
   it('says that a match rests on another wording', () => {
-    expect(numbersOf(index.search('domestic violence')).slice(0, 3)).toContain('5.2.1');
+    // 5.2.2 is on persons other than a partner.
+    expect(numbersOf(index.search('domestic violence')).slice(0, 2)).toEqual(['5.2.1', '5.2.2']);
+    expect(numbersOf(index.search('child mortality'))[0]).toBe('3.2.1');
+    expect(numbersOf(index.search('poverty headcount ratio'))[0]).toBe('1.1.1');
+    expect(numbersOf(index.search('GDP per capita'))[0]).toBe('8.1.1');
     expect(matchOf('domestic violence', '5.2.1').matchedOn).toContain('synonym');
     expect(matchOf('malaria', '3.3.3').matchedOn).not.toContain('synonym');
+  });
+
+  it.each([
+    // 5.1.1 has a series on laws, "Area 2: violence against women".
+    ['violence against women', '5.2.1'],
+    // 8.2.1 is per employed person.
+    ['GDP per person', '8.1.1'],
+    // One series of 2.4.1 is on farm land with a desirable level of food security.
+    ['food security', '2.1.2'],
+    // 17.19.2 counts countries with birth registration data.
+    ['birth registration', '16.9.1'],
+    ['partner violence', '5.2.1'],
+    ['early childhood education', '4.2.2'],
+    ['out of pocket health spending', '3.8.2'],
+  ])('puts what the source calls "%s" before a title with those words: %s', (query, right) => {
+    expect(numbersOf(index.search(query))[0]).toBe(right);
   });
 
   it('does not count a word of an idiom as the word itself', () => {
@@ -409,6 +462,120 @@ describe('everyday words for what the source calls something else', () => {
   );
 });
 
+describe('an amount of dollars per day', () => {
+  /** With a published title that has "per day", which the catalogue of these tests leaves out. */
+  let full: SearchIndex;
+  beforeAll(() => {
+    const marine = makeSeries(
+      'EN_MAR_COEUPO',
+      'Indicator for Coastal Eutrophication Potential (ICEP) (kilograms of carbon from algae biomass per sq. km. of river basin area per day)',
+      '14.1.1',
+    );
+    full = getSearchIndex(withSeries(catalog, [...catalog.series.values(), marine]));
+  });
+
+  // Its ways of writing are tested in daily-amount.test.ts. One for each way it reaches the index.
+  it.each([
+    '$2.15 a day',
+    '$3.00 per day',
+    '$2,15/day',
+    'US $1.90 daily',
+    'PPP$2.15 per person per day',
+    '$2.15 a day (2017 PPP)',
+    '2.15 dollars a day',
+    '2.15 dollars per day',
+    'dollar per day',
+    'dollars each day',
+    '$2.15\u{A0}a  day',
+  ])('is the international poverty line: %s', (amount) => {
+    for (const query of [
+      amount,
+      `less than ${amount}`,
+      `people living on less than ${amount}`,
+      `below ${amount} in rural areas`,
+    ]) {
+      const result = full.search(query);
+      expect([query, numbersOf(result)[0]]).toEqual([query, '1.1.1']);
+      expect(result.unmatchedWords).toEqual([]);
+    }
+  });
+
+  it('is one word, as typed', () => {
+    const { matches, words } = full.search('malaria $2.15 per person per day in Kenya');
+    expect(words).toEqual(['malaria', '$2.15 per person per day', 'Kenya']);
+    const line = matches.find(({ indicator }) => indicator === '1.1.1');
+    expect(line).toMatchObject({ matchedWords: ['$2.15 per person per day'] });
+    expect(line?.matchedOn).toContain('synonym');
+    expect(line?.matchedSeries).toEqual(new Set(['SI_POV_DAY1', 'SI_POV_EMP1']));
+    expect(numbersOf(full.search('$2.15 per day'))).toEqual(['1.1.1']);
+    expect(numbersOf(full.search('$2.15 per hour of the day'))[0]).toBe('14.1.1');
+  });
+
+  it.each([
+    'children living on less than $2.15 a day',
+    'elderly on $2.15 a day',
+    'disabled people under $2 a day',
+    'employed people under $2.15 a day',
+    'income below $2.15 a day',
+    'people who earn less than $2.15 a day',
+    'farm workers earning under $3 a day',
+    'earn less than a dollar a day',
+    'earning less than 2 dollars a day',
+    'families spending less than $2.15 a day',
+  ])('as a limit comes before whoever the query is about: %s', (query) => {
+    expect(numbersOf(full.search(query))[0]).toBe('1.1.1');
+  });
+
+  it.each([
+    ['pension of $2 a day', '1.3.1'],
+    ['healthy diet $3.54 a day', '2.2.4'],
+    ['hunger $2 a day', '2.1.1'],
+    ['$10 a day child care', '4.2.2'],
+  ])('without a limit leaves the first place to what it is the price of: %s', (query, right) => {
+    const found = numbersOf(full.search(query));
+    expect(found[0]).toBe(right);
+    expect(found).toContain('1.1.1');
+  });
+
+  it.each([
+    ['cost of a healthy diet less than $4 a day', '2.2.4'],
+    ['healthy diet costing under $4 a day', '2.2.4'],
+    ['remittance fees under $5 a day', '10.c.1'],
+    ['electricity costs below $1 a day', '7.1.1'],
+  ])('as a limit is still a price beside a word for one: %s', (query, right) => {
+    const found = numbersOf(full.search(query));
+    expect(found[0]).toBe(right);
+    expect(found).toContain('1.1.1');
+  });
+
+  it.each([
+    'wage of $15 a day',
+    'wage of 15 dollars a day',
+    'earnings $10 a day',
+    'salary under $10 a day',
+    'paid less than $5 a day',
+    'minimum wage below $15 a day',
+    'income from work $10 a day',
+  ])('is pay beside a word for pay: %s', (query) => {
+    expect(numbersOf(full.search(query))[0]).toBe('8.5.1');
+  });
+
+  it.each([
+    'extreme poverty $2.15 a day',
+    'poverty wages under $2.15 a day',
+    'poor people earning less than $2.15 a day',
+    'low paid workers on $2.15 a day',
+    'working poor paid less than $2.15 a day',
+  ])('is the line beside a word for poverty, whatever else is there: %s', (query) => {
+    expect(numbersOf(full.search(query))[0]).toBe('1.1.1');
+  });
+
+  it('is kept as typed when another word is spelt anew', () => {
+    expect(full.respell('povrty $2.15 a day')).toBe('poverty $2.15 a day');
+    expect(full.respell('poverty $2.15 a day')).toBeUndefined();
+  });
+});
+
 describe('the order of the matches', () => {
   it('puts a title of the indicator before the texts of its target and goal', () => {
     const { matches } = index.search('malaria');
@@ -424,6 +591,34 @@ describe('the order of the matches', () => {
       expect.arrayContaining(['indicator', 'series', 'target']),
     );
     expect(matches[1]?.matchedOn).toEqual(['target']);
+  });
+
+  it('puts the indicator whose title is the query first, for every published title', () => {
+    const lost = [...catalog.series.values()].filter(
+      ({ indicators, state, title }) =>
+        state === 'published' &&
+        title !== null &&
+        indicators.length > 0 &&
+        !indicators.includes(numbersOf(index.search(title))[0] ?? ''),
+    );
+    expect(codesOf(lost)).toEqual([]);
+    // 15.4.2 is on "degraded mountain land", the shorter title.
+    expect(
+      numbersOf(index.search('Proportion of land that is degraded over total land area'))[0],
+    ).toBe('15.3.1');
+  });
+
+  it.each([
+    ['education', ['4.1.2', '4.3.1', '4.5.1']],
+    ['water', ['6.1.1', '6.2.1', '6.3.2']],
+    ['gender equality', ['5.1.1', '5.c.1']],
+  ])('puts the indicators of the goal named for "%s" first, in their order', (subject, first) => {
+    expect(numbersOf(index.search(subject)).slice(0, first.length)).toEqual(first);
+  });
+
+  it('starts a search for health with the health of people, not with the capacity of the system', () => {
+    // Goal 3 says "healthy lives".
+    expect(numbersOf(index.search('health')).slice(0, 3)).toEqual(['3.1.2', '3.8.1', '3.8.2']);
   });
 
   it('puts an indicator with more of the words first', () => {
@@ -472,8 +667,8 @@ describe('the order of the matches', () => {
   });
 
   it('prefers a rare word to a common one', () => {
-    // Dozens of titles have "population", some of them short. One has "poisoning".
-    const found = numbersOf(index.search('population poisoning'));
+    // Dozens of titles have "women", some of them short. One has "poisoning".
+    const found = numbersOf(index.search('women poisoning'));
     expect(found[0]).toBe('3.9.3');
     expect(found.length).toBeGreaterThan(30);
   });

@@ -13,8 +13,20 @@
  *   the others. The sum is multiplied by the share of the words that match.
  * - An indicator that has every word in its own title or its series' titles comes before all that do
  *   not, so a synonym never outranks it. A phrase of the synonym table counts as one word here: one
- *   title must hold all of it. Target and goal texts do not count: they name subjects the indicator
- *   does not measure, such as "organized crime" above financial flows.
+ *   title must hold the words together, or the first wording of the phrase's row, which is what the
+ *   source calls it. The latter goes for phrases of several words: a title with "mortality" comes
+ *   before one with "deaths". Target and goal texts do not count: they name subjects the indicator does not
+ *   measure, such as "organized crime" above financial flows.
+ * - Among those, the indicators of a goal whose title has every word come first, in the order of the
+ *   framework, which starts a goal with its main measures: for "education" school completion, before
+ *   the teaching of sustainable development. The score would only compare the lengths of titles.
+ * - Before all of them comes an indicator with a title that the query holds whole.
+ *
+ * An amount of dollars per day is one word, which stands for the phrase "dollar a day":
+ * - As a limit, "less than $2.15 a day" says who is poor. The indicator on the poverty line then comes
+ *   before all others, whoever the query is about.
+ * - Without a limit it can be the price of what the query is about, "pension of $2 a day", so it counts
+ *   like any other word. The same goes for every amount beside a word for a wage.
  *
  * @module services/sdg/search-index
  */
@@ -22,8 +34,9 @@
 import { stemmer } from 'stemmer';
 import { GOALS, INDICATORS, TARGETS } from '@/data/framework.generated.js';
 import { SYNONYMS } from '@/data/search-synonyms.js';
-import type { IndicatorRow } from '@/data/types.js';
+import type { IndicatorRow, SynonymRow } from '@/data/types.js';
 import { closest, editsAllowed } from './closest.js';
+import { findDailyAmounts } from './daily-amount.js';
 import { foldText } from './fold.js';
 import { findGoal, findIndicator, findTarget } from './framework.js';
 import type { Catalog, SeriesInfo } from './types.js';
@@ -60,11 +73,11 @@ export interface SearchResult {
   readonly form: QueryForm;
   /** Best first; in numeric order for a goal or a target. */
   readonly matches: readonly IndicatorMatch[];
-  /** Words no indicator matches, as typed. */
+  /** The words of `words` that no match has, as typed. */
   readonly unmatchedWords: readonly string[];
   /** Series without data whose code is the query or whose title holds every word of it. They take no part in the order. */
   readonly unpublished: readonly SeriesInfo[];
-  /** The words searched for, as typed, filler words left out. An exact form is one word. */
+  /** The words searched for, as typed, filler words left out. An exact form is one word. The words of `BASE_WORDS` are here also where they were not searched for. */
   readonly words: readonly string[];
 }
 
@@ -91,6 +104,9 @@ type Field = keyof typeof WEIGHTS;
 /** Loss of score per word of a title. Series titles are short and often differ by a single word. */
 const LENGTH_COSTS = { series: 0.04, indicator: 0.02, target: 0.02, goal: 0.02 } as const;
 
+/** How a match stands to the words of the query. The lower one comes first, whatever the scores. */
+const TIERS = { named: 0, namedByGoal: 1, inOwnTitles: 2, partly: 3 } as const;
+
 /** What a word earns for each further field that has it. It puts the indicator a subject belongs to before one that mentions it. */
 const FURTHER_PLACE_CREDIT = 0.2;
 
@@ -106,7 +122,26 @@ const FILLER_WORDS = wordSet(
 
 /** Words that go with any subject here. Searched for as part of a synonym's phrase, or when nothing else is left. */
 const CARRIER_WORDS = wordSet(
-  'anybody anyone countries country data everybody everyone figure figures goal goals indicator indicators nation nations people person persons sdg sdgs somebody someone statistic statistics stats target targets world worldwide',
+  'amount amounts anybody anyone average averages countries country current data everybody everyone figure figures goal goals indicator indicators latest level levels nation nations number numbers people percent percentage percentages person persons proportion proportions recent sdg sdgs share shares somebody someone statistic statistics stats target targets total totals trend trends world worldwide',
+);
+
+/**
+ * Words for how a subject is measured. Searched for only where one title has the word beside the whole
+ * subject, as "Unemployment rate" does. Elsewhere "poverty rate" would find every mortality rate.
+ */
+const MEASURE_WORDS = wordSet(
+  'annual case cases coverage incidence index indices prevalence progress rate rates ratio ratios',
+);
+
+/**
+ * Words for what a figure is relative to. Searched for like the words for a measure, and reported where
+ * they were not: a total is no figure per person, and health worker density is not population density.
+ */
+const BASE_WORDS = wordSet('capita population populations');
+
+/** Beside one of these an amount per day is a price. "Spend" is none, because the poor are told by what they spend. */
+const PRICE_WORDS = wordSet(
+  'charge charges cost costing costs fee fees price priced prices tariff tariffs tax taxes',
 );
 
 /**
@@ -125,6 +160,7 @@ const KNOWN_STEMS = new Map(
     fertility: 'fertility',
     gas: 'gas gases',
     general: 'general generally',
+    health: 'health healthy',
     important: 'important',
     informal: 'informal informally',
     information: 'information',
@@ -171,34 +207,49 @@ const contentStems = (text: string): ReadonlySet<string> =>
 
 /** A title as the search sees it. */
 interface Title {
-  /** In words. */
-  readonly length: number;
   readonly stems: ReadonlySet<string>;
+  readonly words: readonly Word[];
 }
 
 function readTitle(text: string | null): Title {
   const words = readWords(text ?? '');
-  return { length: words.length, stems: new Set(words.map(({ stem }) => stem)) };
+  return { stems: new Set(words.map(({ stem }) => stem)), words };
 }
 
 /** A row of the synonym table, stemmed. */
 interface Phrase {
-  /** Each is a wording of the source, found where one title holds all its stems. */
+  /** Each is a wording of the source, found where one title holds all its stems. What the source calls the phrase comes first. */
   readonly means: readonly ReadonlySet<string>[];
+  readonly row: SynonymRow;
   readonly stems: readonly string[];
 }
 
-const phrasesByFirstStem = Map.groupBy(
-  SYNONYMS.map(
-    ({ means, phrase }): Phrase => ({
-      means: means.map(contentStems),
-      stems: readWords(phrase).map(({ stem }) => stem),
-    }),
-  ),
-  ({ stems }) => stems[0],
+const PHRASES = SYNONYMS.map(
+  (row): Phrase => ({
+    means: row.means.map(contentStems),
+    row,
+    stems: readWords(row.phrase).map(({ stem }) => stem),
+  }),
 );
+const phrasesByFirstStem = Map.groupBy(PHRASES, ({ stems }) => stems[0]);
 
-/** Positions of the phrase's words when it starts at `start`. Filler words of the query may stand between them. */
+function phraseOf(text: string): Phrase {
+  const found = PHRASES.find(({ row }) => row.phrase === text);
+  if (!found) throw new Error(`The table of synonyms has no "${text}".`);
+  return found;
+}
+
+/** What every amount of dollars per day stands for. */
+const DOLLAR_A_DAY = phraseOf('dollar a day');
+
+/**
+ * Whether it is a word for a wage, which is an amount per day of its own. "Earn" is none, because "earn
+ * less than $2.15 a day" says who is poor.
+ */
+const isWage = ({ row }: Phrase): boolean =>
+  row.means.includes('hourly earnings') && row.phrase !== 'earn';
+
+/** Positions of the phrase's words when it starts at `start`. Filler words may stand between them. */
 function locatePhrase(
   words: readonly Word[],
   start: number,
@@ -216,19 +267,8 @@ function locatePhrase(
   return positions;
 }
 
-/** A word searched for. */
-interface Term {
-  /** Wordings of the source that stand for it. */
-  readonly means: Phrase['means'];
-  readonly stem: string;
-  readonly typed: string;
-  /** The phrase it was typed in, or the word alone: "work" of "out of work" is not the word "work". */
-  readonly wording: ReadonlySet<string>;
-}
-
-/** The longest phrases take their words first. A word belongs to one phrase at most. */
-function readTerms(query: string): readonly Term[] {
-  const words = readWords(query);
+/** The phrase at each position that belongs to one. The longest take their words first, and a word belongs to one at most. */
+function locatePhrases(words: readonly Word[]): ReadonlyMap<number, Phrase> {
   const located = words
     .flatMap((word, start) =>
       (phrasesByFirstStem.get(word.stem) ?? []).flatMap((phrase) => {
@@ -242,9 +282,64 @@ function readTerms(query: string): readonly Term[] {
     if (positions.some((position) => phraseAt.has(position))) continue;
     for (const position of positions) phraseAt.set(position, phrase);
   }
+  return phraseAt;
+}
 
+/** A word of a query. */
+interface QueryWord extends Word {
+  /** Set for an amount of dollars per day, which is one word: `$2.15 a day`. */
+  readonly amount?: 'limit' | 'price';
+}
+
+/** The words the table has, with or without a figure before them. */
+const PLAIN_DOLLAR_A_DAY = /^(?:\d[\d.,]*[\s\p{Pd}])?(?:us\s)?dollars?[\s\p{Pd}]a[\s\p{Pd}]day$/iu;
+
+/** An amount that the table meets as it stands is left to it, except beside a word for a wage. */
+function readQuery(query: string): readonly QueryWord[] {
+  const text = query.replace(/\s+/gu, ' ');
+  const plain = readWords(text);
+  const amounts = findDailyAmounts(text);
+  if (amounts.length === 0) return plain;
+  const isAboutWage = locatePhrases(plain).values().some(isWage);
+  const isPrice = isAboutWage || plain.some(({ folded }) => PRICE_WORDS.has(folded));
+  const words: QueryWord[] = [];
+  let from = 0;
+  for (const { end, isLimit, limitStart, start } of amounts) {
+    const typed = text.slice(start, end);
+    if (!isAboutWage && PLAIN_DOLLAR_A_DAY.test(typed)) continue;
+    const amount = isLimit && !isPrice ? 'limit' : 'price';
+    // The "below" of "wage below $15 a day" is not the one in the title on the poverty line.
+    words.push(...readWords(text.slice(from, isPrice ? limitStart : start)), {
+      amount,
+      folded: typed,
+      stem: typed,
+      typed,
+    });
+    from = end;
+  }
+  return [...words, ...readWords(text.slice(from))];
+}
+
+/** A word searched for. */
+interface Term {
+  /** See `QueryWord`. */
+  readonly amount: QueryWord['amount'];
+  /** The phrase it was typed in: "work" of "out of work" is not the word "work". */
+  readonly phrase: Phrase | undefined;
+  /** What it says when it belongs to no phrase. Only a subject is always searched for. */
+  readonly role: 'base' | 'measure' | 'subject';
+  readonly stem: string;
+  readonly typed: string;
+}
+
+function readTerms(query: string): readonly Term[] {
+  const words = readQuery(query);
+  const phraseAt = locatePhrases(words);
   const candidates = words
-    .map((word, position) => ({ ...word, phrase: phraseAt.get(position) }))
+    .map((word, position) => ({
+      ...word,
+      phrase: word.amount ? DOLLAR_A_DAY : phraseAt.get(position),
+    }))
     .filter(({ folded }) => !FILLER_WORDS.has(folded));
   const isNumber = ({ folded }: Word): boolean => /^\d+$/.test(folded);
   const subjects = candidates.filter(
@@ -252,16 +347,34 @@ function readTerms(query: string): readonly Term[] {
   );
   const chosen = subjects.length > 0 ? subjects : candidates.filter((word) => !isNumber(word));
   const terms = new Map<string, Term>();
-  for (const { phrase, stem, typed } of chosen) {
+  for (const { amount, folded, phrase, stem, typed } of chosen) {
     if (terms.has(stem)) continue;
-    terms.set(stem, {
-      means: phrase?.means ?? [],
-      stem,
-      typed,
-      wording: new Set(phrase?.stems ?? [stem]),
-    });
+    terms.set(stem, { amount, phrase, role: phrase ? 'subject' : roleOf(folded), stem, typed });
   }
   return [...terms.values()].slice(0, MAX_WORDS);
+}
+
+const roleOf = (folded: string): Term['role'] =>
+  BASE_WORDS.has(folded) ? 'base' : MEASURE_WORDS.has(folded) ? 'measure' : 'subject';
+
+/** The wordings of the source for a word that this title holds. */
+const wordingsIn = ({ phrase }: Term, { stems }: Title): Phrase['means'] =>
+  phrase?.means.filter((wording) => wording.isSubsetOf(stems)) ?? [];
+
+/** By the word itself or by a wording of the source for it. */
+const isInTitle = (term: Term, title: Title): boolean =>
+  title.stems.has(term.stem) || wordingsIn(term, title).length > 0;
+
+/** Whether the title names what was asked for: the word, or its whole phrase, or what the source calls a phrase of several words. */
+function isNamedIn({ phrase, stem }: Term, { stems, words }: Title): boolean {
+  if (!phrase || phrase.stems.length === 1) return stems.has(stem);
+  return (
+    phrase.means[0]?.isSubsetOf(stems) === true ||
+    words.some(
+      (word, start) =>
+        word.stem === phrase.stems[0] && locatePhrase(words, start, phrase) !== undefined,
+    )
+  );
 }
 
 /** One title that belongs to an indicator. */
@@ -271,6 +384,9 @@ interface Place {
   readonly series?: string;
   readonly title: Title;
 }
+
+/** The title of the indicator or of one of its series. Those of its target and goal are shared with others. */
+const isOwn = ({ field }: Place): boolean => field === 'series' || field === 'indicator';
 
 interface Entry {
   readonly places: readonly Place[];
@@ -363,16 +479,14 @@ function buildSearchIndex(catalog: Catalog): SearchIndex {
       for (const place of places) {
         const { field, title } = place;
         const literal = title.stems.has(term.stem);
-        const wordings = term.means.filter((stems) => stems.isSubsetOf(title.stems));
+        const wordings = wordingsIn(term, title);
         if (!literal && wordings.length === 0) continue;
         fields.add(field);
         if (!literal) bySynonym = true;
-        if (field === 'series' || field === 'indicator') {
-          inOwnTitle ||= term.wording.isSubsetOf(title.stems);
-        }
+        if (isOwn(place)) inOwnTitle ||= isNamedIn(term, title);
         wordsPerPlace.set(place, (wordsPerPlace.get(place) ?? 0) + 1);
         const value = Math.max(literal ? rarity(term.stem) : 0, ...wordings.map(meanRarity));
-        const placed = (WEIGHTS[field] * value) / (1 + LENGTH_COSTS[field] * title.length);
+        const placed = (WEIGHTS[field] * value) / (1 + LENGTH_COSTS[field] * title.words.length);
         scores.set(field, Math.max(scores.get(field) ?? 0, placed));
       }
       if (scores.size === 0) continue;
@@ -397,25 +511,56 @@ function buildSearchIndex(catalog: Catalog): SearchIndex {
       matchedWords: matched.map(({ typed }) => typed),
       seriesOnly: inSeries > mostWords((field) => field !== 'series'),
     };
-    return { inOwnTitles, match, matched, score: (score * matched.length) / terms.length };
+    return {
+      inOwnTitles,
+      match,
+      matched,
+      places,
+      row,
+      score: (score * matched.length) / terms.length,
+    };
   }
 
+  /** Whether one title has every one of the words. */
+  const shareTitle = (terms: readonly Term[]): boolean =>
+    entries.some(({ places }) =>
+      places.some(({ title }) => terms.every((term) => isInTitle(term, title))),
+    );
+
   function searchWords(query: string): SearchResult {
-    const terms = readTerms(query);
+    const asked = readTerms(query);
+    const subject = asked.filter(({ role }) => role === 'subject');
+    const terms = asked.filter(
+      (term) => term.role === 'subject' || subject.length === 0 || shareTitle([...subject, term]),
+    );
+    const reported = asked.filter((term) => term.role === 'base' || terms.includes(term));
     const found = entries.flatMap((entry) => matchEntry(entry, terms) ?? []);
     const findable = new Set(found.flatMap(({ matched }) => matched));
-    const isLiteral = ({ inOwnTitles }: { readonly inOwnTitles: number }): boolean =>
-      inOwnTitles === findable.size;
-    // The sort is stable, so ties stay in the numeric order of the framework.
-    found.sort((a, b) => Number(isLiteral(b)) - Number(isLiteral(a)) || b.score - a.score);
+    const hasEvery = ({ stems }: Title): boolean =>
+      terms.length > 0 && terms.every(({ stem }) => stems.has(stem));
+
+    const queryStems = new Set(readWords(query).map(({ stem }) => stem));
+    const isHeldWhole = (place: Place): boolean =>
+      isOwn(place) && place.title.stems.size > 0 && place.title.stems.isSubsetOf(queryStems);
+    const limit = terms.find(({ amount }) => amount === 'limit');
+    const isOnLimit = (place: Place): boolean =>
+      limit !== undefined && isOwn(place) && isNamedIn(limit, place.title);
+    const tierOf = ({ inOwnTitles, places, row }: (typeof found)[number]): number => {
+      if (places.some((place) => isHeldWhole(place) || isOnLimit(place))) return TIERS.named;
+      if (inOwnTitles < findable.size) return TIERS.partly;
+      const goal = goalTitles.get(row.goal);
+      return goal && hasEvery(goal) ? TIERS.namedByGoal : TIERS.inOwnTitles;
+    };
+    const ranked = found
+      .map((one) => ({ ...one, tier: tierOf(one) }))
+      // The sort is stable, so ties stay in the numeric order of the framework.
+      .sort((a, b) => a.tier - b.tier || (a.tier === TIERS.namedByGoal ? 0 : b.score - a.score));
     return {
       form: { kind: 'words' },
-      matches: found.map(({ match }) => match),
-      unmatchedWords: terms.filter((term) => !findable.has(term)).map(({ typed }) => typed),
-      unpublished: unpublished
-        .filter(({ title }) => terms.length > 0 && terms.every(({ stem }) => title.stems.has(stem)))
-        .map(({ info }) => info),
-      words: terms.map(({ typed }) => typed),
+      matches: ranked.map(({ match }) => match),
+      unmatchedWords: reported.filter((term) => !findable.has(term)).map(({ typed }) => typed),
+      unpublished: unpublished.filter(({ title }) => hasEvery(title)).map(({ info }) => info),
+      words: reported.map(({ typed }) => typed),
     };
   }
 
@@ -550,12 +695,14 @@ function buildSearchIndex(catalog: Catalog): SearchIndex {
     const asked = query.trim().slice(0, MAX_QUERY_LENGTH);
     const unmatched = new Set(searchWords(asked).unmatchedWords);
     let isChanged = false;
-    const words = readTerms(asked).map(({ typed }) => {
+    const words = readTerms(asked).map(({ amount, typed }) => {
+      if (amount) return typed;
       const word = foldText(typed);
       const [known] = unmatched.has(typed)
         ? closest(word, vocabulary, (item) => item, editsAllowed(word))
         : [];
-      isChanged ||= known !== undefined;
+      // A word that was not searched for can be a known one.
+      isChanged ||= known !== undefined && known !== word;
       return known ?? word;
     });
     return isChanged ? words.join(' ') : undefined;

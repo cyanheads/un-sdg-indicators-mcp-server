@@ -32,8 +32,8 @@ beforeAll(async () => {
 });
 
 describe('the table of phrases', () => {
-  it('has 1,927 phrases, none of them twice', () => {
-    expect(SYNONYMS).toHaveLength(1_927);
+  it('has 1,936 phrases, none of them twice', () => {
+    expect(SYNONYMS).toHaveLength(1_936);
     const phrases = SYNONYMS.map(({ phrase }) => [...wordsOf(phrase)].join(' '));
     expect(phrases.filter((phrase, i) => phrases.indexOf(phrase) !== i)).toEqual([]);
   });

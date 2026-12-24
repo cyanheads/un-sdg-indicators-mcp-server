@@ -5,7 +5,9 @@
  * - Both sides are compared by word stem, so plurals and verb forms need no phrase of their own.
  * - A phrase is met in the query in this order of words. Filler words may stand between them: "child
  *   bride" is met in "the child who is a bride".
- * - A wording is met where a single title holds all its words, in any order.
+ * - A wording is met where a single title holds all its words, in any order. The first of a row is
+ *   what the source calls the phrase: a title with it counts as much as one with the phrase, when
+ *   the phrase has several words.
  * - A word counts for itself too. A row is only for what the source calls something else.
  *
  * A row belongs here when it is true of the words in general, not when it helps one query.
@@ -71,7 +73,9 @@ const GROUPS: readonly SynonymGroup[] = [
     means: ['poverty'],
     phrases: 'breadline, poor, impoverished, destitute, low income, penniless, hardship, deprived',
   },
+  { means: ['poverty line'], phrases: 'poverty headcount' },
   {
+    // The search reads amounts such as "$2.15 a day" as "dollar a day".
     means: ['international poverty line'],
     phrases: 'dollar a day, extreme poverty, absolute poverty, abject poverty',
   },
@@ -204,7 +208,7 @@ const GROUPS: readonly SynonymGroup[] = [
   },
   {
     means: ['under-five mortality', 'infant mortality'],
-    phrases: 'child death, children dying, child survival, death of children',
+    phrases: 'child death, child mortality, children dying, child survival, death of children',
   },
   {
     means: ['infant mortality', 'neonatal mortality'],
@@ -283,7 +287,7 @@ const GROUPS: readonly SynonymGroup[] = [
   {
     means: ['out-of-pocket household expenditure on health'],
     phrases:
-      'medical bill, medical cost, healthcare cost, health care cost, hospital bill, doctor bill, cost of treatment, cost of healthcare, cost of health care, medical debt, medical expense, health expense, pay for health care, pay for treatment',
+      'medical bill, medical cost, healthcare cost, health care cost, hospital bill, doctor bill, cost of treatment, cost of healthcare, cost of health care, medical debt, medical expense, health expense, out of pocket health spending, out of pocket spending, pay for health care, pay for treatment',
   },
   {
     means: ['fine particulate matter', 'air pollution'],
@@ -352,7 +356,7 @@ const GROUPS: readonly SynonymGroup[] = [
   {
     means: ['organized learning one year before primary entry age'],
     phrases:
-      'preschool, pre school, nursery, nursery school, kindergarten, early education, early years, early childhood, childcare, child care, daycare, day care, creche, pre k',
+      'preschool, pre school, nursery, nursery school, kindergarten, early education, early years, early childhood, early childhood education, childcare, child care, daycare, day care, creche, pre k',
   },
   {
     means: ['developmentally on track'],
@@ -403,12 +407,17 @@ const GROUPS: readonly SynonymGroup[] = [
       'sexism, sexist, gender discrimination, sex discrimination, gender equality law, gender law, feminism, gender inequality, gender gap',
   },
   {
-    means: ['intimate partner violence'],
+    // "Current or former" puts 5.2.1 before 5.2.2, which is on persons "other than an intimate partner".
+    means: ['violence by a current or former intimate partner', 'intimate partner violence'],
     phrases:
-      'domestic violence, domestic abuse, wife beating, beaten by husband, abusive partner, abusive husband, abusive relationship, battered women, spousal abuse, violence at home, violence in the home, violent husband, violent partner, marital rape, partner abuse, family violence',
+      'domestic violence, domestic abuse, wife beating, beaten by husband, abusive partner, abusive husband, abusive relationship, battered women, spousal abuse, violence at home, violence in the home, violent husband, violent partner, marital rape, partner abuse, partner violence, family violence',
   },
   {
-    means: ['women subjected violence intimate partner', 'violence against women'],
+    means: [
+      'women subjected violence current former intimate partner',
+      'women subjected violence intimate partner',
+      'violence against women',
+    ],
     phrases:
       'violence against women, gender based violence, gbv, abused women, femicide, women abused',
   },
@@ -552,7 +561,7 @@ const GROUPS: readonly SynonymGroup[] = [
   {
     means: ['growth rate of real gdp per capita', 'annual gdp growth'],
     phrases:
-      'economy, recession, economic growth, economic output, economic performance, economic development, standard of living, living standards',
+      'economy, recession, economic growth, economic output, economic performance, economic development, gdp per capita, gdp per person, standard of living, living standards',
   },
   {
     means: ['real gdp per employed person', 'productivity'],
@@ -988,7 +997,7 @@ const GROUPS: readonly SynonymGroup[] = [
   {
     means: ['births have been registered'],
     phrases:
-      'birth certificate, identity papers, id card, identity document, birth record, undocumented children, official identity, birth papers',
+      'birth registration, birth certificate, identity papers, id card, identity document, birth record, undocumented children, official identity, birth papers',
   },
   {
     means: ['journalists'],

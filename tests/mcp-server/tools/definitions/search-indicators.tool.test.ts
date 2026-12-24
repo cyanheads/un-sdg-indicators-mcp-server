@@ -339,6 +339,11 @@ describe('a query', () => {
   const hosts = shareTools([]);
   beforeAll(() => listMoreSeries(hosts.sources));
 
+  it('can be sent as topic, its name in the profile of a place', async () => {
+    const input: Record<string, unknown> = { topic: '6.1.1' };
+    expect(numbersOf(await search(input as Input))).toEqual(['6.1.1']);
+  });
+
   it.each([
     ['\u{201C}6.1.1\u{201D}', '6.1.1'],
     ['Indicator 6.1.1:', '6.1.1'],
@@ -354,10 +359,20 @@ describe('a query', () => {
     expect(found.data).toEqual(expected.data);
   });
 
+  it('with an amount of dollars per day finds the poverty line, and no word is missing', async () => {
+    const answer = await search({ query: 'less than 2.15 dollars per day' });
+    expect(onlyIndicator(answer)).toMatchObject({ goal: 1, indicator: '1.1.1' });
+    expect(answer.data.unmatched_words).toEqual([]);
+    expect(answer.text).not.toContain('Words nothing here is about');
+    expect(answer.notice).toBe('');
+    const inPart = await search({ query: '$2.15 a day zxqv' });
+    expect(inPart.data.unmatched_words).toEqual(['zxqv']);
+  });
+
   it('names the words that nothing has, beside what the others find', async () => {
     const answer = await search({ query: 'malaria zxqv' });
     expect(answer.data).toMatchObject({ total: 5, unmatched_words: ['zxqv'] });
-    expect(answer.text).toContain('Words no indicator matches: zxqv');
+    expect(answer.text).toContain('Words nothing here is about: zxqv');
     expect(answer.notice).toBe('');
   });
 
@@ -403,7 +418,7 @@ describe('a query', () => {
   it('with an unknown code shows it as it was typed', async () => {
     const answer = await search({ query: 'zz_not_*real*' });
     expect(answer.data.unmatched_words).toEqual(['zz_not_*real']);
-    expect(readMarkdown(answer.text)).toContain('Words no indicator matches: zz_not_*real');
+    expect(readMarkdown(answer.text)).toContain('Words nothing here is about: zz_not_*real');
     expect(answer.text).not.toContain('_*real');
   });
 
