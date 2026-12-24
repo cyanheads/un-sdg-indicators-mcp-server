@@ -75,9 +75,7 @@ export function missingFrom(markdown: string, structured: unknown): readonly str
   return leavesOf(structured).flatMap(([path, value]) => {
     const isShown =
       typeof value === 'number'
-        ? new RegExp(`(?<![\\d.])${String(value).replace(/[.+]/g, '\\$&')}(?!\\d|\\.\\d)`).test(
-            text,
-          ) ||
+        ? new RegExp(`(?<![\\d.])${RegExp.escape(String(value))}(?!\\d|\\.\\d)`).test(text) ||
           (path.includes('years_without_value') && years.includes(value))
         : text.includes(flatten(String(value)));
     return isShown ? [] : [`${path} = ${value}`];
