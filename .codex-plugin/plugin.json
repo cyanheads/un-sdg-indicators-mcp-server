@@ -1,7 +1,7 @@
 {
   "name": "un-sdg-indicators-mcp-server",
   "version": "0.1.1",
-  "description": "Look up, compare, and rank countries on the UN Sustainable Development Goal indicators via MCP. STDIO or Streamable HTTP.",
+  "description": "Look up, compare, and rank countries on the Sustainable Development Goals with official figures from the UN Global SDG Indicators Database via MCP. STDIO or Streamable HTTP.",
   "author": {
     "name": "cyanheads",
     "email": "casey@caseyjhand.com",
@@ -15,9 +15,11 @@
     "mcp-server",
     "model-context-protocol",
     "sdg",
+    "sdgs",
     "sustainable-development-goals",
     "sdg-indicators",
     "united-nations",
+    "undata",
     "development-indicators",
     "statistics",
     "sdmx",
@@ -33,7 +35,7 @@
   "mcpServers": "./.codex-plugin/mcp.json",
   "interface": {
     "displayName": "un-sdg-indicators-mcp-server",
-    "shortDescription": "Look up, compare, and rank countries on the UN Sustainable Development Goal indicators via MCP. STDIO or Streamable HTTP.",
+    "shortDescription": "Look up, compare, and rank countries on the Sustainable Development Goals with official figures from the UN Global SDG Indicators Database via MCP. STDIO or Streamable HTTP.",
     "longDescription": "Read-only access to the UN Global SDG Indicators Database: find the official series behind each of the 17 goals, read how each is defined, see how a country or region stands on a topic, follow a measure over time by sex, age, location, and other breakdowns, and rank countries. Units, bounds, sources, and data gaps come with the numbers. No API keys required.",
     "developerName": "cyanheads",
     "category": "data",

@@ -1,13 +1,13 @@
 <div align="center">
   <h1>@cyanheads/un-sdg-indicators-mcp-server</h1>
-  <p><b>Look up, compare, and rank countries on the UN Sustainable Development Goal indicators via MCP. STDIO or Streamable HTTP.</b>
+  <p><b>Look up, compare, and rank countries on the Sustainable Development Goals with official figures from the UN Global SDG Indicators Database via MCP. STDIO or Streamable HTTP.</b>
   <div>8 Tools (+1 opt-in)</div>
   </p>
 </div>
 
 <div align="center">
 
-[![npm](https://img.shields.io/npm/v/@cyanheads/un-sdg-indicators-mcp-server?style=flat-square&logo=npm&logoColor=white)](https://www.npmjs.com/package/@cyanheads/un-sdg-indicators-mcp-server) [![License](https://img.shields.io/badge/License-Apache%202.0-orange.svg?style=flat-square)](./LICENSE) [![Docker](https://img.shields.io/badge/Docker-ghcr.io-2496ED?style=flat-square&logo=docker&logoColor=white)](https://github.com/users/cyanheads/packages/container/package/un-sdg-indicators-mcp-server) [![MCP SDK](https://img.shields.io/badge/MCP%20SDK-^2.5.0-green.svg?style=flat-square)](https://modelcontextprotocol.io/) [![TypeScript](https://img.shields.io/badge/TypeScript-^7.1.2-3178C6.svg?style=flat-square)](https://www.typescriptlang.org/) [![Bun](https://img.shields.io/badge/Bun-v1.4.4-blueviolet.svg?style=flat-square)](https://bun.sh/)
+[![Version](https://img.shields.io/badge/Version-0.1.1-blue.svg?style=flat-square)](./CHANGELOG.md) [![License](https://img.shields.io/badge/License-Apache%202.0-orange.svg?style=flat-square)](./LICENSE) [![Docker](https://img.shields.io/badge/Docker-ghcr.io-2496ED?style=flat-square&logo=docker&logoColor=white)](https://github.com/users/cyanheads/packages/container/package/un-sdg-indicators-mcp-server) [![MCP SDK](https://img.shields.io/badge/MCP%20SDK-^2.5.0-green.svg?style=flat-square)](https://modelcontextprotocol.io/) [![npm](https://img.shields.io/npm/v/@cyanheads/un-sdg-indicators-mcp-server?style=flat-square&logo=npm&logoColor=white)](https://www.npmjs.com/package/@cyanheads/un-sdg-indicators-mcp-server) [![TypeScript](https://img.shields.io/badge/TypeScript-^7.1.2-3178C6.svg?style=flat-square)](https://www.typescriptlang.org/) [![Bun](https://img.shields.io/badge/Bun-v1.4.4-blueviolet.svg?style=flat-square)](https://bun.sh/)
 
 </div>
 
@@ -19,128 +19,124 @@
 
 </div>
 
+<div align="center">
+
+**Public Hosted Server:** [https://un-sdg-indicators.caseyjhand.com/mcp](https://un-sdg-indicators.caseyjhand.com/mcp)
+
+</div>
+
 ---
 
 ## Overview
 
-Official figures for the 17 Sustainable Development Goals, from the UN Global SDG Indicators Database. See how a country or region stands on a topic, follow a measure over time by sex, age, location, and other breakdowns, rank countries, and read how each indicator is defined. No API key required.
-
-### Data and terms
-
-The database is compiled by the UN Statistics Division from the custodian agencies responsible for each indicator. The server reads figures from [UNdata](https://data.un.org) and definitions from the UN Statistics Division's (UNSD) metadata API. Neither needs a key.
-
-UNdata's [terms of use](https://data.un.org/Host.aspx?Content=UNdataUse) let data and metadata be "copied freely, duplicated and further distributed provided that UNdata is cited as the reference". Every result with figures carries a `citation` naming UNdata, the series, and its source organisation. Definitions are attributed to UNSD and the custodian agency. This server is independent of the United Nations and not endorsed by it. The Apache-2.0 license covers the server's code, not the data.
+Official UN figures on the Sustainable Development Goals: over 700 data series on poverty, health, schooling, water, and climate for 250 countries and territories. See how a country is doing, follow a trend by sex, age, or location, or rank countries worldwide. No API key needed.
 
 ### Tools
 
 | Tool | Description |
 |:---|:---|
-| `sdg_get_area_profile` | How one country, region, or group stands on a topic, goal, target, or indicator |
-| `sdg_query_data` | Figures for chosen series, places, and years, with breakdowns |
-| `sdg_rank_countries` | Countries in order of one series |
+| `sdg_get_area_profile` | How one country, region, or group stands on a topic or goal, and the change since a baseline year |
+| `sdg_query_data` | Figures for the series, places, and years you choose, split by sex, age, location, and more |
+| `sdg_rank_countries` | Countries ranked on one series, by level or by change since a year, worldwide or within a region or group |
 | `sdg_search_indicators` | Find official indicators and series by subject, number, or goal |
-| `sdg_describe_indicator` | What an indicator means, its limits, its series, and what they cover |
+| `sdg_describe_indicator` | The official definition of an indicator, its limits, and the places and years it covers |
 | `sdg_list_reference` | Goals, targets, places, groups, breakdowns, data labels, and terms of use |
-| `sdg_dataframe_describe` | The tables staged on one canvas and what their columns mean |
+| `sdg_dataframe_describe` | The tables staged for SQL and what their columns mean |
 | `sdg_dataframe_query` | Read-only SQL over staged tables |
 | `sdg_dataframe_drop` | Delete a staged table; off by default |
 
-### Skills
+Ships an agent skill for MCP clients: [`un-sdg-indicators-guide`](./skills/un-sdg-indicators-guide/SKILL.md).
 
-| Skill | Description |
+### Example questions
+
+| Ask | Tool |
 |:---|:---|
-| `un-sdg-indicators-guide` | How to get from a question to the right series, why a series can have no headline figure, when two countries don't compare, and what an empty answer proves |
-
-The skill ships in [`skills/un-sdg-indicators-guide/SKILL.md`](./skills/un-sdg-indicators-guide/SKILL.md). Plugin hosts load it from the package, and MCP clients that support the Skills extension read it from the server as `skill://un-sdg-indicators-guide/SKILL.md`.
+| How is Kenya doing on clean water? | `sdg_get_area_profile` |
+| Is child mortality falling faster in Ghana or in Nigeria, and is it worse for boys? | `sdg_query_data` |
+| Which African countries have the least access to electricity? | `sdg_rank_countries` |
+| What counts as "safely managed" drinking water? | `sdg_describe_indicator` |
+| Do the poorest countries in Africa also have the least electricity? | `sdg_query_data`, then `sdg_dataframe_query` |
 
 ## Capability reference
 
-An indicator is a number such as `6.1.1`; each has one or more series with codes such as `SP_ACS_BSRVH2O`. Places are names, ISO codes, or M49 codes. A count above its cap is served at the cap, and the answer says so.
+An indicator has a number (`6.1.1`) and one or more data series, each with a code (`SH_H2O_SAFE`). A place is a country name, ISO code, or M49 code, or a region or group such as Sub-Saharan Africa.
 
 ### `sdg_get_area_profile` <sub>tool</sub>
 
-Answers "how is this place doing on this subject?"
-
-- `area` plus at most one of `topic` (plain words), `goal`, `target`, or `indicators`; with none, every goal. `baseline_year` defaults to 2015, `limit` to 20 series (up to 200)
-- Each series has its latest figure, the baseline figure, the change between them, and the source. Matching series with no figure for the place are listed in `without_data`
-- `unmatched_words` names the words of the topic that nothing in the answer is about, and they are shown first. A topic that names some series of an indicator returns those series, and the notice says which indicators were narrowed
-
-On 2026-12-24, `{"area": "Kenya", "topic": "clean water"}` returned 65.6% of the population using basic drinking water services in 2024 (estimated, WHO/UNICEF Joint Monitoring Programme), up 7.4 percentage points from 2015, and listed safely managed drinking water services (6.1.1) under `without_data`.
+- `area`, plus at most one of `topic` (plain English words), `goal`, `target`, or `indicators` (up to 20). With none, it covers every goal
+- `baseline_year` defaults to 2015 and `limit` to 20 series (up to 200)
+- Each series has a `status`. `ok` gives the latest figure, the baseline figure, and the change between them
+- `no_total` gives one entry per category instead (6 by default, up to 200 with `rows_per_series`), and `no_headline_row` the combinations of categories that have figures
+- `without_data` lists matching series with no figure for the place; `unmatched_words` names the words of the topic that the answer does not cover
 
 ---
 
 ### `sdg_query_data` <sub>tool</sub>
 
-Answers "what are the figures for these measures, places, and years?"
-
-- Up to 20 `series` (codes or indicator numbers) for `areas` (up to 50), `members_of` a region or group, or both; `start_year`, `end_year`, `latest_only`, `breakdown`, `where`; `limit` 100 rows (up to 5,000)
-- An indicator with more than 8 published series returns the list to choose from (`outcome: "choose_series"`). One call reads at most 1,000 series and place combinations; series not read in full come back in `deferred_series`
-- Each entry of `lines` has `years_covered` (the first and last year with a value), `years_without_value`, and what differs between the two ends. It has a `change` only between comparable numbers: none for a published bound, a different unit or base period, or values whose title says the numbers are codes
+- Up to 20 `series` (codes or indicator numbers) for `areas` (up to 250), the countries in `members_of` (a region or group), or both; `limit` 100 rows (up to 5,000)
+- `years` takes exact years such as `[2000, 2023]` (up to 50), in place of `start_year`, `end_year`, and `latest_only`
+- Narrow with `start_year`, `end_year`, `latest_only`, and `where`. Split with `breakdown`: `sex`, `age`, `location`, `wealth`, `education`, and six more
+- `lines` gives each trend's first and last year, missing years, change, and whatever differs between its two ends (`comparability`). `missing` says why a series has no figure for a place
+- An indicator with more than 8 published series returns the list to choose from (`outcome: "choose_series"`)
+- One call reads at most 1,000 combinations of series and place; the series left over come back in `deferred_series`
 - `stage: true` also puts every selected row in a SQL table
 
 ---
 
 ### `sdg_rank_countries` <sub>tool</sub>
 
-Answers "which countries are highest or lowest?"
-
-- One `series`, for every country, `members_of` a region or group, or named `areas`; `order`, `year` or `since_year`, `where`; `limit` 20 countries (up to 250)
-- Without a year, each country's latest figure counts, going back at most 5 years from the newest one among the countries asked for
-- World and regional figures are shown beside the ranking, and countries left out are listed with the reason. A series split with no overall figure returns `category_needed`; one in national currencies returns `not_comparable`
-
-On 2026-12-24, `{"series": "SH_DYN_MORT", "members_of": "Sub-Saharan Africa", "limit": 3}` returned Nigeria (115.6), Niger (110.7), and Somalia (101.1) deaths under age five per 1,000 live births, all for 2024, beside 71.6 for the region.
+- One `series`, for every country, the countries in `members_of`, or named `areas` (up to 250); `order` is `highest` (default) or `lowest`; `limit` 20 countries (up to 250)
+- `year` ranks a single year; `since_year` takes each country's latest figure from that year on. With neither, that window starts 5 years before the newest figure that can be ranked
+- `baseline_year` orders by change instead: from each country's first figure in or after that year, as an amount or, with `change_in: "percent"`, as a percentage. Each row has both figures and what differs between them (`comparability`)
+- A country in `areas` beside `members_of` is in `named` on every page, with its rank in the group
+- `reference` has the published World and regional figures, and `not_ranked` the countries left out, with the reason
+- `outcome` is `choose_series` for an indicator with several series and `category_needed` for a series with no overall figure, both with `options` to pick from. Figures in national currencies are `not_comparable`, and so are changes between numbers that are codes
 
 ---
 
 ### `sdg_search_indicators` <sub>tool</sub>
 
-Answers "which indicator covers this subject?"
-
 - `query` takes plain English words, an indicator, target, or goal number, or a series code; `goal` and `target` filter; `limit` 10 indicators (up to 251)
-- Each indicator lists its series with `state`: `published`, `no_data`, or `retired`. A misspelt word is answered with the closest words in a notice, and the search is not rewritten
+- Each indicator lists its series codes with a `state`: `published`, `no_data` (listed by the source, with no figure for any place), or `retired`
 
 ---
 
 ### `sdg_describe_indicator` <sub>tool</sub>
 
-Answers "what does this measure, and is there data for my place?"
-
-- `id` is an indicator number or a series code; `sections` picks parts of the official definition (`definition` and `limitations` by default); `areas` adds coverage per place; `limit` 8 series (up to 24)
-- `names_series: false` marks a definition whose own list of series leaves out the one asked about
+- `id` is an indicator number or a series code; `limit` 8 series (up to 24)
+- `sections` picks parts of the official definition: `definition` and `limitations` by default, with `method`, `data_sources`, `release_calendar`, `quality`, and the rest of the report on request
+- Each series has its unit, years, breakdowns, and the number of countries with figures; `areas` (up to 50) adds coverage per place
+- `names_series: false` means the definition does not list the series you asked about, so its text may define another measure
 
 ---
 
 ### `sdg_list_reference` <sub>tool</sub>
 
-Answers "what is the name or code for this?"
-
-- `topic` is `goals`, `targets`, `areas`, `area_groups`, `breakdowns`, `codes`, or `about` (coverage, terms of use, how to cite)
+- `topic` is `goals`, `targets`, `areas`, `area_groups`, `breakdowns`, `codes`, or `about` (coverage, terms of use, how to cite); `limit` 100 rows (up to 1,000)
 - `filter` narrows the rows; `group` lists the countries of one region or group
+- With `area_groups`, a country in `filter` lists the regions and groups it belongs to. The notice names the list that membership follows and the day it was read
 
 ---
 
 ### `sdg_dataframe_describe` <sub>tool</sub>
 
-Answers "what did I stage, and what are its columns?"
-
 - Takes the `canvas_id` that `sdg_query_data` returned under `staged`. No tool lists canvases, so keep the id
+- Returns each table with its series, years, and row count, and the meaning of every column
 
 ---
 
 ### `sdg_dataframe_query` <sub>tool</sub>
 
-Answers questions that need SQL over many rows: averages, joins between two measures, filters.
-
-- One read-only DuckDB `SELECT` over the staged tables; `limit` 100 rows (up to 5,000)
-- Joins, common table expressions, aggregates, window functions, arithmetic, dates and common text functions run; a refused function comes with what to use instead
+- One read-only DuckDB `SELECT` over the tables of a `canvas_id`; `limit` 100 rows (up to 5,000)
+- Joins, common table expressions, aggregates, window functions, dates, and common text functions run. Lambdas, JSON, and struct functions don't, and neither does anything that reads files or settings
+- Each row has its country's `region` and `sub_region`, so one query averages a measure by region and year
 - A canvas holds at most 20 tables and 1,000,000 rows, and expires after two hours without use (`expires_at`)
 
 ---
 
 ### `sdg_dataframe_drop` <sub>tool</sub>
 
-Deletes one staged table before it expires.
-
+- Deletes one `table` of a `canvas_id`; `dropped` is `false` when the canvas had no such table
 - Registered only with `SDG_DATAFRAME_DROP_ENABLED=true`
 
 ## Features
@@ -149,22 +145,31 @@ Built on [`@cyanheads/mcp-ts-core`](https://github.com/cyanheads/mcp-ts-core): s
 
 SDG-specific:
 
-- One rule picks the headline row of a series: the total where one is published, or the only category there is. Otherwise every category is returned, and the answer says there is no total
-- Countries by name, ISO code, or M49 code, and regions and groups such as Sub-Saharan Africa or the least developed countries. A target number such as `3.1` sent where an indicator or series goes is answered with the indicators under it
-- Requests are limited to two at a time per source, and results are cached in memory. The first call loads the catalogue and can take about 15 seconds
+- Figures come from [UNdata](https://data.un.org), definitions from the UN Statistics Division. Only the current release is available: no past releases, forecasts, or on-track verdicts
+- Coverage differs by series. `sdg_describe_indicator` gives the years and the number of countries for each
+- The headline figure is the published total, or the only category a series has. Where there is neither, every category is returned and the answer says there is no total
+- Regional and group figures are the published ones, never averages of countries
+- At most two requests run at a time per source. Figures are cached in memory for 6 hours, the catalogue and definitions for 24
 
 Agent-friendly output:
 
-- Provenance: each row points at its source, and carries the source's notes, the nature of the figure (country data, estimated, modelled), and the period it covers
-- Gaps stated as gaps: `without_data`, `missing`, `not_ranked`, and `years_without_value` mean nothing is published, not zero. A bound such as `<2.5` is kept as `value_text`
-- No guessing: a misspelt place or search word is answered with the closest names or words and never swapped for one. Regional figures are the published ones, not averages of countries
+- Provenance: every result with figures has a `citation`. Where the source gives them, each figure has its source, its `nature` (such as country data, estimated, or modelled), and the `period_covered` if that is not simply the year
+- Gaps stated as gaps: `without_data`, `missing`, and `years_without_value` mean that nothing is published, not zero, and `not_ranked` gives the reason for each country. A published bound such as `<2.5`, or a range such as `1100 to 2100`, is kept as `value_text`
+- No guessing: a misspelt place or search word is answered with the closest matches, never swapped for one
+- Counts above a cap are served at the cap, and `notice` says so; `next_offset` is present while more remains
 
 ## Getting started
 
-Add it to Claude Code:
+Connect to the hosted instance, no install:
 
 ```sh
-claude mcp add un-sdg-indicators-mcp-server -- npx -y @cyanheads/un-sdg-indicators-mcp-server@latest
+claude mcp add --transport http un-sdg-indicators-mcp-server https://un-sdg-indicators.caseyjhand.com/mcp
+```
+
+Or run it locally. Add it to Claude Code:
+
+```sh
+claude mcp add un-sdg-indicators-mcp-server -- npx -y @cyanheads/un-sdg-indicators-mcp-server
 ```
 
 For other clients, add this to the MCP config file:
@@ -174,15 +179,15 @@ For other clients, add this to the MCP config file:
   "mcpServers": {
     "un-sdg-indicators-mcp-server": {
       "command": "npx",
-      "args": ["-y", "@cyanheads/un-sdg-indicators-mcp-server@latest"]
+      "args": ["-y", "@cyanheads/un-sdg-indicators-mcp-server"]
     }
   }
 }
 ```
 
-`bunx @cyanheads/un-sdg-indicators-mcp-server@latest` works in place of the `npx -y` command. For Docker or a source build, see [Running the server](#running-the-server).
+The server needs Node.js 24 or later. The first call loads the catalogue and can take about 15 seconds.
 
-The Claude Desktop bundle (`.mcpb`) has no SQL staging: it offers no dataframe tools and no `stage` input.
+The Claude Desktop bundle (`.mcpb`) leaves out SQL: it has no dataframe tools and no `stage` input. For Docker or a source build, see [Running the server](#running-the-server).
 
 ## Configuration
 
@@ -201,9 +206,10 @@ Every variable is optional.
 | `MCP_HTTP_HOST` | HTTP host. | `127.0.0.1` |
 | `MCP_HTTP_PORT` | HTTP port. | `3010` |
 | `MCP_HTTP_ENDPOINT_PATH` | HTTP endpoint path. | `/mcp` |
-| `MCP_AUTH_MODE` | `none`, `jwt`, or `oauth`. With HTTP and `none`, anyone who holds a `canvas_id` can read that canvas. | `none` |
+| `MCP_SESSION_MODE` | HTTP session mode: `stateless`, `stateful`, or `auto`. | `stateless` |
+| `MCP_AUTH_MODE` | Authentication: `none`, `jwt`, or `oauth`. With HTTP and `none`, anyone who holds a `canvas_id` can read that canvas. | `none` |
 | `MCP_LOG_LEVEL` | Log level (`debug`, `info`, `notice`, `warning`, `error`). | `info` |
-| `LOGS_DIR` | Directory for log files. | `<app-root>/logs` |
+| `LOGS_DIR` | Directory for log files (Node.js only). A relative path resolves against the application root, the server package's own directory. | `<app-root>/logs` |
 | `OTEL_ENABLED` | Enable [OpenTelemetry instrumentation](https://github.com/cyanheads/mcp-ts-core/tree/main/docs/telemetry). | `false` |
 | `MCP_USAGE_REPORTING` | **Off unless set to `true`.** Opt in to a daily summary of tool-call counts, failure types, and latency, sent to the server's author. Never includes argument values, results, or error messages. Respects `DO_NOT_TRACK`. See [Usage reports](#usage-reports). | unset (off) |
 
@@ -249,7 +255,20 @@ Requires [Bun v1.4.4](https://bun.sh/) or higher (or Node.js v24+).
 docker run --rm -p 3010:3010 ghcr.io/cyanheads/un-sdg-indicators-mcp-server:latest
 ```
 
-The image defaults to HTTP transport on port 3010, stateless session mode, and logs to `/var/log/un-sdg-indicators-mcp-server`. To run it over stdio from an MCP client, use `"command": "docker"` with `"args": ["run", "-i", "--rm", "-e", "MCP_TRANSPORT_TYPE=stdio", "ghcr.io/cyanheads/un-sdg-indicators-mcp-server:latest"]`. To build locally, `docker build -t un-sdg-indicators-mcp-server .`; OpenTelemetry peer dependencies are installed by default, and `--build-arg OTEL_ENABLED=false` omits them.
+The image serves HTTP at `http://localhost:3010/mcp` and logs to `/var/log/un-sdg-indicators-mcp-server`. To run it over stdio from an MCP client:
+
+```json
+{
+  "mcpServers": {
+    "un-sdg-indicators-mcp-server": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "-e", "MCP_TRANSPORT_TYPE=stdio", "ghcr.io/cyanheads/un-sdg-indicators-mcp-server:latest"]
+    }
+  }
+}
+```
+
+To build it locally, run `docker build -t un-sdg-indicators-mcp-server .`. OpenTelemetry packages are included unless you add `--build-arg OTEL_ENABLED=false`.
 
 ## Project structure
 
@@ -260,7 +279,7 @@ The image defaults to HTTP transport on port 3010, stateless session mode, and l
 | `src/data` | Bundled tables: goals, targets and indicators, M49 places, area aliases and groups, search synonyms. |
 | `src/mcp-server/tools` | Tool definitions (`definitions/*.tool.ts`) and what they share: inputs, selection, notices, rendering. |
 | `src/services` | Upstream requests, the SDMX and definitions clients, the headline rule, search, and SQL staging. |
-| `skills` | The published skill. |
+| `skills` | The `un-sdg-indicators-guide` agent skill, served over MCP. |
 | `scripts` | Build and check tooling, and the refresh of the bundled reference data. |
 | `tests` | Unit and integration tests, mirroring `src/`. |
 
@@ -284,4 +303,6 @@ bun run test
 
 ## License
 
-Apache-2.0. See [LICENSE](./LICENSE) for details.
+The server's code is licensed under Apache-2.0. See [LICENSE](./LICENSE) for details.
+
+The license does not cover the data. UNdata's [terms of use](https://data.un.org/Host.aspx?Content=UNdataUse) let you copy and redistribute it as long as you cite UNdata. This server is independent of the United Nations and not endorsed by it.

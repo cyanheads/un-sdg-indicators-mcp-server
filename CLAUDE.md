@@ -61,7 +61,7 @@ No resources or prompts of its own. The published skill is served as `skill://un
 ## Domain Notes
 
 - **The headline rule** is written once, in `decideCategories` (`src/services/sdg/headline.ts`): per dimension, the total if it occurs, else a lone category (never a lone `place`), else every category and no total. It looks at all years; the year window is cut afterwards. Ranking decides once for the whole series.
-- **Missing is not zero.** A placeholder (`NaN`, or an empty value with a comment) is never a row. A bound such as `<2.5` is `value: null` with `value_text`. A listed series with no observations is a result with a `state`, not an error.
+- **Missing is not zero.** A placeholder (`NaN` without two bounds, or an empty value with a comment) is never a row. A bound such as `<2.5` and a range such as `1100 to 2100` (`NaN` between two bounds) are `value: null` with `value_text`. A range is never ranked, subtracted or reduced to a midpoint. A listed series with no observations is a result with a `state`, not an error.
 - **Never guess.** A misspelt place, code or word is answered with close matches and never swapped for one. No averages, verdicts or forecasts are computed.
 - **Upstream strings are data.** They key only a `Map`, and are escaped with `escapeMarkdownInline` in `format()`.
 - **`CUST_BREAKDOWN` codes are reused** across places; categories are read by their label and compared with `categoryOf`.
@@ -78,10 +78,11 @@ No resources or prompts of its own. The published skill is served as `skill://un
 | `services/sdg/sdmx-client.ts`, `sdmx-parse.ts` | UNdata requests; CSV and XML to typed objects |
 | `services/sdg/catalog.ts` | Structure version, code lists, series states; refreshed daily |
 | `services/sdg/observations.ts` | Figures by place and by decided category; cache of 6 h |
-| `services/sdg/headline.ts`, `figures.ts` | The headline rule, change, comparability; how one observation reads |
-| `services/sdg/areas.ts`, `search-index.ts`, `closest.ts` | Place resolver; indicator search; close matches |
+| `services/sdg/headline.ts`, `where.ts`, `figures.ts` | The headline rule, change, comparability; what `where` names; how one observation reads |
+| `services/sdg/areas.ts`, `search-index.ts`, `daily-amount.ts`, `closest.ts` | Place resolver and group members; indicator search; dollars per day in a query; close matches |
+| `services/sdg/framework.ts`, `fold.ts`, `english.ts` | Goals, targets and indicators by number; how names are normalised; lists and label order |
 | `services/metadata/` | Definition reports and the HTML to markdown converter |
-| `services/canvas/` | Staging, SQL guard, size limits |
+| `services/canvas/` | Staging, M49 regions, and the bounds on a statement that the engine's own limits miss |
 
 Services use the init/accessor pattern (`initCatalogService`, `getCatalogService`), wired in `setup()` in `src/index.ts`. Tools depend on services; services never import tools.
 

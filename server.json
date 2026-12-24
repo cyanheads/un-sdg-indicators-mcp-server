@@ -1,12 +1,18 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.cyanheads/un-sdg-indicators-mcp-server",
-  "description": "Look up, compare, and rank countries on the UN Sustainable Development Goal indicators.",
+  "description": "Look up, compare, and rank countries on the official UN Sustainable Development Goal indicators.",
   "repository": {
     "url": "https://github.com/cyanheads/un-sdg-indicators-mcp-server",
     "source": "github"
   },
   "version": "0.1.1",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://un-sdg-indicators.caseyjhand.com/mcp"
+    }
+  ],
   "packages": [
     {
       "registryType": "npm",
