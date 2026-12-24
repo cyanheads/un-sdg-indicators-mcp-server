@@ -1,6 +1,6 @@
 {
   "name": "un-sdg-indicators-mcp-server",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Look up, compare, and rank countries on the UN Sustainable Development Goal indicators via MCP. STDIO or Streamable HTTP.",
   "author": {
     "name": "cyanheads",

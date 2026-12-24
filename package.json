@@ -1,6 +1,6 @@
 {
   "name": "@cyanheads/un-sdg-indicators-mcp-server",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "mcpName": "io.github.cyanheads/un-sdg-indicators-mcp-server",
   "description": "Look up, compare, and rank countries on the UN Sustainable Development Goal indicators via MCP. STDIO or Streamable HTTP.",
   "type": "module",
