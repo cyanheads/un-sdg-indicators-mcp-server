@@ -9,7 +9,6 @@ import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   describeEmptySeries,
-  labelOf,
   lookUpSeries,
   type SeriesLookup,
   seriesOfIndicator,
@@ -690,16 +689,6 @@ describe('an unpublished series', () => {
 
   it('is never a published one', async () => {
     await expect(describeSeries('SH_STA_MORT')).rejects.toThrow('SH_STA_MORT');
-  });
-});
-
-describe('a label', () => {
-  it('is the one of its column, or the code itself', async () => {
-    const catalog = await resultOf(get());
-    expect(labelOf(catalog, 'REF_AREA', '404')).toBe('Kenya');
-    expect(labelOf(catalog, 'SEX', 'F')).toBe('Female');
-    expect(labelOf(catalog, 'SEX', '404')).toBe('404');
-    expect(labelOf(catalog, 'REF_AREA', '__proto__')).toBe('__proto__');
   });
 });
 

@@ -35,6 +35,9 @@ const PUBLISHED: Readonly<Record<string, string>> = {
   ER_UNCLOS_IMPLE26: readFixture('catalogue/report-unclos.xml'),
   FP_CPI_TOTL_ZG: definition('macroeconomy'),
   GC_TAX_TOTL_GD_ZS: definition('macroeconomy'),
+  SG_GEN_EQPWN: definition('gender-budget'),
+  SG_STT_NSDSFDDNR: definition('statistical-plans'),
+  TM_TAX_WMFN: definition('tariffs'),
   IT_USE_II99: definition('internet'),
   SG_DMK_JDC: definition('judiciary'),
   SG_DMK_PSRVC: definition('public-service'),
@@ -180,36 +183,52 @@ describe('reading a report', () => {
           text: 'While the data on the percentage of individuals using the Internet are very reliable for countries that have collected the data through official household surveys, they are less reliable in cases where the number of Internet users is estimated by the International Telecommunication Union (ITU). ITU is encouraging all countries to collect data on this indicator through official surveys and the number of countries with official data for this indicator is increasing.',
         },
       ],
-      ['data_sources', { imagesOmitted: 0, text: 'National Statistical Office (NSO).' }],
+      [
+        'data_providers',
+        { imagesOmitted: 0, text: '## 3.e. Data providers\n\nNational Statistical Office (NSO).' },
+      ],
       ['unit', { imagesOmitted: 0, text: 'Percent (%)' }],
     ]);
   });
 
-  it('reads each section from its own attribute, and no contact', async () => {
+  const setReport = (attributes: Readonly<Record<string, string>>, code = 'SI_POV_DAY1') =>
+    api.special.set(code, { body: writeReport(attributes), status: 200 });
+  const textsOf = async (code: string) =>
+    Object.fromEntries([...(await read(code)).sections].map(([name, { text }]) => [name, text]));
+
+  it('has every part of a report in one section, except the contact', async () => {
     const attributes = [
-      'STAT_CONC_DEF',
-      'REC_USE_LIM',
-      'RATIONALE',
-      'DATA_COMP',
-      'COMPARABILITY',
-      'REG_AGG',
-      'DATA_SOURCE',
-      'COVERAGE',
-      'UNIT_MEASURE',
-      'CLASS_SYSTEM',
-      'IMPUTATION',
-      'QUALITY_ASSURE',
-      'OTHER_DOC',
-      // Published too, and not part of the answer.
       'CONTACT_ORGANISATION',
       'CONTACT_PERSON',
+      'SDG_RELATED_INDICATORS',
+      'STAT_CONC_DEF',
+      'UNIT_MEASURE',
+      'CLASS_SYSTEM',
       'SOURCE_TYPE',
+      'COLL_METHOD',
+      'FREQ_COLL',
+      'REL_CAL_POLICY',
+      'DATA_SOURCE',
+      'COMPILING_ORG',
+      'INST_MANDATE',
+      'RATIONALE',
+      'REC_USE_LIM',
+      'DATA_COMP',
+      'DATA_VALIDATION',
+      'ADJUSTMENT',
+      'IMPUTATION',
+      'REG_AGG',
+      'DOC_METHOD',
       'QUALITY_MGMNT',
+      'QUALITY_ASSURE',
+      'QUALITY_ASSMNT',
+      'COVERAGE',
+      'COMPARABILITY',
+      'OTHER_DOC',
     ];
-    const body = writeReport(
+    setReport(
       Object.fromEntries(attributes.map((id) => [id, `<p>From ${id.replaceAll('_', ' ')}</p>`])),
     );
-    api.special.set('SI_POV_DAY1', { body, status: 200 });
     const report = await read('SI_POV_DAY1');
     expect([...report.sections].map(([name, { text }]) => [name, text])).toEqual([
       ['definition', 'From STAT CONC DEF'],
@@ -218,15 +237,93 @@ describe('reading a report', () => {
       ['method', 'From DATA COMP'],
       ['comparability', 'From COMPARABILITY'],
       ['regional_aggregation', 'From REG AGG'],
-      ['data_sources', 'From DATA SOURCE'],
+      ['data_sources', 'From SOURCE TYPE'],
+      ['collection_method', 'From COLL METHOD'],
+      [
+        'release_calendar',
+        '## 3.c. Data collection calendar\n\nFrom FREQ COLL\n\n## 3.d. Data release calendar\n\nFrom REL CAL POLICY',
+      ],
+      [
+        'data_providers',
+        '## 3.e. Data providers\n\nFrom DATA SOURCE\n\n## 3.f. Data compilers\n\nFrom COMPILING ORG\n\n## 3.g. Institutional mandate\n\nFrom INST MANDATE',
+      ],
       ['coverage', 'From COVERAGE'],
       ['unit', 'From UNIT MEASURE'],
       ['classifications', 'From CLASS SYSTEM'],
       ['imputation', 'From IMPUTATION'],
-      ['quality', 'From QUALITY ASSURE'],
+      ['adjustments', 'From ADJUSTMENT'],
+      [
+        'quality',
+        '## 4.d. Validation\n\nFrom DATA VALIDATION\n\n## 4.i. Quality management\n\nFrom QUALITY MGMNT\n\n## 4.j. Quality assurance\n\nFrom QUALITY ASSURE\n\n## 4.k. Quality assessment\n\nFrom QUALITY ASSMNT',
+      ],
+      ['national_guidance', 'From DOC METHOD'],
+      ['related_indicators', 'From SDG RELATED INDICATORS'],
       ['references', 'From OTHER DOC'],
     ]);
     expect(JSON.stringify(report)).not.toContain('CONTACT');
+  });
+
+  it('prints parts with one text once, under a joint heading (5.c.1)', async () => {
+    const { quality, release_calendar } = await textsOf('SG_GEN_EQPWN');
+    const [validation, others, ...more] = quality?.split(/\n\n(?=## )/) ?? [];
+    expect(validation).toMatch(
+      /^## 4\.d\. Validation\n\nGuidance and instructions for reporting .* by a country\.$/,
+    );
+    expect(others).toBe(
+      '## 4.i. Quality management, 4.j. Quality assurance, and 4.k. Quality assessment\n\nSee 4.d on validation',
+    );
+    expect(more).toEqual([]);
+    expect(release_calendar).toBe(
+      '## 3.c. Data collection calendar\n\nData collected every 3 years\n\n## 3.d. Data release calendar\n\nFirst quarter, every 3 years',
+    );
+  });
+
+  it('puts the joint heading where the first of the equal parts stands', async () => {
+    setReport({
+      DATA_VALIDATION: '<p>Not applicable</p>',
+      QUALITY_ASSMNT: '<p>not applicable</p>',
+      QUALITY_ASSURE: '<p> Not  applicable </p>',
+      QUALITY_MGMNT: '<p>Checked twice.</p>',
+    });
+    expect(await textsOf('SI_POV_DAY1')).toEqual({
+      quality:
+        '## 4.d. Validation and 4.j. Quality assurance\n\nNot applicable\n\n## 4.i. Quality management\n\nChecked twice.\n\n## 4.k. Quality assessment\n\nnot applicable',
+    });
+  });
+
+  it('heads a part that stands alone in its section, and none that has no text (17.10.1)', async () => {
+    expect(await textsOf('TM_TAX_WMFN')).toEqual({
+      data_providers:
+        '## 3.f. Data compilers\n\nITC, WTO and UNCTAD will jointly report on this indicator',
+    });
+    setReport({ INST_MANDATE: '<p> </p>', QUALITY_MGMNT: '', RATIONALE: 'a' });
+    expect(await textsOf('SI_POV_DAY1')).toEqual({ rationale: 'a' });
+  });
+
+  it('finds the data sources that one report has under the heading above them (17.18.3)', async () => {
+    const { data_providers, data_sources } = await textsOf('SG_STT_NSDSFDDNR');
+    expect(data_sources).toMatch(
+      /^3\.a\. Data sources \(SOURCE_TYPE\)\.\n\nPartnership in Statistics for Development in the 21st Century \(PARIS21\) SDG Survey/,
+    );
+    expect(data_providers).toBe(
+      '## 3.e. Data providers\n\nNational Statistics Offices (NSO) of countries',
+    );
+    const elsewhere = '<p>Surveys</p>';
+    setReport({ SOURCE_TYPE: '<p>Censuses</p>', SRC_TYPE_COLL_METHOD: elsewhere }, 'AG_A_X');
+    expect(await textsOf('AG_A_X')).toEqual({ data_sources: 'Censuses' });
+    setReport({ SOURCE_TYPE: '<p> </p>', SRC_TYPE_COLL_METHOD: elsewhere }, 'AG_B_X');
+    expect(await textsOf('AG_B_X')).toEqual({ data_sources: 'Surveys' });
+  });
+
+  it('counts the images of the texts it prints, and those of a repeated one once', async () => {
+    const image = '<p><img src="data:image/png;base64,AA"></p>';
+    setReport({
+      DATA_VALIDATION: `<p>a</p>${image}${image}`,
+      QUALITY_ASSMNT: image,
+      QUALITY_ASSURE: image,
+      QUALITY_MGMNT: '<p>b</p>',
+    });
+    expect((await read('SI_POV_DAY1')).sections.get('quality')?.imagesOmitted).toBe(3);
   });
 
   it('converts a section to markdown and counts its images', async () => {

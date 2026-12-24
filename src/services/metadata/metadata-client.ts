@@ -14,6 +14,7 @@
  */
 
 import type { CallBudget, Clock } from '@/services/call-budget.js';
+import { listOf } from '@/services/sdg/english.js';
 import { foldText } from '@/services/sdg/fold.js';
 import type { SeriesInfo } from '@/services/sdg/types.js';
 import { type LoadedEntries, SharedLoad } from '@/services/shared-load.js';
@@ -22,27 +23,59 @@ import { upstreamReasonOf } from '@/services/upstream-error.js';
 import { attributeOf, childList, parseXml, textOf } from '@/services/xml.js';
 import { htmlToMarkdown, htmlToPlainLines } from './html-to-markdown.js';
 
-/** Section names the tools use, and the attribute of the report each one is read from. */
-export const SECTION_ATTRIBUTES = {
+/** A part of a report in a section that joins several. */
+interface Part {
+  readonly attribute: string;
+  /** Its number and title in the report, by which the texts refer to each other: "See 4.d". */
+  readonly title: string;
+}
+
+/**
+ * Section names the tools use, and where each one stands in a report: in one attribute, or in the
+ * parts it joins. Every part of a report belongs to a section, except the contact.
+ */
+const SECTIONS = {
   definition: 'STAT_CONC_DEF',
   limitations: 'REC_USE_LIM',
   rationale: 'RATIONALE',
   method: 'DATA_COMP',
   comparability: 'COMPARABILITY',
   regional_aggregation: 'REG_AGG',
-  data_sources: 'DATA_SOURCE',
+  data_sources: 'SOURCE_TYPE',
+  collection_method: 'COLL_METHOD',
+  release_calendar: [
+    { attribute: 'FREQ_COLL', title: '3.c. Data collection calendar' },
+    { attribute: 'REL_CAL_POLICY', title: '3.d. Data release calendar' },
+  ],
+  data_providers: [
+    { attribute: 'DATA_SOURCE', title: '3.e. Data providers' },
+    { attribute: 'COMPILING_ORG', title: '3.f. Data compilers' },
+    { attribute: 'INST_MANDATE', title: '3.g. Institutional mandate' },
+  ],
   coverage: 'COVERAGE',
   unit: 'UNIT_MEASURE',
   classifications: 'CLASS_SYSTEM',
   imputation: 'IMPUTATION',
-  quality: 'QUALITY_ASSURE',
+  adjustments: 'ADJUSTMENT',
+  quality: [
+    { attribute: 'DATA_VALIDATION', title: '4.d. Validation' },
+    { attribute: 'QUALITY_MGMNT', title: '4.i. Quality management' },
+    { attribute: 'QUALITY_ASSURE', title: '4.j. Quality assurance' },
+    { attribute: 'QUALITY_ASSMNT', title: '4.k. Quality assessment' },
+  ],
+  national_guidance: 'DOC_METHOD',
+  related_indicators: 'SDG_RELATED_INDICATORS',
   references: 'OTHER_DOC',
-} as const;
+} as const satisfies Readonly<Record<string, string | readonly Part[]>>;
+
+/** Read where an attribute has no text. The report on 17.18.3 has its data sources under the heading above them. */
+const STAND_INS: ReadonlyMap<string, string> = new Map([['SOURCE_TYPE', 'SRC_TYPE_COLL_METHOD']]);
 
 /** A section of a report, by its name in the tools. */
-export type SectionName = keyof typeof SECTION_ATTRIBUTES;
+export type SectionName = keyof typeof SECTIONS;
 
-const SECTION_NAMES = Object.keys(SECTION_ATTRIBUTES) as SectionName[];
+/** In the order the tools list them. */
+export const SECTION_NAMES = Object.keys(SECTIONS) as readonly SectionName[];
 
 /** One entry of the report's own list of the series it covers. */
 export interface ReportSeries {
@@ -59,7 +92,7 @@ export interface ReportSeries {
 /** Text of one section. */
 export interface ReportSection {
   readonly imagesOmitted: number;
-  /** Whole, as markdown. */
+  /** Whole, as markdown. In a section that joins several parts, each has its number and title as a heading. */
   readonly text: string;
 }
 
@@ -67,7 +100,7 @@ export interface ReportSection {
 export interface DefinitionReport {
   /** Plain text, several agencies separated by semicolons. */
   readonly custodianAgencies?: string;
-  /** Sections with text, in the order of `SECTION_ATTRIBUTES`. */
+  /** Sections with text, in the order of `SECTION_NAMES`. */
   readonly sections: ReadonlyMap<SectionName, ReportSection>;
   /** Empty for the few reports that list none. */
   readonly series: readonly ReportSeries[];
@@ -118,7 +151,7 @@ export interface MetadataClientDeps {
 
 const REPORT_TTL_MS = 24 * 3_600_000;
 
-/** Room for a report on each of the 234 indicators. They run to 23,000 characters on average. */
+/** Room for a report on each of the 234 indicators. They run to 20,000 characters on average. */
 const MAX_KEPT_CHARACTERS = 8_000_000;
 
 /** A report with the cache keys of the series it covers. */
@@ -245,12 +278,19 @@ function parseReport(xml: string): KeptReport | undefined {
   );
   const linesOf = (id: string) => htmlToPlainLines(attributes.get(id) ?? '');
 
+  /** Undefined where the report has no text. */
+  const convert = (attribute: string): ReportSection | undefined => {
+    const { imagesOmitted, markdown } = htmlToMarkdown(attributes.get(attribute) ?? '');
+    if (markdown !== '') return { imagesOmitted, text: markdown };
+    const standIn = STAND_INS.get(attribute);
+    return standIn === undefined ? undefined : convert(standIn);
+  };
+
   const sections = new Map<SectionName, ReportSection>();
   for (const name of SECTION_NAMES) {
-    const { imagesOmitted, markdown } = htmlToMarkdown(
-      attributes.get(SECTION_ATTRIBUTES[name]) ?? '',
-    );
-    if (markdown !== '') sections.set(name, { imagesOmitted, text: markdown });
+    const from: string | readonly Part[] = SECTIONS[name];
+    const section = typeof from === 'string' ? convert(from) : joinParts(from, convert);
+    if (section) sections.set(name, section);
   }
   if (sections.size === 0) return;
 
@@ -266,6 +306,28 @@ function parseReport(xml: string): KeptReport | undefined {
       ...(updated !== '' && { updated }),
     },
   };
+}
+
+/** The parts with text, each under its heading. Parts with the same text have it once, under a joint heading. */
+function joinParts(
+  parts: readonly Part[],
+  convert: (attribute: string) => ReportSection | undefined,
+): ReportSection | undefined {
+  const titlesOf = new Map<string, string[]>();
+  let imagesOmitted = 0;
+  for (const { attribute, title } of parts) {
+    const converted = convert(attribute);
+    if (!converted) continue;
+    const titles = titlesOf.get(converted.text);
+    if (titles) titles.push(title);
+    else {
+      titlesOf.set(converted.text, [title]);
+      imagesOmitted += converted.imagesOmitted;
+    }
+  }
+  if (titlesOf.size === 0) return;
+  const text = Array.from(titlesOf, ([text, titles]) => `## ${listOf(titles)}\n\n${text}`);
+  return { imagesOmitted, text: text.join('\n\n') };
 }
 
 interface SeriesLine {

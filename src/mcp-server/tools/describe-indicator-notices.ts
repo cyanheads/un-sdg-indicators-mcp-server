@@ -8,13 +8,11 @@
  */
 
 import type { Definition, SectionName } from '@/services/metadata/metadata-client.js';
+import { listOf } from '@/services/sdg/english.js';
 import type { DeferredSeries } from '@/services/sdg/observations.js';
 import type { EmptySeries } from '@/services/sdg/shapes.js';
 import type { UpstreamReason } from '@/services/upstream-error.js';
 import type { PageReads } from './describe-indicator-reads.js';
-
-const listFormat = new Intl.ListFormat('en');
-const listOf = (names: readonly string[]): string => listFormat.format(names);
 
 type ReadDefinition = Extract<Definition, { status: 'ok' }>;
 

@@ -1,0 +1,32 @@
+<?xml version="1.0" ?>
+<mes:GenericMetadata xmlns:mes="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:com="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:gen="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/metadata/generic">
+  <mes:Header>
+    <mes:ID>BE8828BC-B868-4953-BB3B-8A234DC20814</mes:ID>
+    <mes:Test>false</mes:Test>
+    <mes:Prepared>2026-12-24T19:35:40.307</mes:Prepared>
+    <mes:Sender id="UNSD"/>
+    <mes:Structure structureID="MDS1">
+      <com:Structure>
+        <URN>urn:sdmx:org.sdmx.infomodel.metadatastructure.MetadataStructure=IAEG-SDGs:SDG_MSD(1.0)</URN>
+      </com:Structure>
+    </mes:Structure>
+  </mes:Header><mes:MetadataSet structureRef="MDS1" setID="SDG_META_RPT_895BF86A-90B5-4EDE-9D21-74C008B07579">
+					    <com:Name xml:lang="en">SDG METADATA SET</com:Name><gen:Report id="SDG_META_RPT"><gen:Target id="KEY_TARGET"><gen:ReferenceValue id="DIMENSION_DESCRIPTOR_VALUES_TARGET">
+          <gen:DataKey>
+            <com:KeyValue id="REPORTING_TYPE">
+              <com:Value>G</com:Value>
+            </com:KeyValue>
+            <com:KeyValue id="SERIES">
+              <com:Value>SG_GEN_EQPWN</com:Value>
+            </com:KeyValue>
+            <com:KeyValue id="REF_AREA">
+              <com:Value>1</com:Value>
+            </com:KeyValue>
+          </gen:DataKey>
+        </gen:ReferenceValue>
+        <gen:ReferenceValue id="Dataflow">
+          <gen:ObjectReference>
+            <URN>urn:sdmx:org.sdmx.infomodel.datastructure.Dataflow=IAEG-SDGs:DF_SDG_GLH(1.7)</URN>
+          </gen:ObjectReference>
+        </gen:ReferenceValue></gen:Target><gen:AttributeSet><gen:ReportedAttribute id="SDG_INDICATOR"><com:Text xml:lang="en"><![CDATA[<p>Indicator 5.c.1: Proportion of countries with systems to track and make public allocations for gender equality and women&#x2019;s empowerment</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="SDG_SERIES_DESCR"><com:Text xml:lang="en"><![CDATA[<p>Applies to all series</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="META_LAST_UPDATE"><com:Text xml:lang="en"><![CDATA[2023-03-31]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="SDG_CUSTODIAN_AGENCIES"><com:Text xml:lang="en"><![CDATA[<p>United Nations Entity for Gender Equality and the Empowerment of Women (UN Women) in collaboration with Organisation for Economic Co-operation and Development (OECD) and United Nations Development Programme (UNDP)</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="FREQ_COLL"><com:Text xml:lang="en"><![CDATA[<p>Data collected every 3 years</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="REL_CAL_POLICY"><com:Text xml:lang="en"><![CDATA[<p>First quarter, every 3 years</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="DATA_VALIDATION"><com:Text xml:lang="en"><![CDATA[<p>Guidance and instructions for reporting on the indicator recommend coordination between the Ministry of Finance, national women&#x2019;s machineries and/or national statistical institution. The validation process is led by country governments, in-line with existing standards and mechanisms. UN Women, as lead custodian, supports validation through review of questionnaire submissions and direct follow-up with government focal points. Further, qualitative data is requested to support the validation of &#x2018;yes&#x2019; responses by a country. </p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="QUALITY_MGMNT"><com:Text xml:lang="en"><![CDATA[<p> See 4.d on validation</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="QUALITY_ASSURE"><com:Text xml:lang="en"><![CDATA[<p>See 4.d on validation</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="QUALITY_ASSMNT"><com:Text xml:lang="en"><![CDATA[<p> See 4.d on validation</p>]]></com:Text></gen:ReportedAttribute></gen:AttributeSet></gen:Report></mes:MetadataSet>
+</mes:GenericMetadata>

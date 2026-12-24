@@ -11,7 +11,7 @@ import { describeIndicatorTool } from '@/mcp-server/tools/definitions/describe-i
 import type { Reply } from '../../../helpers/fake-host.js';
 import { type FakeSources, readLines } from '../../../helpers/fake-sources.js';
 import { readFixture } from '../../../helpers/fixtures.js';
-import { listMoreSeries } from '../../../helpers/listed-series.js';
+import { listMoreSeries, listRangesAndScores } from '../../../helpers/listed-series.js';
 import { missingFrom, readMarkdown, tablesOf } from '../../../helpers/surfaces.js';
 import {
   answerOf,
@@ -62,6 +62,7 @@ const REPORTS: FakeSources['reports'] = {
   ER_UNCLOS_IMPLE26: readFixture('catalogue/report-unclos.xml'),
   IT_USE_II99: readFixture('definitions/report-internet.xml'),
   SG_DMK_JDC: readFixture('definitions/report-judiciary.xml'),
+  SH_H2O_SAFE: readFixture('describe/report-safe-water.xml'),
   SH_HLF_EMED: readFixture('describe/report-medicines-coverage.xml'),
   SI_POV_DAY1: readFixture('definitions/report-poverty.xml'),
   SI_POV_EMP1: readFixture('definitions/report-working-poverty.xml'),
@@ -445,15 +446,15 @@ describe('the sections', () => {
   beforeAll(() => prepare(hosts.sources));
 
   it('that are asked for come whole, and the others with their length', async () => {
-    const answer = await describeId({ id: 'IT_USE_II99', sections: ['data_sources', 'unit'] });
+    const answer = await describeId({ id: 'IT_USE_II99', sections: ['data_providers', 'unit'] });
     expect(onlyDefinition(answer)).toMatchObject({
       // The report also has 468 characters of limitations.
       other_sections: [{ characters: 468, name: 'limitations' }],
       sections: [
         {
           images_omitted: 0,
-          name: 'data_sources',
-          text: 'National Statistical Office (NSO).',
+          name: 'data_providers',
+          text: '## 3.e. Data providers\n\nNational Statistical Office (NSO).',
         },
         { images_omitted: 0, name: 'unit', text: 'Percent (%)' },
       ],
@@ -467,10 +468,56 @@ describe('the sections', () => {
     expect(sections).toEqual([]);
     expect(other_sections).toEqual([
       { characters: 468, name: 'limitations' },
-      { characters: 34, name: 'data_sources' },
+      { characters: 58, name: 'data_providers' },
       { characters: 11, name: 'unit' },
     ]);
     expect(answer.notice).toBe('');
+  });
+
+  it('tell the data sources from the organisations that provide them (6.1.1)', async () => {
+    const answer = await describeId({ id: 'SH_H2O_SAFE', sections: ['data_sources'] });
+    const { other_sections, sections } = onlyDefinition(answer);
+    expect(sections).toMatchObject([{ images_omitted: 0, name: 'data_sources' }]);
+    expect(sections[0]?.text).toHaveLength(3_992);
+    expect(sections[0]?.text).toMatch(/^Data sources included in .*\n\n- Censuses, which /);
+    expect(other_sections.map(({ name }) => name)).toEqual(['release_calendar', 'data_providers']);
+    expect(answer.notice).toBe('');
+
+    const providers = await describeId({ id: 'SH_H2O_SAFE', sections: ['data_providers'] });
+    expect(onlyDefinition(providers).sections.map(({ text }) => text)).toEqual([
+      `## 3.e. Data providers
+
+National statistics offices; ministries of water, health, and environment; regulators of drinking water service providers.
+
+## 3.f. Data compilers
+
+WHO/UNICEF Joint Monitoring Programme for Water Supply, Sanitation and Hygiene (JMP)
+
+## 3.g. Institutional mandate
+
+The WHO/UNICEF Joint Monitoring Programme (JMP) was established in 1990 to monitor global progress on drinking water, sanitation and hygiene (see <https://washdata.org/>).`,
+    ]);
+  });
+
+  it('have the length that they are named with, headings included', async () => {
+    const named = onlyDefinition(await describeId({ id: 'SH_H2O_SAFE', sections: [] }));
+    const names = named.other_sections.map(({ name }) => name);
+    const whole = onlyDefinition(await describeId({ id: 'SH_H2O_SAFE', sections: names }));
+    expect(names).toEqual(['data_sources', 'release_calendar', 'data_providers']);
+    expect(whole.other_sections).toEqual([]);
+    expect(whole.sections.map(({ name, text }) => ({ characters: text.length, name }))).toEqual(
+      named.other_sections,
+    );
+  });
+
+  it('that join several parts are blank only when all of the parts are', async () => {
+    // The report has the data providers, and neither compilers nor a mandate.
+    const answer = await describeId({
+      id: 'IT_USE_II99',
+      sections: ['data_providers', 'release_calendar', 'quality'],
+    });
+    expect(onlyDefinition(answer).sections.map(({ name }) => name)).toEqual(['data_providers']);
+    expect(noticeOf(answer)).toMatch(/IT_USE_II99 has no text for release_calendar and quality\./);
   });
 
   it('that the report leaves blank are named', async () => {
@@ -583,8 +630,9 @@ describe('a report', () => {
         () => lines,
       ),
     };
-    const answer = await describeId({ id: 'IT_USE_II99', sections: ['data_sources'] });
+    const answer = await describeId({ id: 'IT_USE_II99', sections: ['data_providers'] });
     const [section] = onlyDefinition(answer).sections;
+    expect(section?.text).toMatch(/^## 3\.e\. Data providers\n\n/);
     expect(readMarkdown(section?.text ?? '')).toContain('## 9.9.9 Not a heading');
     expect(readBack(answer.text).rest).not.toContain('9.9.9');
   });
@@ -846,6 +894,18 @@ describe('what a series covers, over other rows', () => {
     expect(answer.data.citation).not.toContain('Survey of 2019');
   });
 
+  it('counts a country that has only ranges among those with a figure', async () => {
+    listRangesAndScores(hosts.sources);
+    hosts.sources.rows = linesOf('figures/figures.csv', 'DI_ILL_IN');
+    const answer = await describeId({ areas: ['Afghanistan'], id: 'DI_ILL_IN' });
+    // Numbers in Mexico and Peru up to 2018, and ranges in three more up to 2025.
+    expect(onlySeries(answer)).toMatchObject({
+      areas: [{ first_year: 2018, has_data: true, last_year: 2023 }],
+      overall: { countries: 5, first_year: 2015, last_year: 2025, no_total_for: ['category'] },
+    });
+    expect(onlySeries(answer).sources.join()).toContain('Myanmar Opium Survey 2025');
+  });
+
   it('counts a place that the bundled table does not know yet', async () => {
     hosts.sources.rows = [writeFigure({ area: '99999', series: SERIES })];
     const answer = await describeId({ id: SERIES, include: ['area_list'] });
@@ -996,6 +1056,15 @@ describe('the places asked for', () => {
     expect(answer.data.unresolved_areas).toHaveLength(2);
     expect(onlySeries(answer).overall?.countries).toBe(2);
     expect(onlySeries(answer)).not.toHaveProperty('areas');
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['indicator and country', { country: 'Kenya', indicator: 'SH_DYN_MORT' }],
+    ['series and area', { area: 'Kenya', series: 'SH_DYN_MORT' }],
+    ['countries', { countries: ['Kenya'], id: 'SH_DYN_MORT' }],
+  ])('and the id can be sent under the names of other tools: %s', async (_, input) => {
+    const { areas, code } = onlySeries(await describeId(input as Input));
+    expect([code, areas?.map(({ area }) => area.name)]).toEqual(['SH_DYN_MORT', ['Kenya']]);
   });
 
   it.each([{ areas: [] }, { areas: ['', '  '] }])('are none for %o', async (input) => {

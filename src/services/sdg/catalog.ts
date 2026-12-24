@@ -21,7 +21,7 @@ import { findIndicator } from './framework.js';
 import type { SdmxClient } from './sdmx-client.js';
 import type { ListedSeries } from './sdmx-parse.js';
 import type { EmptySeries } from './shapes.js';
-import type { Catalog, LabelledColumn, SeriesInfo } from './types.js';
+import type { Catalog, SeriesInfo } from './types.js';
 
 /** What the catalogue is built from. */
 export interface CatalogDeps {
@@ -240,9 +240,4 @@ export function describeEmptySeries(catalog: Catalog, series: SeriesInfo): Empty
     title,
     ...(sourceNote !== undefined && { source_note: sourceNote }),
   };
-}
-
-/** The label of a code, or the code itself where the source gives none. */
-export function labelOf(catalog: Catalog, column: LabelledColumn, code: string): string {
-  return catalog.labels.get(column)?.get(code) ?? code;
 }

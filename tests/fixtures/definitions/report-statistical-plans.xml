@@ -1,0 +1,42 @@
+<?xml version="1.0" ?>
+<mes:GenericMetadata xmlns:mes="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:com="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:gen="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/metadata/generic">
+  <mes:Header>
+    <mes:ID>6CF83B4C-D0D0-491C-A2B2-1CCE3193ED39</mes:ID>
+    <mes:Test>false</mes:Test>
+    <mes:Prepared>2026-12-24T19:36:03.557</mes:Prepared>
+    <mes:Sender id="UNSD"/>
+    <mes:Structure structureID="MDS1">
+      <com:Structure>
+        <URN>urn:sdmx:org.sdmx.infomodel.metadatastructure.MetadataStructure=IAEG-SDGs:SDG_MSD(1.0)</URN>
+      </com:Structure>
+    </mes:Structure>
+  </mes:Header><mes:MetadataSet structureRef="MDS1" setID="SDG_META_RPT_84AFEFBC-B21D-44F9-A5CD-81E964C36958">
+					    <com:Name xml:lang="en">SDG METADATA SET</com:Name><gen:Report id="SDG_META_RPT"><gen:Target id="KEY_TARGET"><gen:ReferenceValue id="DIMENSION_DESCRIPTOR_VALUES_TARGET">
+          <gen:DataKey>
+            <com:KeyValue id="REPORTING_TYPE">
+              <com:Value>G</com:Value>
+            </com:KeyValue>
+            <com:KeyValue id="SERIES">
+              <com:Value>SG_STT_NSDSFDDNR</com:Value>
+            </com:KeyValue>
+            <com:KeyValue id="REF_AREA">
+              <com:Value>1</com:Value>
+            </com:KeyValue>
+          </gen:DataKey>
+        </gen:ReferenceValue>
+        <gen:ReferenceValue id="Dataflow">
+          <gen:ObjectReference>
+            <URN>urn:sdmx:org.sdmx.infomodel.datastructure.Dataflow=IAEG-SDGs:DF_SDG_GLH(1.7)</URN>
+          </gen:ObjectReference>
+        </gen:ReferenceValue></gen:Target><gen:AttributeSet><gen:ReportedAttribute id="SDG_INDICATOR"><com:Text xml:lang="en"><![CDATA[<p>Indicator 17.18.3: Number of countries with a national statistical plan that is fully funded and under implementation, by source of funding</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="SDG_SERIES_DESCR"><com:Text xml:lang="en"><![CDATA[<p>SG_STT_NSDSFDDNR - Countries with national statistical plans with funding from donors (1 = YES; 0 = NO) [17.18.3]</p>
+<p>SG_STT_NSDSFDGVT - Countries with national statistical plans with funding from Government (1 = YES; 0 = NO) [17.18.3]</p>
+<p>SG_STT_NSDSFDOTHR - Countries with national statistical plans with funding from others (1 = YES; 0 = NO) [17.18.3]</p>
+<p>SG_STT_NSDSFND - Countries with national statistical plans that are fully funded (1 = YES; 0 = NO) [17.18.3]</p>
+<p>SG_STT_NSDSIMPL - Countries with national statistical plans that are under implementation (1 = YES; 0 = NO) [17.18.3]</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="META_LAST_UPDATE"><com:Text xml:lang="en"><![CDATA[2024-12-20]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="SDG_CUSTODIAN_AGENCIES"><com:Text xml:lang="en"><![CDATA[<p>Partnership in Statistics for Development in the 21st Century (PARIS21)</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="SRC_TYPE_COLL_METHOD"><com:Text xml:lang="en"><![CDATA[<p>3.a. Data sources (SOURCE_TYPE).</p>
+<p>Partnership in Statistics for Development in the 21st Century (PARIS21) SDG Survey (Send questionnaire(s) to country)</p>
+<p>Joint survey/compilation with national agency and international entity.</p>
+<p>Data obtained directly from country database/website, collected through PARIS21&#x2019;s engagement with countries through its workstream on NSDS (National Strategy for Development of Statistics), or PARIS21&#x2019;s annual update on the status of National Strategies for the Development of Statistics (NSDS) (https://statisticalcapacitymonitor.org/indicator/165). Data collected through this source are prefilled in questionnaire and verified by countries through the PARIS21 SDG survey. </p>
+<p>Coverage: All countries</p>
+<p><strong>List:</strong></p>
+<p>National Statistical Offices</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="DATA_SOURCE"><com:Text xml:lang="en"><![CDATA[<p>National Statistics Offices (NSO) of countries</p>]]></com:Text></gen:ReportedAttribute></gen:AttributeSet></gen:Report></mes:MetadataSet>
+</mes:GenericMetadata>

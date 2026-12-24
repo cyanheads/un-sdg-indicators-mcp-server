@@ -1,0 +1,43 @@
+<?xml version="1.0" ?>
+<mes:GenericMetadata xmlns:mes="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:com="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:gen="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/metadata/generic">
+  <mes:Header>
+    <mes:ID>C112DC22-6205-484D-AE9D-88D3E6C191DE</mes:ID>
+    <mes:Test>false</mes:Test>
+    <mes:Prepared>2026-12-24T19:36:29.413</mes:Prepared>
+    <mes:Sender id="UNSD"/>
+    <mes:Structure structureID="MDS1">
+      <com:Structure>
+        <URN>urn:sdmx:org.sdmx.infomodel.metadatastructure.MetadataStructure=IAEG-SDGs:SDG_MSD(1.0)</URN>
+      </com:Structure>
+    </mes:Structure>
+  </mes:Header><mes:MetadataSet structureRef="MDS1" setID="SDG_META_RPT_FC85637A-8AB7-47E8-BEBB-9FD5AEBAD344">
+					    <com:Name xml:lang="en">SDG METADATA SET</com:Name><gen:Report id="SDG_META_RPT"><gen:Target id="KEY_TARGET"><gen:ReferenceValue id="DIMENSION_DESCRIPTOR_VALUES_TARGET">
+          <gen:DataKey>
+            <com:KeyValue id="REPORTING_TYPE">
+              <com:Value>G</com:Value>
+            </com:KeyValue>
+            <com:KeyValue id="SERIES">
+              <com:Value>SH_H2O_SAFE</com:Value>
+            </com:KeyValue>
+            <com:KeyValue id="REF_AREA">
+              <com:Value>1</com:Value>
+            </com:KeyValue>
+          </gen:DataKey>
+        </gen:ReferenceValue>
+        <gen:ReferenceValue id="Dataflow">
+          <gen:ObjectReference>
+            <URN>urn:sdmx:org.sdmx.infomodel.datastructure.Dataflow=IAEG-SDGs:DF_SDG_GLH(1.7)</URN>
+          </gen:ObjectReference>
+        </gen:ReferenceValue></gen:Target><gen:AttributeSet><gen:ReportedAttribute id="SDG_INDICATOR"><com:Text xml:lang="en"><![CDATA[<p>Indicator 6.1.1: Proportion of population using safely managed drinking water services</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="SDG_SERIES_DESCR"><com:Text xml:lang="en"><![CDATA[<p>SH_H2O_SAFE - Proportion of population using safely managed drinking water services [6.1.1]</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="META_LAST_UPDATE"><com:Text xml:lang="en"><![CDATA[2024-09-27]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="SDG_CUSTODIAN_AGENCIES"><com:Text xml:lang="en"><![CDATA[<p>World Health Organization (WHO)</p>
+<p>United Nations Children&apos;s Fund (UNICEF)</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="SOURCE_TYPE"><com:Text xml:lang="en"><![CDATA[<p>Data sources included in the WHO/UNICEF Joint Monitoring Programme (JMP) database are: </p>
+<ul>
+  <li>Censuses, which in principle collect basic data from all people living within a country and are led by national statistical offices. </li>
+  <li>Household surveys, which collect data from a subset of households. These may target national, rural, or urban populations, or more limited project or sub-national areas. An appropriate sample design is necessary for survey results to be representative, and surveys are often led by or reviewed and approved by national statistical organizations. </li>
+  <li>Administrative data, which may consist of information collected by government or non-government entities involved in the delivery or oversight of services. Examples include water and sanitation inventories and databases, and reports of regulators. </li>
+  <li>Other datasets may be available such as compilations by international or regional initiatives (e.g. Eurostat), studies conducted by research institutes, or technical advice received during country consultations.</li>
+</ul>
+<p>Access to water, sanitation and hygiene are considered core socio-economic and health indicators, as well as key determinants of child survival, maternal, and children&#x2019;s health, family wellbeing, and economic productivity. Drinking water, sanitation and hygiene facilities are also used in constructing wealth quintiles used by many integrated household surveys to analyse inequalities between rich and poor. Access to drinking water, sanitation and hygiene are therefore core indicators for many household surveys and censuses. In high-income countries where household surveys or censuses do not collect detailed information on the types of facilities used by households, the JMP relies on administrative records.</p>
+<p>Data on availability and quality of drinking water are currently available from both household surveys and from government departments responsible for drinking water supply and regulators. In many low- and middle-income countries, existing water quality data from regulatory authorities is limited, especially for rural areas and populations using non-piped supplies. To complement regulatory data, an increasing number of low- and middle-income countries are collecting nationally representative data on drinking water quality through multi-topic household surveys. Beginning in 2012, a water quality module was developed standardized by the JMP in collaboration with UNICEF&#x2019;s Multiple Indicator Cluster Survey (MICS) programme. Integration of water quality testing has become a feasible option due to the increased availability of affordable and accurate testing procedures and their adaptation for use by household survey experts. The growing interest in ensuring the implementation of water quality testing in these surveys can, to a large extent, be attributed to the incorporation of drinking water quality in the SDG global indicator for &#x2018;safely managed drinking water services&#x2019;. Data gaps will be reduced even more as regulation becomes more widespread in low- and middle-income countries.</p>
+<p>Some datasets available to the JMP are not representative of national, rural or urban populations, or may be representative of only a subset of these populations (e.g. the population using piped water supplies). The JMP enters datasets into the global database when they represent at least 20% of the national, urban or rural populations. However, datasets representing less than 80% of the relevant population, or which are considered unreliable or inconsistent with other datasets covering similar populations, are not used in the production of estimates (see section 2.6, Data Acceptance in JMP Methodology: 2017 update and SDG baselines).</p>
+<p>The population data used by the JMP, including the proportion of the population living in urban and rural areas, are those routinely updated by the UN Population Division (World Population Prospects: <a href="https://population.un.org/wpp/">https://population.un.org/wpp/</a>; World Urbanization Projects: <a href="https://population.un.org/wup">https://population.un.org/wup</a>)).</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="FREQ_COLL"><com:Text xml:lang="en"><![CDATA[<p>The WHO/UNICEF Joint Monitoring Programme (JMP) begins its biennial data collection cycle in October of even years and publishes estimates during the following year. </p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="REL_CAL_POLICY"><com:Text xml:lang="en"><![CDATA[<p>The SDG Progress Report and relevant data are published every two years since the publication of the baseline report in 2017, usually between March and July of odd years.</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="DATA_SOURCE"><com:Text xml:lang="en"><![CDATA[<p>National statistics offices; ministries of water, health, and environment; regulators of drinking water service providers.</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="COMPILING_ORG"><com:Text xml:lang="en"><![CDATA[<p>WHO/UNICEF Joint Monitoring Programme for Water Supply, Sanitation and Hygiene (JMP)</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="INST_MANDATE"><com:Text xml:lang="en"><![CDATA[<p>The WHO/UNICEF Joint Monitoring Programme (JMP) was established in 1990 to monitor global progress on drinking water, sanitation and hygiene (see <a href="https://washdata.org/">https://washdata.org/</a>).</p>]]></com:Text></gen:ReportedAttribute></gen:AttributeSet></gen:Report></mes:MetadataSet>
+</mes:GenericMetadata>

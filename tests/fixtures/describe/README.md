@@ -1,6 +1,6 @@
 # Fixtures for descriptions
 
-Excerpts of published responses, all retrieved on 2026-12-23. Whole elements were left out. Nothing inside what was kept is changed.
+Excerpts of published responses, retrieved on 2026-12-23, and on 2026-12-24 where a row says so. Whole elements were left out. Nothing inside what was kept is changed.
 
 UNdata, `https://data.un.org`, cited as its terms ask: UNdata, Global SDG Indicators Database, United Nations Statistics Division. Paths below start at `/WS/rest`, which redirects to `/legacy/ws/rest`.
 
@@ -15,3 +15,4 @@ United Nations Statistics Division, `https://unstats.un.org`. Paths start at `/S
 |:--|:--|:--|
 | `report-agricultural-area.xml` | `/G.AG_LND_SUST.1` | Definition with headings, lists, a table and a footnote; limitations with a link; unit |
 | `report-medicines-coverage.xml` | `/G.SH_HLF_EMED.1` | Coverage, which has a table and a picture. The report lists no series |
+| `report-safe-water.xml` | `/G.SH_H2O_SAFE.1`, 2026-12-24 | Data sources, collection and release calendar, data providers, compilers and mandate |
