@@ -1,0 +1,59 @@
+      <structure:Codelist id="CL_CUST_BREAKDOWN" agencyID="IAEG-SDGs" version="1.14" isFinal="true">
+        <common:Name xml:lang="en">SDG custom breakdown code list</common:Name>
+        <structure:Code id="_T">
+          <common:Name xml:lang="en">No breakdown</common:Name>
+          <common:Description xml:lang="en">No breakdown</common:Description>
+        </structure:Code>
+        <structure:Code id="C01">
+          <common:Name xml:lang="en">Custom code 01</common:Name>
+          <common:Description xml:lang="en">Custom code 01</common:Description>
+        </structure:Code>
+        <structure:Code id="C02">
+          <common:Name xml:lang="en">Custom code 02</common:Name>
+          <common:Description xml:lang="en">Custom code 02</common:Description>
+        </structure:Code>
+        <structure:Code id="C03">
+          <common:Name xml:lang="en">Custom code 03</common:Name>
+          <common:Description xml:lang="en">Custom code 03</common:Description>
+        </structure:Code>
+        <structure:Code id="C04">
+          <common:Name xml:lang="en">Custom code 04</common:Name>
+          <common:Description xml:lang="en">Custom code 04</common:Description>
+        </structure:Code>
+        <structure:Code id="C05">
+          <common:Name xml:lang="en">Custom code 05</common:Name>
+          <common:Description xml:lang="en">Custom code 05</common:Description>
+        </structure:Code>
+        <structure:Code id="C06">
+          <common:Name xml:lang="en">Custom code 06</common:Name>
+          <common:Description xml:lang="en">Custom code 06</common:Description>
+        </structure:Code>
+        <structure:Code id="C07">
+          <common:Name xml:lang="en">Custom code 07</common:Name>
+          <common:Description xml:lang="en">Custom code 07</common:Description>
+        </structure:Code>
+        <structure:Code id="C08">
+          <common:Name xml:lang="en">Custom code 08</common:Name>
+          <common:Description xml:lang="en">Custom code 08</common:Description>
+        </structure:Code>
+        <structure:Code id="C09">
+          <common:Name xml:lang="en">Custom code 09</common:Name>
+          <common:Description xml:lang="en">Custom code 09</common:Description>
+        </structure:Code>
+        <structure:Code id="C10">
+          <common:Name xml:lang="en">Custom code 10</common:Name>
+          <common:Description xml:lang="en">Custom code 10</common:Description>
+        </structure:Code>
+        <structure:Code id="C11">
+          <common:Name xml:lang="en">Custom code 11</common:Name>
+          <common:Description xml:lang="en">Custom code 11</common:Description>
+        </structure:Code>
+        <structure:Code id="C12">
+          <common:Name xml:lang="en">Custom code 12</common:Name>
+          <common:Description xml:lang="en">Custom code 12</common:Description>
+        </structure:Code>
+        <structure:Code id="C215">
+          <common:Name xml:lang="en">Custom code 215</common:Name>
+          <common:Description xml:lang="en">Custom code 215</common:Description>
+        </structure:Code>
+      </structure:Codelist>

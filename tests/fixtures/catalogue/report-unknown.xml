@@ -1,0 +1,14 @@
+<?xml version="1.0" ?>
+<mes:GenericMetadata xmlns:mes="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:com="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:gen="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/metadata/generic">
+  <mes:Header>
+    <mes:ID>D705BD53-9008-440A-9BFF-B11237D4B045</mes:ID>
+    <mes:Test>false</mes:Test>
+    <mes:Prepared>2026-12-24T07:13:49.003</mes:Prepared>
+    <mes:Sender id="UNSD"/>
+    <mes:Structure structureID="MDS1">
+      <com:Structure>
+        <URN>urn:sdmx:org.sdmx.infomodel.metadatastructure.MetadataStructure=IAEG-SDGs:SDG_MSD(1.0)</URN>
+      </com:Structure>
+    </mes:Structure>
+  </mes:Header>
+</mes:GenericMetadata>

@@ -1,0 +1,525 @@
+<div class="col-md-9" id="DivIdToPrint">
+
+              <div class="panel panel-default">
+                <div class = "panel-heading">
+                  <h4>Goal 1. End poverty in all its forms everywhere</h4>
+                </div>
+                <div class="panel-body">
+                  <h5>Target 1.1: By 2030, eradicate extreme poverty for all people everywhere, currently measured as people living on less than $1.25 a day</h5>
+                  <ul>
+                    <li>
+                      <small>
+                        <strong>Indicator 1.1.1:</strong>
+		      							Proportion of the population living below the international poverty line by sex, age, employment status and geographic location (urban/rural)
+
+                      </small>
+                      <ul class="list-inline">
+
+            <li>
+                <small>See Metadata
+                        :&nbsp;(1)
+                    <span>
+                        <a href="/sdgs/metadata/files/Metadata-01-01-01a.pdf" target="_blank" title="View in PDF">
+                            <i class="far fa-lg fa-file-pdf"></i>
+                        </a>
+                        <a href="/sdgs/metadata/files/Metadata-01-01-01a.docx" target="_blank" title="View in Word">
+                            <i class="fas fa-fw fa-lg fa-file-word"></i>
+                        </a>
+                    </span>
+                </small>
+            </li>
+            <br />
+            <li>
+                <small>See Metadata
+                        :&nbsp;(2)
+                    <span>
+                        <a href="/sdgs/metadata/files/Metadata-01-01-01b.pdf" target="_blank" title="View in PDF">
+                            <i class="far fa-lg fa-file-pdf"></i>
+                        </a>
+                        <a href="/sdgs/metadata/files/Metadata-01-01-01b.docx" target="_blank" title="View in Word">
+                            <i class="fas fa-fw fa-lg fa-file-word"></i>
+                        </a>
+                    </span>
+                </small>
+            </li>
+            <br />
+                                 </ul>
+
+                        </li>
+
+
+                      </ul>
+                  <h5>Target 1.2: By 2030, reduce at least by half the proportion of men, women and children of all ages living in poverty in all its dimensions according to national definitions</h5>
+                  <ul>
+                    <li>
+                      <small>
+                        <strong>Indicator 1.2.1:</strong>
+		      							Proportion of population living below the national poverty line, by sex and age
+
+                      </small>
+                      <ul class="list-inline">
+
+            <li>
+                <small>See Metadata
+                    <span>
+                        <a href="/sdgs/metadata/files/Metadata-01-02-01.pdf" target="_blank" title="View in PDF">
+                            <i class="far fa-lg fa-file-pdf"></i>
+                        </a>
+                        <a href="/sdgs/metadata/files/Metadata-01-02-01.docx" target="_blank" title="View in Word">
+                            <i class="fas fa-fw fa-lg fa-file-word"></i>
+                        </a>
+                    </span>
+                </small>
+            </li>
+            <br />
+                                 </ul>
+
+                        </li>
+                    <li>
+                      <small>
+                        <strong>Indicator 1.2.2:</strong>
+		      							Proportion of men, women and children of all ages living in poverty in all its dimensions according to national definitions
+
+                      </small>
+                      <ul class="list-inline">
+
+            <li>
+                <small>See Metadata
+                    <span>
+                        <a href="/sdgs/metadata/files/Metadata-01-02-02.pdf" target="_blank" title="View in PDF">
+                            <i class="far fa-lg fa-file-pdf"></i>
+                        </a>
+                        <a href="/sdgs/metadata/files/Metadata-01-02-02.docx" target="_blank" title="View in Word">
+                            <i class="fas fa-fw fa-lg fa-file-word"></i>
+                        </a>
+                    </span>
+                </small>
+            </li>
+            <br />
+                                 </ul>
+
+                        </li>
+
+
+                      </ul>
+
+
+                    </div>
+                  </div>
+              <div class="panel panel-default">
+                <div class = "panel-heading">
+                  <h4>Goal 2. End hunger, achieve food security and improved nutrition and promote sustainable agriculture</h4>
+                </div>
+                <div class="panel-body">
+                  <h5>Target 2.a: Increase investment, including through enhanced international cooperation, in rural infrastructure, agricultural research and extension services, technology development and plant and livestock gene banks in order to enhance agricultural productive capacity in developing countries, in particular least developed countries</h5>
+                  <ul>
+                    <li>
+                      <small>
+                        <strong>Indicator 2.a.1:</strong>
+		      							The agriculture orientation index for government expenditures
+
+                      </small>
+                      <ul class="list-inline">
+
+            <li>
+                <small>See Metadata
+                    <span>
+                        <a href="/sdgs/metadata/files/Metadata-02-0A-01.pdf" target="_blank" title="View in PDF">
+                            <i class="far fa-lg fa-file-pdf"></i>
+                        </a>
+                        <a href="/sdgs/metadata/files/Metadata-02-0A-01.docx" target="_blank" title="View in Word">
+                            <i class="fas fa-fw fa-lg fa-file-word"></i>
+                        </a>
+                    </span>
+                </small>
+            </li>
+            <br />
+                                 </ul>
+
+                        </li>
+                    <li>
+                      <small>
+                        <strong>Indicator 2.a.2:</strong>
+		      							Total official flows (official development assistance plus other official flows) to the agriculture sector
+
+                      </small>
+                      <ul class="list-inline">
+
+            <li>
+                <small>See Metadata
+                    <span>
+                        <a href="/sdgs/metadata/files/Metadata-02-0A-02.pdf" target="_blank" title="View in PDF">
+                            <i class="far fa-lg fa-file-pdf"></i>
+                        </a>
+                        <a href="/sdgs/metadata/files/Metadata-02-0A-02.docx" target="_blank" title="View in Word">
+                            <i class="fas fa-fw fa-lg fa-file-word"></i>
+                        </a>
+                    </span>
+                </small>
+            </li>
+            <br />
+                                 </ul>
+
+                        </li>
+
+
+                      </ul>
+
+
+                    </div>
+                  </div>
+              <div class="panel panel-default">
+                <div class = "panel-heading">
+                  <h4>Goal 3. Ensure healthy lives and promote well-being for all at all ages</h4>
+                </div>
+                <div class="panel-body">
+                  <h5>Target 3.b: Support the research and development of vaccines and medicines for the communicable and non‑communicable diseases that primarily affect developing countries, provide access to affordable essential medicines and vaccines, in accordance with the Doha Declaration on the TRIPS Agreement and Public Health, which affirms the right of developing countries to use to the full the provisions in the Agreement on Trade-Related Aspects of Intellectual Property Rights regarding flexibilities to protect public health, and, in particular, provide access to medicines for all</h5>
+                  <ul>
+                    <li>
+                      <small>
+                        <strong>Indicator 3.b.1:</strong>
+		      							Proportion of the target population covered by all vaccines included in their national programme
+
+                      </small>
+                      <ul class="list-inline">
+
+            <li>
+                <small>See Metadata
+                    <span>
+                        <a href="/sdgs/metadata/files/Metadata-03-0b-01.pdf" target="_blank" title="View in PDF">
+                            <i class="far fa-lg fa-file-pdf"></i>
+                        </a>
+                        <a href="/sdgs/metadata/files/Metadata-03-0b-01.docx" target="_blank" title="View in Word">
+                            <i class="fas fa-fw fa-lg fa-file-word"></i>
+                        </a>
+                    </span>
+                </small>
+            </li>
+            <br />
+                                 </ul>
+
+                        </li>
+                    <li>
+                      <small>
+                        <strong>Indicator 3.b.2:</strong>
+		      							Total net official development assistance to medical research and basic health sectors
+
+                      </small>
+                      <ul class="list-inline">
+
+            <li>
+                <small>See Metadata
+                    <span>
+                        <a href="/sdgs/metadata/files/Metadata-03-0B-02.pdf" target="_blank" title="View in PDF">
+                            <i class="far fa-lg fa-file-pdf"></i>
+                        </a>
+                        <a href="/sdgs/metadata/files/Metadata-03-0B-02.docx" target="_blank" title="View in Word">
+                            <i class="fas fa-fw fa-lg fa-file-word"></i>
+                        </a>
+                    </span>
+                </small>
+            </li>
+            <br />
+                                 </ul>
+
+                        </li>
+                    <li>
+                      <small>
+                        <strong>Indicator 3.b.3:</strong>
+		      							Health product access index
+
+                      </small>
+                      <ul class="list-inline">
+
+            <li>
+                <small>See Metadata
+                        :&nbsp;(1)
+                    <span>
+                        <a href="/sdgs/metadata/files/Metadata-03-0b-03.pdf" target="_blank" title="View in PDF">
+                            <i class="far fa-lg fa-file-pdf"></i>
+                        </a>
+                        <a href="/sdgs/metadata/files/Metadata-03-0b-03.docx" target="_blank" title="View in Word">
+                            <i class="fas fa-fw fa-lg fa-file-word"></i>
+                        </a>
+                            <em>Metadata prior to the 2025 Comprehensive Review; data currently in the database adheres to this metadata.</em>
+                    </span>
+                </small>
+            </li>
+            <br />
+            <li>
+                <small>See Metadata
+                        :&nbsp;(2)
+                    <span>
+                        <a href="/sdgs/metadata/files/Metadata-03-0b-03_NEW.pdf" target="_blank" title="View in PDF">
+                            <i class="far fa-lg fa-file-pdf"></i>
+                        </a>
+                        <a href="/sdgs/metadata/files/Metadata-03-0b-03_NEW.docx" target="_blank" title="View in Word">
+                            <i class="fas fa-fw fa-lg fa-file-word"></i>
+                        </a>
+                            <em>Metadata after the 2025 Comprehensive Review; future data in the database will adhere to this metadata.</em>
+                    </span>
+                </small>
+            </li>
+            <br />
+                                 </ul>
+
+                        </li>
+
+
+                      </ul>
+
+
+                    </div>
+                  </div>
+              <div class="panel panel-default">
+                <div class = "panel-heading">
+                  <h4>Goal 11. Make cities and human settlements inclusive, safe, resilient and sustainable</h4>
+                </div>
+                <div class="panel-body">
+                  <h5>Target 11.6: By 2030, reduce the adverse per capita environmental impact of cities, including by paying special attention to air quality and municipal and other waste management</h5>
+                  <ul>
+                    <li>
+                      <small>
+                        <strong>Indicator 11.6.1:</strong>
+		      							Proportion of municipal solid waste collected and managed in controlled facilities out of total municipal waste generated, by cities
+
+                      </small>
+                      <ul class="list-inline">
+
+            <li>
+                <small>See Metadata
+                    <span>
+                        <a href="/sdgs/metadata/files/Metadata-11-06-01.pdf" target="_blank" title="View in PDF">
+                            <i class="far fa-lg fa-file-pdf"></i>
+                        </a>
+                        <a href="/sdgs/metadata/files/Metadata-11-06-01.docx" target="_blank" title="View in Word">
+                            <i class="fas fa-fw fa-lg fa-file-word"></i>
+                        </a>
+                    </span>
+                </small>
+            </li>
+            <br />
+                                 </ul>
+
+                        </li>
+                    <li>
+                      <small>
+                        <strong>Indicator 11.6.2:</strong>
+		      							Annual mean levels of fine particulate matter (e.g.&#160;PM2.5 and PM10) in cities (population weighted)
+
+                      </small>
+                      <ul class="list-inline">
+
+            <li>
+                <small>See Metadata
+                    <span>
+                        <a href="/sdgs/metadata/files/Metadata-11-06-02.pdf" target="_blank" title="View in PDF">
+                            <i class="far fa-lg fa-file-pdf"></i>
+                        </a>
+                        <a href="/sdgs/metadata/files/Metadata-11-06-02.docx" target="_blank" title="View in Word">
+                            <i class="fas fa-fw fa-lg fa-file-word"></i>
+                        </a>
+                    </span>
+                </small>
+            </li>
+            <br />
+                                 </ul>
+
+                        </li>
+
+
+                      </ul>
+
+
+                    </div>
+                  </div>
+              <div class="panel panel-default">
+                <div class = "panel-heading">
+                  <h4>Goal 13. Take urgent action to combat climate change and its impacts[b]</h4>
+                </div>
+                <div class="panel-body">
+                  <h5>Target 13.1: Strengthen resilience and adaptive capacity to climate-related hazards and natural disasters in all countries</h5>
+                  <ul>
+                    <li>
+                      <small>
+                        <strong>Indicator 13.1.1:</strong>
+		      							Number of deaths, missing persons and directly affected persons attributed to disasters per 100,000 population
+
+                      </small>
+                      <ul class="list-inline">
+
+            <li>
+                <small>See Metadata
+                    <span>
+                        <a href="/sdgs/metadata/files/Metadata-13-01-01.pdf" target="_blank" title="View in PDF">
+                            <i class="far fa-lg fa-file-pdf"></i>
+                        </a>
+                        <a href="/sdgs/metadata/files/Metadata-13-01-01.docx" target="_blank" title="View in Word">
+                            <i class="fas fa-fw fa-lg fa-file-word"></i>
+                        </a>
+                    </span>
+                </small>
+            </li>
+            <br />
+                                 </ul>
+
+                        </li>
+                    <li>
+                      <small>
+                        <strong>Indicator 13.1.2:</strong>
+		      							Number of countries that adopt and implement national disaster risk reduction strategies in line with the Sendai Framework for Disaster Risk Reduction 2015–2030
+
+                      </small>
+                      <ul class="list-inline">
+
+            <li>
+                <small>See Metadata
+                    <span>
+                        <a href="/sdgs/metadata/files/Metadata-13-01-02.pdf" target="_blank" title="View in PDF">
+                            <i class="far fa-lg fa-file-pdf"></i>
+                        </a>
+                        <a href="/sdgs/metadata/files/Metadata-13-01-02.docx" target="_blank" title="View in Word">
+                            <i class="fas fa-fw fa-lg fa-file-word"></i>
+                        </a>
+                    </span>
+                </small>
+            </li>
+            <br />
+                                 </ul>
+
+                        </li>
+                    <li>
+                      <small>
+                        <strong>Indicator 13.1.3:</strong>
+		      							Proportion of local governments that adopt and implement local disaster risk reduction strategies in line with national disaster risk reduction strategies
+
+                      </small>
+                      <ul class="list-inline">
+
+            <li>
+                <small>See Metadata
+                    <span>
+                        <a href="/sdgs/metadata/files/Metadata-13-01-03.pdf" target="_blank" title="View in PDF">
+                            <i class="far fa-lg fa-file-pdf"></i>
+                        </a>
+                        <a href="/sdgs/metadata/files/Metadata-13-01-03.docx" target="_blank" title="View in Word">
+                            <i class="fas fa-fw fa-lg fa-file-word"></i>
+                        </a>
+                    </span>
+                </small>
+            </li>
+            <br />
+                                 </ul>
+
+                        </li>
+
+
+                      </ul>
+                  <h5>Target 13.2: Integrate climate change measures into national policies, strategies and planning</h5>
+                  <ul>
+                    <li>
+                      <small>
+                        <strong>Indicator 13.2.1:</strong>
+		      							Number of countries with reports under the Paris Agreement, as submitted to the secretariat of the United Nations Framework Convention on Climate Change
+
+                      </small>
+                      <ul class="list-inline">
+
+            <li>
+                <small>See Metadata
+                    <span>
+                        <a href="/sdgs/metadata/files/Metadata-13-02-01.pdf" target="_blank" title="View in PDF">
+                            <i class="far fa-lg fa-file-pdf"></i>
+                        </a>
+                        <a href="/sdgs/metadata/files/Metadata-13-02-01.docx" target="_blank" title="View in Word">
+                            <i class="fas fa-fw fa-lg fa-file-word"></i>
+                        </a>
+                    </span>
+                </small>
+            </li>
+            <br />
+                                 </ul>
+
+                        </li>
+                    <li>
+                      <small>
+                        <strong>Indicator 13.2.2:</strong>
+		      							Total greenhouse gas emissions per year
+
+                      </small>
+                      <ul class="list-inline">
+
+            <li>
+                <small>See Metadata
+                    <span>
+                        <a href="/sdgs/metadata/files/Metadata-13-02-02.pdf" target="_blank" title="View in PDF">
+                            <i class="far fa-lg fa-file-pdf"></i>
+                        </a>
+                        <a href="/sdgs/metadata/files/Metadata-13-02-02.docx" target="_blank" title="View in Word">
+                            <i class="fas fa-fw fa-lg fa-file-word"></i>
+                        </a>
+                    </span>
+                </small>
+            </li>
+            <br />
+                                 </ul>
+
+                        </li>
+
+
+                      </ul>
+                  <h5>Target 13.b: Promote mechanisms for raising capacity for effective climate change-related planning and management in least developed countries and small island developing States, including focusing on women, youth and local and marginalized communities</h5>
+                  <ul>
+                    <li>
+                      <small>
+                        <strong>Indicator 13.b.1:</strong>
+		      							Number of least developed countries and small island developing States with nationally determined contributions, long-term strategies, national adaptation plans and adaptation communications, as reported to the secretariat of the United Nations Framework Convention on Climate Change
+
+                      </small>
+                      <ul class="list-inline">
+
+            <li>
+                <small>See Metadata
+                    <span>
+                        <a href="/sdgs/metadata/files/Metadata-13-0b-01.pdf" target="_blank" title="View in PDF">
+                            <i class="far fa-lg fa-file-pdf"></i>
+                        </a>
+                        <a href="/sdgs/metadata/files/Metadata-13-0b-01.docx" target="_blank" title="View in Word">
+                            <i class="fas fa-fw fa-lg fa-file-word"></i>
+                        </a>
+                    </span>
+                </small>
+            </li>
+            <br />
+                                 </ul>
+
+                        </li>
+
+
+                      </ul>
+
+                    </div>
+                  </div>
+</div>
+              </div>
+
+
+                    </div>
+                  <!-- END MAIN CONTENT -->
+
+
+
+                  </div>
+              	</div>
+              </div>
+              <!-- END PAGE CONTENT -->
+            </section>
+        </div>
+        <!--=== End Page Body === -->
+
+        <!--=== Page Footer ===-->
+
+            
+	<!-- FOOTER -->
+	<footer>
+</footer>

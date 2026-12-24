@@ -1,0 +1,54 @@
+<table>
+  <tbody>
+    <tr>
+      <td>
+        <p><strong>Stages of the food supply chain</strong></p>
+      </td>
+      <td colspan="6">
+        <p><strong>Methods of measurement</strong></p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Manufacturing / processing (if included) </p>
+      </td>
+      <td rowspan="4">
+        <p>Direct measurement (for food-only waste streams) </p>
+      </td>
+      <td rowspan="4">
+        <p>Waste composition analysis (for waste streams in which food is mixed with non-food) </p>
+      </td>
+      <td rowspan="4">
+        <p>Volumetric assessment </p>
+      </td>
+      <td rowspan="2">
+        <p>Mass Balance </p>
+      </td>
+      <td></td>
+      <td rowspan="2"></td>
+    </tr>
+    <tr>
+      <td>
+        <p>Retail and other distribution of food </p>
+      </td>
+      <td rowspan="2">
+        <p>Counting/ scanning </p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Food service (out-of-home consumption in restaurants, schools, hospitals, other canteens, etc.) </p>
+      </td>
+      <td rowspan="2"></td>
+      <td rowspan="2">
+        <p>Diaries (for material going down sewer, home composted or fed to animals </p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Households</p>
+      </td>
+      <td></td>
+    </tr>
+  </tbody>
+</table>

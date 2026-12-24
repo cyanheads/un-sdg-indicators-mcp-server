@@ -1,6 +1,6 @@
 # un-sdg-indicators-mcp-server - Directory Structure
 
-Generated on: 2026-12-24 05:31:49
+Generated on: 2026-12-24 08:59:50
 
 ```text
 un-sdg-indicators-mcp-server/
@@ -118,6 +118,7 @@ un-sdg-indicators-mcp-server/
 │       └── SKILL.md
 ├── scripts/
 │   ├── build-changelog.ts
+│   ├── build-reference-data.ts
 │   ├── build.ts
 │   ├── check-dependency-specifiers.ts
 │   ├── check-docs-sync.ts
@@ -135,18 +136,206 @@ un-sdg-indicators-mcp-server/
 │   ├── release-github.ts
 │   └── tree.ts
 ├── src/
+│   ├── config/
+│   │   └── server-config.ts
+│   ├── data/
+│   │   ├── area-aliases.ts
+│   │   ├── area-groups.ts
+│   │   ├── framework.generated.ts
+│   │   ├── m49.generated.ts
+│   │   ├── search-synonyms.ts
+│   │   └── types.ts
 │   ├── mcp-server/
 │   │   └── tools/
-│   │       └── definitions/
-│   │           └── echo.tool.ts
+│   │       ├── definitions/
+│   │       │   ├── dataframe-describe.tool.ts
+│   │       │   ├── dataframe-drop.tool.ts
+│   │       │   ├── dataframe-query.tool.ts
+│   │       │   ├── describe-indicator.tool.ts
+│   │       │   ├── get-area-profile.tool.ts
+│   │       │   ├── list-reference.tool.ts
+│   │       │   ├── query-data.tool.ts
+│   │       │   ├── rank-countries.tool.ts
+│   │       │   └── search-indicators.tool.ts
+│   │       ├── area-inputs.ts
+│   │       ├── area-profile-notices.ts
+│   │       ├── area-profile-selection.ts
+│   │       ├── area-profile-series.ts
+│   │       ├── describe-indicator-notices.ts
+│   │       ├── describe-indicator-reads.ts
+│   │       ├── limit-clamp.ts
+│   │       ├── query-data-notices.ts
+│   │       ├── query-data-selection.ts
+│   │       ├── query-data-staging.ts
+│   │       ├── rank-countries-notices.ts
+│   │       ├── rank-countries-selection.ts
+│   │       ├── render.ts
+│   │       └── staging-gate.ts
+│   ├── services/
+│   │   ├── canvas/
+│   │   │   ├── canvas-store.ts
+│   │   │   ├── sql-guard.ts
+│   │   │   └── sql-size.ts
+│   │   ├── metadata/
+│   │   │   ├── html-to-markdown.ts
+│   │   │   └── metadata-client.ts
+│   │   ├── sdg/
+│   │   │   ├── areas.ts
+│   │   │   ├── catalog.ts
+│   │   │   ├── figures.ts
+│   │   │   ├── fold.ts
+│   │   │   ├── framework.ts
+│   │   │   ├── headline.ts
+│   │   │   ├── observations.ts
+│   │   │   ├── sdmx-client.ts
+│   │   │   ├── sdmx-parse.ts
+│   │   │   ├── search-index.ts
+│   │   │   ├── shapes.ts
+│   │   │   └── types.ts
+│   │   ├── call-budget.ts
+│   │   ├── shared-load.ts
+│   │   ├── upstream-error.ts
+│   │   ├── upstream.ts
+│   │   └── xml.ts
 │   └── index.ts
 ├── tests/
-│   ├── fuzz/
-│   │   └── echo-tool.fuzz.test.ts
+│   ├── config/
+│   │   └── server-config.test.ts
+│   ├── data/
+│   │   ├── area-tables.test.ts
+│   │   ├── framework.generated.test.ts
+│   │   ├── m49.generated.test.ts
+│   │   └── search-synonyms.test.ts
+│   ├── fixtures/
+│   │   ├── catalogue/
+│   │   │   ├── cells.csv
+│   │   │   ├── coverage.xml
+│   │   │   ├── README.md
+│   │   │   ├── report-internet.xml
+│   │   │   ├── report-marine.xml
+│   │   │   ├── report-unclos.xml
+│   │   │   ├── report-unknown.xml
+│   │   │   └── series-codes.xml
+│   │   ├── definitions/
+│   │   │   ├── footnote.html.txt
+│   │   │   ├── formula-brackets.html.txt
+│   │   │   ├── formula-less-than.html.txt
+│   │   │   ├── formula-rows.html.txt
+│   │   │   ├── formula-sums.html.txt
+│   │   │   ├── list-nested.html.txt
+│   │   │   ├── README.md
+│   │   │   ├── report-disasters.xml
+│   │   │   ├── report-electronic-waste.xml
+│   │   │   ├── report-internet.xml
+│   │   │   ├── report-judiciary.xml
+│   │   │   ├── report-macroeconomy.xml
+│   │   │   ├── report-medicines.xml
+│   │   │   ├── report-poverty.xml
+│   │   │   ├── report-public-service.xml
+│   │   │   ├── report-slums.xml
+│   │   │   ├── report-unemployment.xml
+│   │   │   ├── report-working-poverty.xml
+│   │   │   └── table-spans.html.txt
+│   │   ├── describe/
+│   │   │   ├── coverage-series.xml
+│   │   │   ├── README.md
+│   │   │   ├── report-agricultural-area.xml
+│   │   │   ├── report-medicines-coverage.xml
+│   │   │   └── series-codes.xml
+│   │   ├── ranking/
+│   │   │   ├── place-codes.xml
+│   │   │   └── README.md
+│   │   ├── search/
+│   │   │   ├── coverage-series.xml
+│   │   │   ├── README.md
+│   │   │   └── series-codes.xml
+│   │   ├── tools/
+│   │   │   ├── code-lists.xml
+│   │   │   ├── coverage-series.xml
+│   │   │   ├── figures.csv
+│   │   │   ├── ranking.csv
+│   │   │   └── README.md
+│   │   ├── .gitattributes
+│   │   ├── coverage-one-place.xml
+│   │   ├── dataflow.xml
+│   │   ├── education-completion-coverage.xml
+│   │   ├── education-completion-decided.csv
+│   │   ├── education-completion.csv
+│   │   ├── eleven-series.csv
+│   │   ├── fifty-places.csv
+│   │   ├── framework-page.html.txt
+│   │   ├── kenya.csv
+│   │   ├── m49-page.html.txt
+│   │   ├── mexico.csv
+│   │   ├── README.md
+│   │   ├── structure.xml
+│   │   └── world.csv
+│   ├── helpers/
+│   │   ├── canvas.ts
+│   │   ├── count-work.ts
+│   │   ├── fake-host.ts
+│   │   ├── fake-sources.ts
+│   │   ├── fixtures.ts
+│   │   ├── listed-series.ts
+│   │   ├── offline-fetch.preload.ts
+│   │   ├── query-answers.ts
+│   │   ├── reference-sources.ts
+│   │   ├── search-catalog.ts
+│   │   ├── staged-rows.ts
+│   │   ├── staging.ts
+│   │   ├── stdio-server.ts
+│   │   ├── surfaces.ts
+│   │   └── tool-services.ts
 │   ├── integration/
-│   │   └── echo-contract.int.test.ts
-│   └── tools/
-│       └── echo.tool.test.ts
+│   │   ├── build-reference-data.int.test.ts
+│   │   └── server.int.test.ts
+│   ├── mcp-server/
+│   │   └── tools/
+│   │       ├── definitions/
+│   │       │   ├── dataframe-describe.tool.test.ts
+│   │       │   ├── dataframe-drop.tool.test.ts
+│   │       │   ├── dataframe-query.tool.test.ts
+│   │       │   ├── describe-indicator.tool.test.ts
+│   │       │   ├── get-area-profile.tool.test.ts
+│   │       │   ├── list-reference.tool.test.ts
+│   │       │   ├── query-data-calls.tool.test.ts
+│   │       │   ├── query-data-selection.tool.test.ts
+│   │       │   ├── query-data-staging.tool.test.ts
+│   │       │   ├── query-data.tool.test.ts
+│   │       │   ├── rank-countries.tool.test.ts
+│   │       │   └── search-indicators.tool.test.ts
+│   │       ├── area-inputs.test.ts
+│   │       ├── area-profile-notices.test.ts
+│   │       ├── limit-clamp.test.ts
+│   │       ├── render.test.ts
+│   │       └── staging-gate.test.ts
+│   ├── scripts/
+│   │   └── build-reference-data.test.ts
+│   └── services/
+│       ├── canvas/
+│       │   ├── canvas-store-limits.test.ts
+│       │   ├── canvas-store-query.test.ts
+│       │   ├── canvas-store.test.ts
+│       │   └── sql-guard.test.ts
+│       ├── metadata/
+│       │   ├── html-to-markdown.test.ts
+│       │   └── metadata-client.test.ts
+│       ├── sdg/
+│       │   ├── areas.test.ts
+│       │   ├── catalog.test.ts
+│       │   ├── figures.test.ts
+│       │   ├── fold.test.ts
+│       │   ├── framework.test.ts
+│       │   ├── headline.test.ts
+│       │   ├── observations-decided.test.ts
+│       │   ├── observations.test.ts
+│       │   ├── sdmx-client.test.ts
+│       │   ├── sdmx-parse.test.ts
+│       │   └── search-index.test.ts
+│       ├── call-budget.test.ts
+│       ├── shared-load.test.ts
+│       ├── upstream.test.ts
+│       └── xml.test.ts
 ├── .dockerignore
 ├── .env.example
 ├── .gitattributes

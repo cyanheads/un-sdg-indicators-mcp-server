@@ -1,0 +1,4 @@
+# The excerpts keep the line breaks of the source: its tables end rows with CRLF and hold LF inside quoted fields.
+*.csv -text
+*.html.txt -text
+*.xml -text

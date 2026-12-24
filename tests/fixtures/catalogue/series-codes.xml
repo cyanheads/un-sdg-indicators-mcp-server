@@ -1,0 +1,414 @@
+      <structure:Codelist id="CL_SERIES" agencyID="IAEG-SDGs" version="1.25" isFinal="true">
+        <common:Name xml:lang="en">SDG Series Code List</common:Name>
+        <common:Description xml:lang="en">SDG Series Code List</common:Description>
+        <structure:Code id="SI_POV_NAHC">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">1.2.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Proportion of population living below the national poverty line [1.2.1]</common:Name>
+          <common:Description xml:lang="en">Proportion of population living below the national poverty line [1.2.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="SP_ACS_BSRVH2O">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">1.4.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Proportion of population using basic drinking water services [1.4.1]</common:Name>
+          <common:Description xml:lang="en">Proportion of population using basic drinking water services [1.4.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="VC_DSR_MISS">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">1.5.1</common:AnnotationText>
+            </common:Annotation>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">11.5.1</common:AnnotationText>
+            </common:Annotation>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">13.1.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Number of missing persons due to disaster [1.5.1, 11.5.1, 13.1.1]</common:Name>
+          <common:Description xml:lang="en">Number of missing persons due to disaster [1.5.1, 11.5.1, 13.1.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="SG_POV_DOM">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>RetiredSeries</common:AnnotationTitle>
+              <common:AnnotationType>RetiredSeries</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">This series has been retired following the 2020 Revision of the SDG Global Indicator Framework.</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Proportion of domestically generated resources allocated by the government directly to poverty reduction programmes</common:Name>
+          <common:Description xml:lang="en">Proportion of domestically generated resources allocated by the government directly to poverty reduction programmes</common:Description>
+        </structure:Code>
+        <structure:Code id="SG_XPD_ESSRV">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">1.a.2</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Proportion of total government spending on essential services [1.a.2]</common:Name>
+          <common:Description xml:lang="en">Proportion of total government spending on essential services [1.a.2]</common:Description>
+        </structure:Code>
+        <structure:Code id="SD_XPD_ESSRV">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>RetiredSeries</common:AnnotationTitle>
+              <common:AnnotationType>RetiredSeries</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">This series code has been deprecated. Refer to code SG_XPD_ESSRV.</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Proportion of total government spending on essential services [1.a.2]</common:Name>
+          <common:Description xml:lang="en">Proportion of total government spending on essential services [1.a.2]</common:Description>
+        </structure:Code>
+        <structure:Code id="SD_XPD_ESED">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">1.a.2</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Proportion of total government spending on essential services, education [UIS methodology] [1.a.2]</common:Name>
+          <common:Description xml:lang="en">Proportion of total government spending on essential services, education [UIS methodology] [1.a.2]</common:Description>
+        </structure:Code>
+        <structure:Code id="SG_XPD_PR">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">1.b.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Proportion of government spending which benefits the poorest 20 percent [1.b.1]</common:Name>
+          <common:Description xml:lang="en">Proportion of government spending which benefits the poorest 20 percent [1.b.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="SN_ITK_DEFC">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">2.1.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Prevalence of undernourishment [2.1.1]</common:Name>
+          <common:Description xml:lang="en">Prevalence of undernourishment [2.1.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="PD_AGR_LSFP">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">2.3.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Productivity of large-scale food producers [2.3.1]</common:Name>
+          <common:Description xml:lang="en">Productivity of large-scale food producers [2.3.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="AG_LND_SUST_PRXTS">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">2.4.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">[PROXY] Progress toward productive and sustainable agriculture, trend score [2.4.1]</common:Name>
+          <common:Description xml:lang="en">[PROXY] Progress toward productive and sustainable agriculture, trend score [2.4.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="AG_FPA_COMM">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">2.c.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Indicator of Food Price Anomalies (IFPA) [2.c.1]</common:Name>
+          <common:Description xml:lang="en">Indicator of Food Price Anomalies (IFPA) [2.c.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="SH_STA_MORT">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">3.1.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Maternal mortality ratio [3.1.1]</common:Name>
+          <common:Description xml:lang="en">Maternal mortality ratio [3.1.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="SH_DYN_MORT">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">3.2.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Under-five mortality rate [3.2.1]</common:Name>
+          <common:Description xml:lang="en">Under-five mortality rate [3.2.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="SH_HIV_INCD">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">3.3.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Number of new HIV infections per 1,000 uninfected population [3.3.1]</common:Name>
+          <common:Description xml:lang="en">Number of new HIV infections per 1,000 uninfected population [3.3.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="SH_ACS_DTP3">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">3.b.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Proportion of the target population who received 3 doses of diphtheria-tetanus-pertussis (DTP3) vaccine [3.b.1]</common:Name>
+          <common:Description xml:lang="en">Proportion of the target population who received 3 doses of diphtheria-tetanus-pertussis (DTP3) vaccine [3.b.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="SH_ACS_VACN">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">3.b.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Proportion of the target population covered by all vaccines included in their national programme [3.b.1]</common:Name>
+          <common:Description xml:lang="en">Proportion of the target population covered by all vaccines included in their national programme [3.b.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="SE_TOT_CPLR">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">4.1.2</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Completion rate, by sex, location, wealth quintile and education level (%) [4.1.2]</common:Name>
+          <common:Description xml:lang="en">Completion rate, by sex, location, wealth quintile and education level (%) [4.1.2]</common:Description>
+        </structure:Code>
+        <structure:Code id="EG_ACS_ELEC">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">7.1.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Proportion of population with access to electricity [7.1.1]</common:Name>
+          <common:Description xml:lang="en">Proportion of population with access to electricity [7.1.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="EG_EGY_RNEW">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">7.b.1</common:AnnotationText>
+            </common:Annotation>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">12.a.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Installed renewable electricity-generating capacity (watts per capita) [7.b.1, 12.a.1]</common:Name>
+          <common:Description xml:lang="en">Installed renewable electricity-generating capacity (watts per capita) [7.b.1, 12.a.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="EN_MAT_DOMCMPT">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">8.4.2</common:AnnotationText>
+            </common:Annotation>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">12.2.2</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Domestic material consumption [8.4.2,12.2.2]</common:Name>
+          <common:Description xml:lang="en">Domestic material consumption [8.4.2,12.2.2]</common:Description>
+        </structure:Code>
+        <structure:Code id="SL_EMP_EARN">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">8.5.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Average hourly earnings [8.5.1]</common:Name>
+          <common:Description xml:lang="en">Average hourly earnings [8.5.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="SL_TLF_UEM">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">8.5.2</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Unemployment rate, by sex and age - 13th ICLS (%) [8.5.2]</common:Name>
+          <common:Description xml:lang="en">Unemployment rate, by sex and age - 13th ICLS (%) [8.5.2]</common:Description>
+        </structure:Code>
+        <structure:Code id="SL_EMP_FTLINJUR">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">8.8.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Fatal occupational injuries among employees (rate) [8.8.1]</common:Name>
+          <common:Description xml:lang="en">Fatal occupational injuries among employees (rate) [8.8.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="SI_RMT_COST_BC">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">10.c.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Average remittance costs of sending $200 in a corridor as a proportion of the amount remitted [10.c.1]</common:Name>
+          <common:Description xml:lang="en">Average remittance costs of sending $200 in a corridor as a proportion of the amount remitted [10.c.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="SP_TRN_PUBL">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">11.2.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Proportion of population that has convenient access to public transport [11.2.1]</common:Name>
+          <common:Description xml:lang="en">Proportion of population that has convenient access to public transport [11.2.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="ER_MRN_MARIN">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">14.5.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Coverage of protected areas in relation to marine areas (Exclusive Economic Zones) [14.5.1]</common:Name>
+          <common:Description xml:lang="en">Coverage of protected areas in relation to marine areas (Exclusive Economic Zones) [14.5.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="ER_MRN_TOTL">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">14.5.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Marine area (Economic Exclusion Zones) [14.5.1]</common:Name>
+          <common:Description xml:lang="en">Marine area (Economic Exclusion Zones) [14.5.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="ER_MRN_MPA">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">14.5.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Average proportion of Marine Key Biodiversity Areas (KBAs) covered by protected areas [14.5.1]</common:Name>
+          <common:Description xml:lang="en">Average proportion of Marine Key Biodiversity Areas (KBAs) covered by protected areas [14.5.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="ER_UNCLOS_RATACC">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">14.c.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Score for the ratification of and accession to UNCLOS and its two implementing agreements (%) [14.c.1]</common:Name>
+          <common:Description xml:lang="en">Score for the ratification of and accession to UNCLOS and its two implementing agreements (%) [14.c.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="ER_UNCLOS_IMPLE">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">14.c.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Score for the implementation of UNCLOS and its two implementing agreements (%) [14.c.1]</common:Name>
+          <common:Description xml:lang="en">Score for the implementation of UNCLOS and its two implementing agreements (%) [14.c.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="SG_DMK_PARLYP_LC">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">16.7.1</common:AnnotationText>
+            </common:Annotation>
+            <common:Annotation>
+              <common:AnnotationTitle>RetiredSeries</common:AnnotationTitle>
+              <common:AnnotationType>RetiredSeries</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">Metadata was updated. New series code used: SG_DMK_PARLYTHP_LC</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Proportion of youth in parliament (age 45 or below), Lower Chamber or Unicameral [16.7.1]</common:Name>
+          <common:Description xml:lang="en">Proportion of youth in parliament (age 45 or below), Lower Chamber or Unicameral [16.7.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="SG_DMK_JDC">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">16.7.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Proportions of positions in the judiciary compared to national distributions [16.7.1]</common:Name>
+          <common:Description xml:lang="en">Proportions of positions in the judiciary compared to national distributions [16.7.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="IT_USE_II99">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">17.8.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Proportion of individuals using the Internet [17.8.1]</common:Name>
+          <common:Description xml:lang="en">Proportion of individuals using the Internet [17.8.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="TM_TAX_DMFN">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">17.12.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Average tariff applied by developed countries, most-favored nation status, by type of product (%)  [17.12.1]</common:Name>
+          <common:Description xml:lang="en">Average tariff applied by developed countries, most-favored nation status, by type of product (%)  [17.12.1]</common:Description>
+        </structure:Code>
+      </structure:Codelist>

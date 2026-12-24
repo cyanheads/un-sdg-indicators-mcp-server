@@ -1,0 +1,26 @@
+      <structure:Codelist id="CL_SERIES" agencyID="IAEG-SDGs" version="1.25" isFinal="true">
+        <common:Name xml:lang="en">SDG Series Code List</common:Name>
+        <common:Description xml:lang="en">SDG Series Code List</common:Description>
+        <structure:Code id="AG_LND_SUST">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">2.4.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Proportion of agricultural area under productive and sustainable agriculture [2.4.1]</common:Name>
+          <common:Description xml:lang="en">Proportion of agricultural area under productive and sustainable agriculture [2.4.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="EN_LND_SLUMN">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">11.1.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Urban population living in slums (number) [11.1.1]</common:Name>
+          <common:Description xml:lang="en">Urban population living in slums (number) [11.1.1]</common:Description>
+        </structure:Code>
+      </structure:Codelist>

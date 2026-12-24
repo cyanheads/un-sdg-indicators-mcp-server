@@ -1,0 +1,102 @@
+<math xmlns="http://www.w3.org/1998/Math/MathML">
+    <mtable>
+      <mtr>
+        <mtd>
+          <mrow>
+            <maligngroup></maligngroup>
+            <mi>L</mi>
+            <mi>i</mi>
+            <mi>q</mi>
+            <mi>u</mi>
+            <mi>i</mi>
+            <mi>d</mi>
+            <mi>&amp;nbsp;</mi>
+            <mi>a</mi>
+            <mi>s</mi>
+            <mi>s</mi>
+            <mi>e</mi>
+            <mi>t</mi>
+            <mi>s</mi>
+            <mi>&amp;nbsp;</mi>
+            <mi>t</mi>
+            <mi>o</mi>
+            <mi>&amp;nbsp;</mi>
+          </mrow>
+        </mtd>
+      </mtr>
+      <mtr>
+        <mtd>
+          <mrow>
+            <maligngroup></maligngroup>
+            <mi>s</mi>
+            <mi>h</mi>
+            <mi>o</mi>
+            <mi>r</mi>
+            <mi>t</mi>
+            <mi>&amp;nbsp;</mi>
+            <mi>t</mi>
+            <mi>e</mi>
+            <mi>r</mi>
+            <mi>m</mi>
+            <mi>&amp;nbsp;</mi>
+            <mi>l</mi>
+            <mi>i</mi>
+            <mi>a</mi>
+            <mi>b</mi>
+            <mi>i</mi>
+            <mi>l</mi>
+            <mi>i</mi>
+            <mi>t</mi>
+            <mi>i</mi>
+            <mi>e</mi>
+            <mi>s</mi>
+          </mrow>
+        </mtd>
+      </mtr>
+    </mtable>
+    <mo>=</mo>
+    <mfrac>
+      <mrow>
+        <mi mathvariant="normal">L</mi>
+        <mi mathvariant="normal">i</mi>
+        <mi mathvariant="normal">q</mi>
+        <mi mathvariant="normal">u</mi>
+        <mi mathvariant="normal">i</mi>
+        <mi mathvariant="normal">d</mi>
+        <mi mathvariant="normal">&amp;nbsp;</mi>
+        <mi mathvariant="normal">a</mi>
+        <mi mathvariant="normal">s</mi>
+        <mi mathvariant="normal">s</mi>
+        <mi mathvariant="normal">e</mi>
+        <mi mathvariant="normal">t</mi>
+        <mi mathvariant="normal">s</mi>
+      </mrow>
+      <mrow>
+        <mi mathvariant="normal">S</mi>
+        <mi mathvariant="normal">h</mi>
+        <mi mathvariant="normal">o</mi>
+        <mi mathvariant="normal">r</mi>
+        <mi mathvariant="normal">t</mi>
+        <mi mathvariant="normal">&amp;nbsp;</mi>
+        <mi mathvariant="normal">t</mi>
+        <mi mathvariant="normal">e</mi>
+        <mi mathvariant="normal">r</mi>
+        <mi mathvariant="normal">m</mi>
+        <mi mathvariant="normal">&amp;nbsp;</mi>
+        <mi mathvariant="normal">l</mi>
+        <mi mathvariant="normal">i</mi>
+        <mi mathvariant="normal">a</mi>
+        <mi mathvariant="normal">b</mi>
+        <mi mathvariant="normal">i</mi>
+        <mi mathvariant="normal">l</mi>
+        <mi mathvariant="normal">i</mi>
+        <mi mathvariant="normal">t</mi>
+        <mi mathvariant="normal">i</mi>
+        <mi mathvariant="normal">e</mi>
+        <mi mathvariant="normal">s</mi>
+      </mrow>
+    </mfrac>
+    <mo>&#x2219;</mo>
+    <mn>100</mn>
+    <mi>%</mi>
+  </math>

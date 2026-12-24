@@ -1,0 +1,10 @@
+<p>Reference period: last calendar year</p>
+<ul>
+  <li>
+    <ol>
+      <li>Quantities and farm gate prices (or value of production) of the 5 main crops and/or livestock products and by-products produced by the farm</li>
+      <li>Quantities and farm gate prices (or value of production) of other agricultural products (agro-forestry or aquaculture products etc.) produced by the farm </li>
+      <li>Agricultural land area of the holding</li>
+    </ol>
+  </li>
+</ul>

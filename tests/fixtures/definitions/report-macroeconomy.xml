@@ -1,0 +1,62 @@
+<?xml version="1.0" ?>
+<mes:GenericMetadata xmlns:mes="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:com="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:gen="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/metadata/generic">
+  <mes:Header>
+    <mes:ID>BB167DD3-C709-4E82-8DDE-0198ECB7D663</mes:ID>
+    <mes:Test>false</mes:Test>
+    <mes:Prepared>2026-12-24T05:57:22.340</mes:Prepared>
+    <mes:Sender id="UNSD"/>
+    <mes:Structure structureID="MDS1">
+      <com:Structure>
+        <URN>urn:sdmx:org.sdmx.infomodel.metadatastructure.MetadataStructure=IAEG-SDGs:SDG_MSD(1.0)</URN>
+      </com:Structure>
+    </mes:Structure>
+  </mes:Header><mes:MetadataSet structureRef="MDS1" setID="SDG_META_RPT_C4933776-93DC-4425-9FAB-827E88BAF556">
+					    <com:Name xml:lang="en">SDG METADATA SET</com:Name><gen:Report id="SDG_META_RPT"><gen:Target id="KEY_TARGET"><gen:ReferenceValue id="DIMENSION_DESCRIPTOR_VALUES_TARGET">
+          <gen:DataKey>
+            <com:KeyValue id="REPORTING_TYPE">
+              <com:Value>G</com:Value>
+            </com:KeyValue>
+            <com:KeyValue id="SERIES">
+              <com:Value>FP_CPI_TOTL_ZG</com:Value>
+            </com:KeyValue>
+            <com:KeyValue id="REF_AREA">
+              <com:Value>1</com:Value>
+            </com:KeyValue>
+          </gen:DataKey>
+        </gen:ReferenceValue>
+        <gen:ReferenceValue id="Dataflow">
+          <gen:ObjectReference>
+            <URN>urn:sdmx:org.sdmx.infomodel.datastructure.Dataflow=IAEG-SDGs:DF_SDG_GLH(1.7)</URN>
+          </gen:ObjectReference>
+        </gen:ReferenceValue></gen:Target><gen:AttributeSet><gen:ReportedAttribute id="SDG_INDICATOR"><com:Text xml:lang="en"><![CDATA[<p>Indicator 17.13.1: Macroeconomic Dashboard</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="SDG_SERIES_DESCR"><com:Text xml:lang="en"><![CDATA[<p>BN_CAB_XOKA_GD_ZS - Current account balance as a proportion of GDP (%) [17.13.1]</p>
+<p>BN_KLT_PTXL_CD - Portfolio investment, net (Balance of Payments, current United States dollars) [17.13.1]</p>
+<p>BX_KLT_DINV_WD_GD_ZS - Foreign direct investment, net inflows, as a proportion of GDP (%) [17.13.1]</p>
+<p>DP_DOD_DLD2_CR_CG_Z1 - Gross public sector debt, Central Government, as a proportion of GDP (%) [17.13.1]</p>
+<p>DT_DOD_DECT_GN_ZS - External debt stocks as a proportion of GNI (%) [17.13.1]</p>
+<p>FB_BNK_CAPA_ZS - Bank capital to assets ratio (%) [17.13.1]</p>
+<p>FI_RES_TOTL_MO - Total reserves in months of imports (ratio) [17.13.1]</p>
+<p>FM_LBL_BMNY_IR_ZS - Broad money to total reserves ratio [17.13.1]</p>
+<p>FM_LBL_BMNY_ZG - Annual broad money growth (%) [17.13.1]</p>
+<p>FP_CPI_TOTL_ZG - Annual inflation, consumer prices (%) [17.13.1]</p>
+<p>GC_BAL_CASH_GD_ZS - Cash surplus/deficit as a proportion of GDP [17.13.1]</p>
+<p>GC_TAX_TOTL_GD_ZS - Tax revenue as a proportion of GDP (%) [17.13.1]</p>
+<p>NE_CON_GOVT_KD_ZG - Annual growth of the general government final consumption expenditure (%) [17.13.1]</p>
+<p>NE_CON_PRVT_KD_ZG - Annual growth of households and NPISHs final consumption expenditure [17.13.1]</p>
+<p>NE_EXP_GNFS_KD_ZG - Annual growth of exports of goods and services (%) [17.13.1]</p>
+<p>NE_GDI_TOTL_KD_ZG - Annual growth of the gross capital formation (%) [17.13.1]</p>
+<p>NE_IMP_GNFS_KD_ZG - Annual growth of imports of goods and services (%) [17.13.1]</p>
+<p>NY_GDP_MKTP_KD_ZG - Annual GDP growth (%) [17.13.1]</p>
+<p>PA_NUS_ATLS - DEC alternative conversion factor (in local currency unit per United States dollar) [17.13.1]</p>
+<p>TG_VAL_TOTL_GD_ZS - Merchandise trade as a proportion of GDP (%) [17.13.1]</p>
+<p>Series that are part of the dashboard but already associated with other indicators are listed below.</p>
+<p>FI_FSI_FSANL - Non-performing loans to total gross loans (%) [10.5.1] </p>
+<p>DT_TDS_DECT - Debt service as a proportion of exports of goods,services and primary income [17.4.1]</p>
+<p>BX_TRF_PWKR - Volume of remittances (in United States dollars) as a proportion of total GDP [17.3.2] </p>
+<p>SL_TLF_UEM - Unemployment rate, by sex and age - 13th ICLS (%) [8.5.2]</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="META_LAST_UPDATE"><com:Text xml:lang="en"><![CDATA[2025-04-23]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="SDG_CUSTODIAN_AGENCIES"><com:Text xml:lang="en"><![CDATA[<p>World Bank</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="UNIT_MEASURE"><com:Text xml:lang="en"><![CDATA[<p>Percent (%), except for these: </p>
+<ul>
+  <li>Portfolio investment, net (BoP, current US$)</li>
+  <li>Total reserves in months of imports (ratio)</li>
+  <li>Broad money to total reserves ratio (ratio)</li>
+  <li>DEC alternative conversion factor (LCU per US$) (ratio)</li>
+</ul>]]></com:Text></gen:ReportedAttribute></gen:AttributeSet></gen:Report></mes:MetadataSet>
+</mes:GenericMetadata>

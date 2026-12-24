@@ -1,0 +1,51 @@
+<?xml version="1.0" ?>
+<mes:GenericMetadata xmlns:mes="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:com="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:gen="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/metadata/generic">
+  <mes:Header>
+    <mes:ID>697B7401-3A8E-4072-913F-6A507C47F5CB</mes:ID>
+    <mes:Test>false</mes:Test>
+    <mes:Prepared>2026-12-24T05:57:22.350</mes:Prepared>
+    <mes:Sender id="UNSD"/>
+    <mes:Structure structureID="MDS1">
+      <com:Structure>
+        <URN>urn:sdmx:org.sdmx.infomodel.metadatastructure.MetadataStructure=IAEG-SDGs:SDG_MSD(1.0)</URN>
+      </com:Structure>
+    </mes:Structure>
+  </mes:Header><mes:MetadataSet structureRef="MDS1" setID="SDG_META_RPT_5ED86D75-CA8E-4137-BAED-34FDA5E1201B">
+					    <com:Name xml:lang="en">SDG METADATA SET</com:Name><gen:Report id="SDG_META_RPT"><gen:Target id="KEY_TARGET"><gen:ReferenceValue id="DIMENSION_DESCRIPTOR_VALUES_TARGET">
+          <gen:DataKey>
+            <com:KeyValue id="REPORTING_TYPE">
+              <com:Value>G</com:Value>
+            </com:KeyValue>
+            <com:KeyValue id="SERIES">
+              <com:Value>EN_EWT_GENV</com:Value>
+            </com:KeyValue>
+            <com:KeyValue id="REF_AREA">
+              <com:Value>1</com:Value>
+            </com:KeyValue>
+          </gen:DataKey>
+        </gen:ReferenceValue>
+        <gen:ReferenceValue id="Dataflow">
+          <gen:ObjectReference>
+            <URN>urn:sdmx:org.sdmx.infomodel.datastructure.Dataflow=IAEG-SDGs:DF_SDG_GLH(1.7)</URN>
+          </gen:ObjectReference>
+        </gen:ReferenceValue></gen:Target><gen:AttributeSet><gen:ReportedAttribute id="SDG_INDICATOR"><com:Text xml:lang="en"><![CDATA[<p>Indicator 12.4.2: (a) Hazardous waste generated per capita; and (b) proportion of hazardous waste treated, by type of treatment</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="SDG_SERIES_DESCR"><com:Text xml:lang="en"><![CDATA[<p>EN_EWT_COLLPCAP - Electronic waste collected, per capita (KG) [12.4.2]</p>
+<p>EN_EWT_COLLR - Proportion of electronic waste collected (%) [12.4.2]</p>
+<p>EN_EWT_COLLV - Electronic waste collected (Tonnes) [12.4.2]</p>
+<p>EN_EWT_GENPCAP - Electronic waste generated, per capita (Kg) [12.4.2]</p>
+<p>EN_EWT_GENV - Electronic waste generated (Tonnes) [12.4.2]</p>
+<p>EN_HAZ_EXP - Hazardous waste exported (Tonnes) [12.4.2]</p>
+<p>EN_HAZ_GENGDP - Hazardous waste generated, per unit of GDP [12.4.2]</p>
+<p>EN_HAZ_GENV - Hazardous waste generated (Tonnes) [12.4.2]</p>
+<p>EN_HAZ_IMP - Hazardous waste imported (Tonnes) [12.4.2]</p>
+<p>EN_HAZ_PCAP - Hazardous waste generated, per capita (Kg) [12.4.2]</p>
+<p>EN_HAZ_TREATV - Hazardous waste treated and by type of treatment (Tonnes) [12.4.2]</p>
+<p>EN_HAZ_TRTDISR - Proportion of hazardous waste treated or disposed (%) [12.4.2]</p>
+<p>EN_HAZ_TRTDISV - Hazardous waste treated or disposed (Tonnes) [12.4.2]</p>
+<p>EN_MWT_COLLV - Municipal waste collected (Tonnes) [12.4.2]</p>
+<p>EN_MWT_EXP - Municipal waste exported (Tonnes) [12.4.2]</p>
+<p>EN_MWT_GENV - Municipal waste generated (Tonnes) [12.4.2]</p>
+<p>EN_MWT_IMP - Municipal waste imported (Tonnes) [12.4.2]</p>
+<p>EN_MWT_TREATR - Proportion of municipal waste treated, by type of treatment (%) [12.4.2]</p>
+<p>EN_MWT_TREATV - Municipal waste treated by type of treatment (Tonnes) [12.4.2]</p>
+<p>EN_TWT_GENV - Total waste generation, by activity (Tonnes) [12.4.2]</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="META_LAST_UPDATE"><com:Text xml:lang="en"><![CDATA[2024-07-29]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="SDG_CUSTODIAN_AGENCIES"><com:Text xml:lang="en"><![CDATA[<p>United Nations Environment Programme (UNEP), United Nations Statistics Division (UNSD), United Nations Institute for Training and Research (UNITAR)</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="UNIT_MEASURE"><com:Text xml:lang="en"><![CDATA[<p>Tonnes, Kilograms (Kg), kilograms per constant United States dollars, Percent (%)</p>]]></com:Text></gen:ReportedAttribute></gen:AttributeSet></gen:Report></mes:MetadataSet>
+</mes:GenericMetadata>

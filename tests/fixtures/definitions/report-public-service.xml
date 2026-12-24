@@ -1,0 +1,32 @@
+<?xml version="1.0" ?>
+<mes:GenericMetadata xmlns:mes="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:com="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:gen="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/metadata/generic">
+  <mes:Header>
+    <mes:ID>AE9CBE5E-C808-4E1C-801F-7F63623AD8C2</mes:ID>
+    <mes:Test>false</mes:Test>
+    <mes:Prepared>2026-12-24T05:57:16.767</mes:Prepared>
+    <mes:Sender id="UNSD"/>
+    <mes:Structure structureID="MDS1">
+      <com:Structure>
+        <URN>urn:sdmx:org.sdmx.infomodel.metadatastructure.MetadataStructure=IAEG-SDGs:SDG_MSD(1.0)</URN>
+      </com:Structure>
+    </mes:Structure>
+  </mes:Header><mes:MetadataSet structureRef="MDS1" setID="SDG_META_RPT_1224E14F-6F75-4751-853F-57DBDBC0E1D8">
+					    <com:Name xml:lang="en">SDG METADATA SET</com:Name><gen:Report id="SDG_META_RPT"><gen:Target id="KEY_TARGET"><gen:ReferenceValue id="DIMENSION_DESCRIPTOR_VALUES_TARGET">
+          <gen:DataKey>
+            <com:KeyValue id="REPORTING_TYPE">
+              <com:Value>G</com:Value>
+            </com:KeyValue>
+            <com:KeyValue id="SERIES">
+              <com:Value>SG_DMK_PSRVC</com:Value>
+            </com:KeyValue>
+            <com:KeyValue id="REF_AREA">
+              <com:Value>1</com:Value>
+            </com:KeyValue>
+          </gen:DataKey>
+        </gen:ReferenceValue>
+        <gen:ReferenceValue id="Dataflow">
+          <gen:ObjectReference>
+            <URN>urn:sdmx:org.sdmx.infomodel.datastructure.Dataflow=IAEG-SDGs:DF_SDG_GLH(1.7)</URN>
+          </gen:ObjectReference>
+        </gen:ReferenceValue></gen:Target><gen:AttributeSet><gen:ReportedAttribute id="SDG_INDICATOR"><com:Text xml:lang="en"><![CDATA[<p>Indicator 16.7.1: Proportions of positions in national and local institutions, including (a) the legislatures; (b) the public service; and (c) the judiciary, compared to national distributions, by sex, age, persons with disabilities and population groups</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="SDG_SERIES_DESCR"><com:Text xml:lang="en"><![CDATA[<p>Proportions of positions in the public service compared to national distributions (ratio)</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="META_LAST_UPDATE"><com:Text xml:lang="en"><![CDATA[2022-03-31]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="SDG_CUSTODIAN_AGENCIES"><com:Text xml:lang="en"><![CDATA[<p>UNDP Oslo Governance Centre</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="UNIT_MEASURE"><com:Text xml:lang="en"><![CDATA[<p>Ratio</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="DATA_SOURCE"><com:Text xml:lang="en"><![CDATA[<p>National Statistical Offices with relevant primary data-producing entities at national and sub-national levels.</p>]]></com:Text></gen:ReportedAttribute></gen:AttributeSet></gen:Report></mes:MetadataSet>
+</mes:GenericMetadata>

@@ -1,0 +1,32 @@
+<?xml version="1.0" ?>
+<mes:GenericMetadata xmlns:mes="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:com="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:gen="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/metadata/generic">
+  <mes:Header>
+    <mes:ID>3ABCC1F2-AA0F-4B07-8D36-A055E238273F</mes:ID>
+    <mes:Test>false</mes:Test>
+    <mes:Prepared>2026-12-24T06:10:43.943</mes:Prepared>
+    <mes:Sender id="UNSD"/>
+    <mes:Structure structureID="MDS1">
+      <com:Structure>
+        <URN>urn:sdmx:org.sdmx.infomodel.metadatastructure.MetadataStructure=IAEG-SDGs:SDG_MSD(1.0)</URN>
+      </com:Structure>
+    </mes:Structure>
+  </mes:Header><mes:MetadataSet structureRef="MDS1" setID="SDG_META_RPT_E066836A-9BC9-42ED-91BF-1BD343CC30A6">
+					    <com:Name xml:lang="en">SDG METADATA SET</com:Name><gen:Report id="SDG_META_RPT"><gen:Target id="KEY_TARGET"><gen:ReferenceValue id="DIMENSION_DESCRIPTOR_VALUES_TARGET">
+          <gen:DataKey>
+            <com:KeyValue id="REPORTING_TYPE">
+              <com:Value>G</com:Value>
+            </com:KeyValue>
+            <com:KeyValue id="SERIES">
+              <com:Value>ER_MRN_MARIN</com:Value>
+            </com:KeyValue>
+            <com:KeyValue id="REF_AREA">
+              <com:Value>1</com:Value>
+            </com:KeyValue>
+          </gen:DataKey>
+        </gen:ReferenceValue>
+        <gen:ReferenceValue id="Dataflow">
+          <gen:ObjectReference>
+            <URN>urn:sdmx:org.sdmx.infomodel.datastructure.Dataflow=IAEG-SDGs:DF_SDG_GLH(1.7)</URN>
+          </gen:ObjectReference>
+        </gen:ReferenceValue></gen:Target><gen:AttributeSet><gen:ReportedAttribute id="SDG_INDICATOR"><com:Text xml:lang="en"><![CDATA[<p>Indicator 14.5.1: Coverage of protected areas in relation to marine areas</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="SDG_SERIES_DESCR"><com:Text xml:lang="en"><![CDATA[<p>ER_MRN_MPA - Average proportion of Marine Key Biodiversity Areas (KBAs) covered by protected areas [14.5.1]</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="UNIT_MEASURE"><com:Text xml:lang="en"><![CDATA[<p>Percent (%) (Mean percentage of each marine KBA covered by (i.e. overlapping with) protected areas and/or OECM.)</p>]]></com:Text></gen:ReportedAttribute></gen:AttributeSet></gen:Report></mes:MetadataSet>
+</mes:GenericMetadata>

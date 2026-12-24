@@ -1,0 +1,32 @@
+<?xml version="1.0" ?>
+<mes:GenericMetadata xmlns:mes="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:com="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:gen="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/metadata/generic">
+  <mes:Header>
+    <mes:ID>499C4EEC-96BF-4895-87AD-CF7E02BBF67C</mes:ID>
+    <mes:Test>false</mes:Test>
+    <mes:Prepared>2026-12-24T05:53:56.043</mes:Prepared>
+    <mes:Sender id="UNSD"/>
+    <mes:Structure structureID="MDS1">
+      <com:Structure>
+        <URN>urn:sdmx:org.sdmx.infomodel.metadatastructure.MetadataStructure=IAEG-SDGs:SDG_MSD(1.0)</URN>
+      </com:Structure>
+    </mes:Structure>
+  </mes:Header><mes:MetadataSet structureRef="MDS1" setID="SDG_META_RPT_809F263D-59FE-498B-B57C-350E8C9A2B90">
+					    <com:Name xml:lang="en">SDG METADATA SET</com:Name><gen:Report id="SDG_META_RPT"><gen:Target id="KEY_TARGET"><gen:ReferenceValue id="DIMENSION_DESCRIPTOR_VALUES_TARGET">
+          <gen:DataKey>
+            <com:KeyValue id="REPORTING_TYPE">
+              <com:Value>G</com:Value>
+            </com:KeyValue>
+            <com:KeyValue id="SERIES">
+              <com:Value>IT_USE_II99</com:Value>
+            </com:KeyValue>
+            <com:KeyValue id="REF_AREA">
+              <com:Value>1</com:Value>
+            </com:KeyValue>
+          </gen:DataKey>
+        </gen:ReferenceValue>
+        <gen:ReferenceValue id="Dataflow">
+          <gen:ObjectReference>
+            <URN>urn:sdmx:org.sdmx.infomodel.datastructure.Dataflow=IAEG-SDGs:DF_SDG_GLH(1.7)</URN>
+          </gen:ObjectReference>
+        </gen:ReferenceValue></gen:Target><gen:AttributeSet><gen:ReportedAttribute id="SDG_INDICATOR"><com:Text xml:lang="en"><![CDATA[<p>Indicator 17.8.1: Proportion of individuals using the Internet</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="SDG_SERIES_DESCR"><com:Text xml:lang="en"><![CDATA[<p>IT_USE_ii99 - Proportion of individuals using the Internet [17.8.1]<sup><a href="#footnote-1" id="footnote-ref-1">[1]</a></sup></p><div class="footnotes"><div><sup class="footnote-number" id="footnote-1">1</sup><p> In March 2023, the series description was updated from &#x201C;Internet users per 100 inhabitants&#x201D; to &#x201C;Proportion of individuals using the Internet (%)&#x201D; for clarity; the unit of measure was also updated from &#x201C;PER_100_POP&#x201D; to &#x201C;PERCENT&#x201D;; content in the series is the same. <a href="#footnote-ref-1">&#x2191;</a></p></div></div>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="UNIT_MEASURE"><com:Text xml:lang="en"><![CDATA[<p>Percent (%)</p>]]></com:Text></gen:ReportedAttribute></gen:AttributeSet></gen:Report></mes:MetadataSet>
+</mes:GenericMetadata>

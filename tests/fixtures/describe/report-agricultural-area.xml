@@ -1,0 +1,211 @@
+<?xml version="1.0" ?>
+<mes:GenericMetadata xmlns:mes="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:com="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:gen="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/metadata/generic">
+  <mes:Header>
+    <mes:ID>98BF3617-A6F1-4212-8CC7-0B49DCD365E7</mes:ID>
+    <mes:Test>false</mes:Test>
+    <mes:Prepared>2026-12-24T05:57:10.963</mes:Prepared>
+    <mes:Sender id="UNSD"/>
+    <mes:Structure structureID="MDS1">
+      <com:Structure>
+        <URN>urn:sdmx:org.sdmx.infomodel.metadatastructure.MetadataStructure=IAEG-SDGs:SDG_MSD(1.0)</URN>
+      </com:Structure>
+    </mes:Structure>
+  </mes:Header><mes:MetadataSet structureRef="MDS1" setID="SDG_META_RPT_CE48FC39-9515-4792-8290-4A6D88FC90B8">
+					    <com:Name xml:lang="en">SDG METADATA SET</com:Name><gen:Report id="SDG_META_RPT"><gen:Target id="KEY_TARGET"><gen:ReferenceValue id="DIMENSION_DESCRIPTOR_VALUES_TARGET">
+          <gen:DataKey>
+            <com:KeyValue id="REPORTING_TYPE">
+              <com:Value>G</com:Value>
+            </com:KeyValue>
+            <com:KeyValue id="SERIES">
+              <com:Value>AG_LND_SUST</com:Value>
+            </com:KeyValue>
+            <com:KeyValue id="REF_AREA">
+              <com:Value>1</com:Value>
+            </com:KeyValue>
+          </gen:DataKey>
+        </gen:ReferenceValue>
+        <gen:ReferenceValue id="Dataflow">
+          <gen:ObjectReference>
+            <URN>urn:sdmx:org.sdmx.infomodel.datastructure.Dataflow=IAEG-SDGs:DF_SDG_GLH(1.7)</URN>
+          </gen:ObjectReference>
+        </gen:ReferenceValue></gen:Target><gen:AttributeSet><gen:ReportedAttribute id="SDG_INDICATOR"><com:Text xml:lang="en"><![CDATA[<p>Indicator 2.4.1: Proportion of agricultural area under productive and sustainable agriculture</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="SDG_SERIES_DESCR"><com:Text xml:lang="en"><![CDATA[<p>Primary series:</p>
+<p>AG_LND_SUST - Proportion of agricultural area under productive and sustainable agriculture [2.4.1] </p>
+<p>Supplementary series:</p>
+<p>AG_LND_AGRBIO - Proportion of agricultural land area that has achieved an acceptable or desirable level of use of agro-biodiversity supportive practices [2.4.1]</p>
+<p>AG_LND_AGRWAG - Proportion of agricultural land area that has achieved an acceptable or desirable level of wage rate in agriculture [2.4.1]</p>
+<p>AG_LND_FERTMG - Proportion of agricultural land area that has achieved an acceptable or desirable level of management of fertilizers [2.4.1]</p>
+<p>AG_LND_FIES - Proportion of agricultural land area that has achieved an acceptable or desirable level of food security [2.4.1]</p>
+<p>AG_LND_FOVH - Proportion of agricultural land area that has achieved an acceptable or desirable level of farm output value per hectare [2.4.1]</p>
+<p>AG_LND_H2OAVAIL - Proportion of agricultural land area that has achieved an acceptable or desirable level of variation in water availability [2.4.1]</p>
+<p>AG_LND_LNDSTR - Proportion of agricultural land area that has achieved an acceptable or desirable level of secure tenure rights to agricultural land [2.4.1]</p>
+<p>AG_LND_NFI - Proportion of agricultural land area that has achieved an acceptable or desirable level of net farm income [2.4.1]</p>
+<p>AG_LND_PSTCDSMG - Proportion of agricultural land area that has achieved an acceptable or desirable level of management of pesticides [2.4.1]</p>
+<p>AG_LND_RMM - Proportion of agricultural land area that has achieved an acceptable or desirable level of risk mitigation mechanisms [2.4.1]</p>
+<p>AG_LND_SDGRD - Proportion of agricultural land area that has achieved an acceptable or desirable level of soil degradation [2.4.1]</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="META_LAST_UPDATE"><com:Text xml:lang="en"><![CDATA[2024-07-29]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="SDG_CUSTODIAN_AGENCIES"><com:Text xml:lang="en"><![CDATA[<p>Food and Agriculture Organization of the United Nations (FAO)</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="STAT_CONC_DEF"><com:Text xml:lang="en"><![CDATA[<h2>Definition:</h2>
+<p>The scope of indicator 2.4.1 is the agricultural farm holding, and more precisely the agricultural land area of the farm holding, i.e. land used primarily to grow crops and raise livestock. This choice of scope is fully consistent with the intended use of a country&#x2019;s agricultural land area as the denominator of the aggregate indicator. Specifically, the following are:</p>
+<p>Included within scope:</p>
+<ul>
+  <li>Intensive and extensive crops and livestock production systems.</li>
+  <li>Subsistence agriculture.</li>
+  <li>State and common land when used exclusively and managed by the farm holding.</li>
+  <li>Food and non-food crops and livestock products (e.g. tobacco, cotton, and sheep wool). </li>
+  <li>Crops grown for fodder or for energy purposes.</li>
+  <li>Agro-forestry (trees on the agriculture areas of the farm).</li>
+  <li>Aquaculture, to the extent that it takes place within the agricultural land area. For example, rice-fish farming and similar systems. </li>
+</ul>
+<p>Excluded from scope:</p>
+<ul>
+  <li>State and common land not used exclusively by the farm holding.</li>
+  <li>Nomadic pastoralism.</li>
+  <li>Production from gardens and backyards. Production from hobby farms<sup><a href="#footnote-2" id="footnote-ref-2">[1]</a></sup>.</li>
+  <li>Holdings focusing exclusively on aquaculture. </li>
+  <li>Holdings focusing exclusively on forestry.</li>
+  <li>Food harvested from the wild.</li>
+</ul>
+<h2>Concepts:</h2>
+<p>The literature review (Hayati, 2017) identified a large number of potential sustainability themes across the three dimensions of sustainability and, for each theme, usually a large number of possible sub-indicators. The key considerations in the selection of themes are relevance and measurability. In terms of relevance, the relationship between the associated sub-indicator and sustainable agriculture outcomes at farm level should be strong. Following this approach, only sub-indicators that are responsive to farm level policies aimed at improving sustainable agriculture are considered. In terms of measurability, only a &#x201C;core&#x201D; set of themes and sub-indicators for which measurement and reporting is expected in the majority of countries are selected.</p>
+<p>A key aspect of all approaches to measuring sustainable agriculture is the recognition that sustainability is a multi-dimensional concept, and that these multiple dimensions need to be reflected in the construction of the indicator. This implies that SDG indicator 2.4.1 must be based on a set of sub-indicators that cover these three dimensions.</p>
+<p>Through a consultative process that has lasted over two years, 11 themes and sub-indicators have been identified, which make up SDG 2.4.1.</p>
+<table>
+  <tbody>
+    <tr>
+      <td>
+        <h2>No.</h2>
+      </td>
+      <td>
+        <h2>Themes</h2>
+      </td>
+      <td>
+        <h2>Sub-indicators</h2>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>1</p>
+      </td>
+      <td>
+        <p>Land productivity</p>
+      </td>
+      <td>
+        <p>Farm output value per hectare</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>2</p>
+      </td>
+      <td>
+        <p>Profitability</p>
+      </td>
+      <td>
+        <p>Net farm income </p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>3</p>
+      </td>
+      <td>
+        <p>Resilience</p>
+      </td>
+      <td>
+        <p>Risk mitigation mechanisms </p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>4</p>
+      </td>
+      <td>
+        <p>Soil health</p>
+      </td>
+      <td>
+        <p>Prevalence of soil degradation</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>5</p>
+      </td>
+      <td>
+        <p>Water use</p>
+      </td>
+      <td>
+        <p>Variation in water availability</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>6</p>
+      </td>
+      <td>
+        <p>Fertilizer pollution risk</p>
+      </td>
+      <td>
+        <p>Management of fertilizers</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>7</p>
+      </td>
+      <td>
+        <p>Pesticide risk</p>
+      </td>
+      <td>
+        <p>Management of pesticides </p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>8</p>
+      </td>
+      <td>
+        <p>Biodiversity</p>
+      </td>
+      <td>
+        <p>Use of agro-biodiversity-supportive practices </p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>9</p>
+      </td>
+      <td>
+        <p>Decent employment</p>
+      </td>
+      <td>
+        <p>Wage rate in agriculture</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>10</p>
+      </td>
+      <td>
+        <p>Food security</p>
+      </td>
+      <td>
+        <p>Food Insecurity Experience Scale (FIES)</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>11</p>
+      </td>
+      <td>
+        <p>Land tenure</p>
+      </td>
+      <td>
+        <p>Secure tenure rights to land</p>
+      </td>
+    </tr>
+  </tbody>
+</table>
+<p>Please see the annex for a detailed description of the sub-indicators.</p><div class="footnotes"><div><sup class="footnote-number" id="footnote-2">1</sup><p> The countries will define hobby farms as per their national criteria and remove these farms from the population of interest for 2.4.1 until an international definition is available. <a href="#footnote-ref-2">&#x2191;</a></p></div></div>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="UNIT_MEASURE"><com:Text xml:lang="en"><![CDATA[<p>Percentage (%):</p>
+<p>The member countries are required to report the proportion (percentage) of agriculture land area for all 11 sub-indicators separately by sustainability status. Aggregation at the national level is performed for each sub-indicator independently, by adding up the agricultural land area of each agriculture holding (selected through a nationally representative sample) and finally reporting the resulting national total as a percentage of the total nationally representative agriculture land area for the 11 sub-indicators in a dashboard.</p>]]></com:Text></gen:ReportedAttribute><gen:ReportedAttribute id="REC_USE_LIM"><com:Text xml:lang="en"><![CDATA[<p>During the consultations undertaken, several countries highlighted the difficulties in combining data from different sources and requested that this be avoided to the extent possible. Other, relatively data rich, countries, instead, insisted on the need to allow for the use of existing data sources. The updated methodology addresses both concerns: it offers the farm survey as a single data collection instrument for all sub-indicators, but it also offers the possibility of using a combination of different data sources as an alternative option as long as certain criteria are satisfied.</p>
+<p>The decision to use the farm survey as a data collection instrument for this indicator is in line with countries&#x2019; efforts, supported by FAO, to develop farm surveys as the most appropriate tool for generating agricultural statistics. It also benefits from the FAO work in developing the Agricultural Integrated Survey (AGRIS) programme, which is implemented as part of a new initiative called <a href="http://www.data4sdgs.org/50by2030">50 X 2030</a>. </p>
+<p>The decision to focus on farm survey has implications on the type of information that it is possible to capture in order to cover the different dimensions of sustainability. While farm surveys are well suited to measure the economic dimension of sustainability, they may not be the ideal tool for measuring environmental and social sustainability in terms of impact/outcomes. </p>
+<p>Typically, environmental impacts of agriculture are measured through monitoring systems like remote sensing, soil and water sampling, or other tools associated with a specific area, rather than with a single agricultural holding. For several environmental themes, it is unlikely that farmers would be able to assess the environmental impact of their farming practices on issues like fertilizer pollution or pesticide impact. Using a farm survey instrument, instead of environmental monitoring systems, therefore implies moving from measuring outcome/impact to assessing farmers&#x2019; practices. Whenever possible, however, the revised methodology continues to focus on measuring outcomes. </p>
+<p>Similarly, the sub-themes under the social dimension are usually best captured through household surveys. While in the majority of cases agricultural holdings are closely associated with a given household, this is not always the case, and therefore capturing the social dimension of sustainability through a farm survey, especially if it is not designed to cover social aspects could pose certain challenges.</p>]]></com:Text></gen:ReportedAttribute></gen:AttributeSet></gen:Report></mes:MetadataSet>
+</mes:GenericMetadata>

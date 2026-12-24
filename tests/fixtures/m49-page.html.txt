@@ -1,0 +1,957 @@
+      <table id = "downloadTableEN" class="compact" cellspacing="0" width="100%" >
+        <thead>
+          <tr>
+            <td>Global Code</td>
+            <td>Global Name</td>
+            <td>Region Code</td>
+            <td>Region Name</td>
+            <td>Sub-region Code</td>
+            <td>Sub-region Name</td>
+            <td>Intermediate Region Code</td>
+            <td>Intermediate Region Name</td>
+            <td>Country or Area</td>
+            <td>M49 Code</td>
+            <td>ISO-alpha2 Code</td>
+            <td>ISO-alpha3 Code</td>
+            <td>Least Developed Countries (LDC)</td>
+            <td>Land Locked Developing Countries (LLDC)</td>
+            <td>Small Island Developing States (SIDS)</td>
+            <!--<td>Developed / Developing Countries</td>-->
+          </tr>
+        </thead>
+        <tbody>
+                              <tr>
+                                <td>001</td>
+                                <td>World</td>
+                                <td>002</td>
+                                <td>Africa</td>
+                                <td>015</td>
+                                <td>Northern Africa</td>
+                                <td></td>
+                                <td></td>
+                                <td>Algeria</td>
+                                <td>012</td>
+                                <td>DZ</td>
+                                <td>DZA</td>
+                                <td>                                </td>
+                                <td>                                </td>
+                                <td>                                </td>
+                                <!--<td>                                  <code>Developing</code>
+                                </td>-->
+                              </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>World</td>
+                                    <td>002</td>
+                                    <td>Africa</td>
+                                    <td>202</td>
+                                    <td>Sub-Saharan Africa</td>
+                                    <td>014</td>
+                                    <td>Eastern Africa</td>
+
+                                    <td>Comoros</td>
+                                    <td>174</td>
+                                    <td>KM</td>
+                                    <td>COM</td>
+                                    <td><i class="fa fa-check-circle color-yellow"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td>                                    </td>
+                                    <td><i class="fa fa-check-circle color-green"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>World</td>
+                                    <td>002</td>
+                                    <td>Africa</td>
+                                    <td>202</td>
+                                    <td>Sub-Saharan Africa</td>
+                                    <td>014</td>
+                                    <td>Eastern Africa</td>
+
+                                    <td>Kenya</td>
+                                    <td>404</td>
+                                    <td>KE</td>
+                                    <td>KEN</td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>World</td>
+                                    <td>002</td>
+                                    <td>Africa</td>
+                                    <td>202</td>
+                                    <td>Sub-Saharan Africa</td>
+                                    <td>011</td>
+                                    <td>Western Africa</td>
+
+                                    <td>Burkina Faso</td>
+                                    <td>854</td>
+                                    <td>BF</td>
+                                    <td>BFA</td>
+                                    <td><i class="fa fa-check-circle color-yellow"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td><i class="fa fa-check-circle color-red"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>World</td>
+                                    <td>002</td>
+                                    <td>Africa</td>
+                                    <td>202</td>
+                                    <td>Sub-Saharan Africa</td>
+                                    <td>011</td>
+                                    <td>Western Africa</td>
+
+                                    <td>C&#244;te d’Ivoire</td>
+                                    <td>384</td>
+                                    <td>CI</td>
+                                    <td>CIV</td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>World</td>
+                                    <td>019</td>
+                                    <td>Americas</td>
+                                    <td>419</td>
+                                    <td>Latin America and the Caribbean</td>
+                                    <td>029</td>
+                                    <td>Caribbean</td>
+
+                                    <td>Haiti</td>
+                                    <td>332</td>
+                                    <td>HT</td>
+                                    <td>HTI</td>
+                                    <td><i class="fa fa-check-circle color-yellow"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td>                                    </td>
+                                    <td><i class="fa fa-check-circle color-green"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                  <tr>
+
+                    <td>001</td>
+                    <td>World</td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td>Antarctica</td>
+                    <td>010</td>
+                    <td>AQ</td>
+                    <td>ATA</td>
+                    <td>                    </td>
+                    <td>                    </td>
+                    <td>                    </td>
+                    <!--<td>                    </td>-->
+                  </tr>
+        </tbody>
+      </table>
+      <table id = "downloadTableZH"  class="compact" cellspacing="0" width="100%" >
+        <thead>
+          <tr>
+            <td>Global Code</td>
+            <td>Global Name</td>
+            <td>Region Code</td>
+            <td>Region Name</td>
+            <td>Sub-region Code</td>
+            <td>Sub-region Name</td>
+            <td>Intermediate Region Code</td>
+            <td>Intermediate Region Name</td>
+            <td>Country or Area</td>
+            <td>M49 Code</td>
+            <td>ISO-alpha2 Code</td>
+            <td>ISO-alpha3 Code</td>
+            <td>Least Developed Countries (LDC)</td>
+            <td>Land Locked Developing Countries (LLDC)</td>
+            <td>Small Island Developing States (SIDS)</td>
+            <!--<td>Developed / Developing Countries</td>-->
+          </tr>
+        </thead>
+        <tbody>
+                              <tr>
+                                <td>001</td>
+                                <td>世界</td>
+                                <td>002</td>
+                                <td>非洲</td>
+                                <td>015</td>
+                                <td>北非</td>
+                                <td></td>
+                                <td></td>
+                                <td>阿尔及利亚</td>
+                                <td>012</td>
+                                <td>DZ</td>
+                                <td>DZA</td>
+                                <td>                                </td>
+                                <td>                                </td>
+                                <td>                                </td>
+                                <!--<td>                                  <code>Developing</code>
+                                </td>-->
+                              </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>世界</td>
+                                    <td>002</td>
+                                    <td>非洲</td>
+                                    <td>202</td>
+                                    <td>撒哈拉以南非洲</td>
+                                    <td>014</td>
+                                    <td>东非</td>
+
+                                    <td>科摩罗</td>
+                                    <td>174</td>
+                                    <td>KM</td>
+                                    <td>COM</td>
+                                    <td><i class="fa fa-check-circle color-yellow"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td>                                    </td>
+                                    <td><i class="fa fa-check-circle color-green"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>世界</td>
+                                    <td>002</td>
+                                    <td>非洲</td>
+                                    <td>202</td>
+                                    <td>撒哈拉以南非洲</td>
+                                    <td>014</td>
+                                    <td>东非</td>
+
+                                    <td>肯尼亚</td>
+                                    <td>404</td>
+                                    <td>KE</td>
+                                    <td>KEN</td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>世界</td>
+                                    <td>002</td>
+                                    <td>非洲</td>
+                                    <td>202</td>
+                                    <td>撒哈拉以南非洲</td>
+                                    <td>011</td>
+                                    <td>西非</td>
+
+                                    <td>布基纳法索</td>
+                                    <td>854</td>
+                                    <td>BF</td>
+                                    <td>BFA</td>
+                                    <td><i class="fa fa-check-circle color-yellow"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td><i class="fa fa-check-circle color-red"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>世界</td>
+                                    <td>002</td>
+                                    <td>非洲</td>
+                                    <td>202</td>
+                                    <td>撒哈拉以南非洲</td>
+                                    <td>011</td>
+                                    <td>西非</td>
+
+                                    <td>科特迪瓦</td>
+                                    <td>384</td>
+                                    <td>CI</td>
+                                    <td>CIV</td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>世界</td>
+                                    <td>019</td>
+                                    <td>美洲</td>
+                                    <td>419</td>
+                                    <td>拉丁美洲和加勒比</td>
+                                    <td>029</td>
+                                    <td>加勒比</td>
+
+                                    <td>海地</td>
+                                    <td>332</td>
+                                    <td>HT</td>
+                                    <td>HTI</td>
+                                    <td><i class="fa fa-check-circle color-yellow"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td>                                    </td>
+                                    <td><i class="fa fa-check-circle color-green"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                  <tr>
+                    <td>001</td>
+                    <td>世界</td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td>南极洲</td>
+                    <td>010</td>
+                    <td>AQ</td>
+                    <td>ATA</td>
+                    <td>                    </td>
+                    <td>                    </td>
+                    <td>                    </td>
+                    <!--<td>                    </td>-->
+                  </tr>
+        </tbody>
+      </table>
+      <table id = "downloadTableRU"  class="compact" cellspacing="0" width="100%" >
+        <thead>
+          <tr>
+            <td>Global Code</td>
+            <td>Global Name</td>
+            <td>Region Code</td>
+            <td>Region Name</td>
+            <td>Sub-region Code</td>
+            <td>Sub-region Name</td>
+            <td>Intermediate Region Code</td>
+            <td>Intermediate Region Name</td>
+            <td>Country or Area</td>
+            <td>M49 Code</td>
+            <td>ISO-alpha2 Code</td>
+            <td>ISO-alpha3 Code</td>
+            <td>Least Developed Countries (LDC)</td>
+            <td>Land Locked Developing Countries (LLDC)</td>
+            <td>Small Island Developing States (SIDS)</td>
+            <!--<td>Developed / Developing Countries</td>-->
+          </tr>
+        </thead>
+        <tbody>
+                              <tr>
+                                <td>001</td>
+                                <td>Весь мир</td>
+                                <td>002</td>
+                                <td>Африка</td>
+                                <td>015</td>
+                                <td>Северная Африка</td>
+                                <td></td>
+                                <td></td>
+                                <td>Алжир</td>
+                                <td>012</td>
+                                <td>DZ</td>
+                                <td>DZA</td>
+                                <td>                                </td>
+                                <td>                                </td>
+                                <td>                                </td>
+                                <!--<td>                                  <code>Developing</code>
+                                </td>-->
+                              </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>Весь мир</td>
+                                    <td>002</td>
+                                    <td>Африка</td>
+                                    <td>202</td>
+                                    <td>Африка к югу от Сахары</td>
+                                    <td>014</td>
+                                    <td>Восточная Африка</td>
+                                    <td>Коморские Острова</td>
+                                    <td>174</td>
+                                    <td>KM</td>
+                                    <td>COM</td>
+                                    <td><i class="fa fa-check-circle color-yellow"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td>                                    </td>
+                                    <td><i class="fa fa-check-circle color-green"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>Весь мир</td>
+                                    <td>002</td>
+                                    <td>Африка</td>
+                                    <td>202</td>
+                                    <td>Африка к югу от Сахары</td>
+                                    <td>014</td>
+                                    <td>Восточная Африка</td>
+                                    <td>Кения</td>
+                                    <td>404</td>
+                                    <td>KE</td>
+                                    <td>KEN</td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>Весь мир</td>
+                                    <td>002</td>
+                                    <td>Африка</td>
+                                    <td>202</td>
+                                    <td>Африка к югу от Сахары</td>
+                                    <td>011</td>
+                                    <td>Западная Африка</td>
+                                    <td>Буркина-Фасо</td>
+                                    <td>854</td>
+                                    <td>BF</td>
+                                    <td>BFA</td>
+                                    <td><i class="fa fa-check-circle color-yellow"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td><i class="fa fa-check-circle color-red"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>Весь мир</td>
+                                    <td>002</td>
+                                    <td>Африка</td>
+                                    <td>202</td>
+                                    <td>Африка к югу от Сахары</td>
+                                    <td>011</td>
+                                    <td>Западная Африка</td>
+                                    <td>Кот-д&#39;Ивуар</td>
+                                    <td>384</td>
+                                    <td>CI</td>
+                                    <td>CIV</td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>Весь мир</td>
+                                    <td>019</td>
+                                    <td>Северная и Южная Америка</td>
+                                    <td>419</td>
+                                    <td>Латинская Америка и Карибский бассейн</td>
+                                    <td>029</td>
+                                    <td>Карибский бассейн</td>
+                                    <td>Гаити</td>
+                                    <td>332</td>
+                                    <td>HT</td>
+                                    <td>HTI</td>
+                                    <td><i class="fa fa-check-circle color-yellow"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td>                                    </td>
+                                    <td><i class="fa fa-check-circle color-green"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                  <tr>
+                    <td>001</td>
+                    <td>Весь мир</td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td>Антарктике</td>
+                    <td>010</td>
+                    <td>AQ</td>
+                    <td>ATA</td>
+                    <td>                    </td>
+                    <td>                    </td>
+                    <td>                    </td>
+                    <!--<td>                    </td>-->
+                  </tr>
+        </tbody>
+      </table>
+      <table id = "downloadTableFR"  class="compact" cellspacing="0" width="100%" >
+        <thead>
+          <tr>
+            <td>Global Code</td>
+            <td>Global Name</td>
+            <td>Region Code</td>
+            <td>Region Name</td>
+            <td>Sub-region Code</td>
+            <td>Sub-region Name</td>
+            <td>Intermediate Region Code</td>
+            <td>Intermediate Region Name</td>
+            <td>Country or Area</td>
+            <td>M49 Code</td>
+            <td>ISO-alpha2 Code</td>
+            <td>ISO-alpha3 Code</td>
+            <td>Least Developed Countries (LDC)</td>
+            <td>Land Locked Developing Countries (LLDC)</td>
+            <td>Small Island Developing States (SIDS)</td>
+            <!--<td>Developed / Developing Countries</td>-->
+          </tr>
+        </thead>
+        <tbody>
+                              <tr>
+                                <td>001</td>
+                                <td>Monde</td>
+                                <td>002</td>
+                                <td>Afrique</td>
+                                <td>015</td>
+                                <td>Afrique septentrionale</td>
+                                <td></td>
+                                <td></td>
+                                <td>Alg&#233;rie</td>
+                                <td>012</td>
+                                <td>DZ</td>
+                                <td>DZA</td>
+                                <td>                                </td>
+                                <td>                                </td>
+                                <td>                                </td>
+                                <!--<td>                                  <code>Developing</code>
+                                </td>-->
+                              </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>Monde</td>
+                                    <td>002</td>
+                                    <td>Afrique</td>
+                                    <td>202</td>
+                                    <td>Afrique subsaharienne</td>
+                                    <td>014</td>
+                                    <td>Afrique orientale</td>
+
+                                    <td>Comores</td>
+                                    <td>174</td>
+                                    <td>KM</td>
+                                    <td>COM</td>
+                                    <td><i class="fa fa-check-circle color-yellow"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td>                                    </td>
+                                    <td><i class="fa fa-check-circle color-green"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>Monde</td>
+                                    <td>002</td>
+                                    <td>Afrique</td>
+                                    <td>202</td>
+                                    <td>Afrique subsaharienne</td>
+                                    <td>014</td>
+                                    <td>Afrique orientale</td>
+
+                                    <td>Kenya</td>
+                                    <td>404</td>
+                                    <td>KE</td>
+                                    <td>KEN</td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>Monde</td>
+                                    <td>002</td>
+                                    <td>Afrique</td>
+                                    <td>202</td>
+                                    <td>Afrique subsaharienne</td>
+                                    <td>011</td>
+                                    <td>Afrique occidentale</td>
+
+                                    <td>Burkina Faso</td>
+                                    <td>854</td>
+                                    <td>BF</td>
+                                    <td>BFA</td>
+                                    <td><i class="fa fa-check-circle color-yellow"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td><i class="fa fa-check-circle color-red"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>Monde</td>
+                                    <td>002</td>
+                                    <td>Afrique</td>
+                                    <td>202</td>
+                                    <td>Afrique subsaharienne</td>
+                                    <td>011</td>
+                                    <td>Afrique occidentale</td>
+
+                                    <td>C&#244;te d’Ivoire</td>
+                                    <td>384</td>
+                                    <td>CI</td>
+                                    <td>CIV</td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>Monde</td>
+                                    <td>019</td>
+                                    <td>Am&#233;riques</td>
+                                    <td>419</td>
+                                    <td>Am&#233;rique latine et Cara&#239;bes</td>
+                                    <td>029</td>
+                                    <td>Cara&#239;bes</td>
+
+                                    <td>Ha&#239;ti</td>
+                                    <td>332</td>
+                                    <td>HT</td>
+                                    <td>HTI</td>
+                                    <td><i class="fa fa-check-circle color-yellow"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td>                                    </td>
+                                    <td><i class="fa fa-check-circle color-green"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                  <tr>
+                    <td>001</td>
+                    <td>Monde</td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td>Antarctique</td>
+                    <td>010</td>
+                    <td>AQ</td>
+                    <td>ATA</td>
+                    <td>                    </td>
+                    <td>                    </td>
+                    <td>                    </td>
+                    <!--<td>                    </td>-->
+                  </tr>
+        </tbody>
+      </table>
+      <table id = "downloadTableES"  class="compact" cellspacing="0" width="100%" >
+        <thead>
+          <tr>
+            <td>Global Code</td>
+            <td>Global Name</td>
+            <td>Region Code</td>
+            <td>Region Name</td>
+            <td>Sub-region Code</td>
+            <td>Sub-region Name</td>
+            <td>Intermediate Region Code</td>
+            <td>Intermediate Region Name</td>
+            <td>Country or Area</td>
+            <td>M49 Code</td>
+            <td>ISO-alpha2 Code</td>
+            <td>ISO-alpha3 Code</td>
+            <td>Least Developed Countries (LDC)</td>
+            <td>Land Locked Developing Countries (LLDC)</td>
+            <td>Small Island Developing States (SIDS)</td>
+            <!--<td>Developed / Developing Countries</td>-->
+          </tr>
+        </thead>
+        <tbody>
+                              <tr>
+                                <td>001</td>
+                                <td>Mundo</td>
+                                <td>002</td>
+                                <td>&#193;frica</td>
+                                <td>015</td>
+                                <td>&#193;frica septentrional</td>
+                                <td></td>
+                                <td></td>
+                                <td>Argelia</td>
+                                <td>012</td>
+                                <td>DZ</td>
+                                <td>DZA</td>
+                                <td>                                </td>
+                                <td>                                </td>
+                                <td>                                </td>
+                                <!--<td>                                  <code>Developing</code>
+                                </td>-->
+                              </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>Mundo</td>
+                                    <td>002</td>
+                                    <td>&#193;frica</td>
+                                    <td>202</td>
+                                    <td>&#193;frica Subsahariana</td>
+                                    <td>014</td>
+                                    <td>&#193;frica oriental</td>
+                                    <td>Comoras</td>
+                                    <td>174</td>
+                                    <td>KM</td>
+                                    <td>COM</td>
+                                    <td><i class="fa fa-check-circle color-yellow"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td>                                    </td>
+                                    <td><i class="fa fa-check-circle color-green"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                   <!-- <td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>Mundo</td>
+                                    <td>002</td>
+                                    <td>&#193;frica</td>
+                                    <td>202</td>
+                                    <td>&#193;frica Subsahariana</td>
+                                    <td>014</td>
+                                    <td>&#193;frica oriental</td>
+                                    <td>Kenya</td>
+                                    <td>404</td>
+                                    <td>KE</td>
+                                    <td>KEN</td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                   <!-- <td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>Mundo</td>
+                                    <td>002</td>
+                                    <td>&#193;frica</td>
+                                    <td>202</td>
+                                    <td>&#193;frica Subsahariana</td>
+                                    <td>011</td>
+                                    <td>&#193;frica occidental</td>
+                                    <td>Burkina Faso</td>
+                                    <td>854</td>
+                                    <td>BF</td>
+                                    <td>BFA</td>
+                                    <td><i class="fa fa-check-circle color-yellow"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td><i class="fa fa-check-circle color-red"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td>                                    </td>
+                                   <!-- <td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>Mundo</td>
+                                    <td>002</td>
+                                    <td>&#193;frica</td>
+                                    <td>202</td>
+                                    <td>&#193;frica Subsahariana</td>
+                                    <td>011</td>
+                                    <td>&#193;frica occidental</td>
+                                    <td>C&#244;te d’Ivoire</td>
+                                    <td>384</td>
+                                    <td>CI</td>
+                                    <td>CIV</td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                   <!-- <td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>Mundo</td>
+                                    <td>019</td>
+                                    <td>Am&#233;ricas</td>
+                                    <td>419</td>
+                                    <td>Am&#233;rica Latina y el Caribe</td>
+                                    <td>029</td>
+                                    <td>El Caribe</td>
+                                    <td>Hait&#237;</td>
+                                    <td>332</td>
+                                    <td>HT</td>
+                                    <td>HTI</td>
+                                    <td><i class="fa fa-check-circle color-yellow"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td>                                    </td>
+                                    <td><i class="fa fa-check-circle color-green"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                   <!-- <td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                  <tr>
+                    <td>001</td>
+                    <td>Mundo</td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td>Ant&#225;rtida</td>
+                    <td>010</td>
+                    <td>AQ</td>
+                    <td>ATA</td>
+                    <td>                    </td>
+                    <td>                    </td>
+                    <td>                    </td>
+                    <!--<td>                    </td>-->
+                  </tr>
+        </tbody>
+      </table>
+      <table id = "downloadTableAR"  class="compact" cellspacing="0" width="100%" >
+        <thead>
+          <tr>
+            <td>Global Code</td>
+            <td>Global Name</td>
+            <td>Region Code</td>
+            <td>Region Name</td>
+            <td>Sub-region Code</td>
+            <td>Sub-region Name</td>
+            <td>Intermediate Region Code</td>
+            <td>Intermediate Region Name</td>
+            <td>Country or Area</td>
+            <td>M49 Code</td>
+            <td>ISO-alpha2 Code</td>
+            <td>ISO-alpha3 Code</td>
+            <td>Least Developed Countries (LDC)</td>
+            <td>Land Locked Developing Countries (LLDC)</td>
+            <td>Small Island Developing States (SIDS)</td>
+            <!--<td>Developed / Developing Countries</td>-->
+          </tr>
+        </thead>
+        <tbody>
+                              <tr>
+                                <td>001</td>
+                                <td>العالم </td>
+                                <td>002</td>
+                                <td>أفريقيا</td>
+                                <td>015</td>
+                                <td>أفريقيا الشمالية</td>
+                                <td></td>
+                                <td></td>
+                                <td style=" direction: rtl"> الجزائر</td>
+                                <td>012</td>
+                                <td>DZ</td>
+                                <td>DZA</td>
+                                <td>                                </td>
+                                <td>                                </td>
+                                <td>                                </td>
+                                <!--<td>                                  <code>Developing</code>
+                                </td>-->
+                              </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>العالم </td>
+                                    <td>002</td>
+                                    <td>أفريقيا</td>
+                                    <td>202</td>
+                                    <td>أفريقيا جنوب الصحراء الكبرى</td>
+                                    <td>014</td>
+                                    <td>شرق أفريقيا</td>
+
+                                    <td style=" direction: rtl">جزر القمر</td>
+                                    <td>174</td>
+                                    <td>KM</td>
+                                    <td>COM</td>
+                                    <td><i class="fa fa-check-circle color-yellow"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td>                                    </td>
+                                    <td><i class="fa fa-check-circle color-green"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>العالم </td>
+                                    <td>002</td>
+                                    <td>أفريقيا</td>
+                                    <td>202</td>
+                                    <td>أفريقيا جنوب الصحراء الكبرى</td>
+                                    <td>014</td>
+                                    <td>شرق أفريقيا</td>
+
+                                    <td style=" direction: rtl">كينيا</td>
+                                    <td>404</td>
+                                    <td>KE</td>
+                                    <td>KEN</td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>العالم </td>
+                                    <td>002</td>
+                                    <td>أفريقيا</td>
+                                    <td>202</td>
+                                    <td>أفريقيا جنوب الصحراء الكبرى</td>
+                                    <td>011</td>
+                                    <td>غرب أفريقيا</td>
+
+                                    <td style=" direction: rtl">بوركينا فاسو</td>
+                                    <td>854</td>
+                                    <td>BF</td>
+                                    <td>BFA</td>
+                                    <td><i class="fa fa-check-circle color-yellow"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td><i class="fa fa-check-circle color-red"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>العالم </td>
+                                    <td>002</td>
+                                    <td>أفريقيا</td>
+                                    <td>202</td>
+                                    <td>أفريقيا جنوب الصحراء الكبرى</td>
+                                    <td>011</td>
+                                    <td>غرب أفريقيا</td>
+
+                                    <td style=" direction: rtl">كوت ديفوار</td>
+                                    <td>384</td>
+                                    <td>CI</td>
+                                    <td>CIV</td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <td>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                                  <tr>
+                                    <td>001</td>
+                                    <td>العالم </td>
+                                    <td>019</td>
+                                    <td>الأمريكتان</td>
+                                    <td>419</td>
+                                    <td>أمريكا اللاتينية ومنطقة البحر الكاريبي</td>
+                                    <td>029</td>
+                                    <td>منطقة البحر الكاريبي</td>
+
+                                    <td style=" direction: rtl">هايتي</td>
+                                    <td>332</td>
+                                    <td>HT</td>
+                                    <td>HTI</td>
+                                    <td><i class="fa fa-check-circle color-yellow"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <td>                                    </td>
+                                    <td><i class="fa fa-check-circle color-green"></i><span style="color: rgba(0, 0, 0, 0);">x</span>                                    </td>
+                                    <!--<td>                                      <code>Developing</code>
+                                    </td>-->
+                                  </tr>
+                  <tr>
+                    <td>001</td>
+                    <td>العالم </td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td style=" direction: rtl">أنتاركتيكا</td>
+                    <td>010</td>
+                    <td>AQ</td>
+                    <td>ATA</td>
+                    <td>                    </td>
+                    <td>                    </td>
+                    <td>                    </td>
+                    <!--<td>                    </td>-->
+                  </tr>
+        </tbody>
+      </table>

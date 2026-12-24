@@ -1,0 +1,9 @@
+<math xmlns="http://www.w3.org/1998/Math/MathML">
+            <mi>C</mi>
+            <mi>R</mi>
+            <mo>&amp;lt;</mo>
+            <mo>-</mo>
+            <mn>0</mn>
+            <mo>.</mo>
+            <mn>10</mn>
+          </math>
