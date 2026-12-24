@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "un-sdg-indicators-mcp-server",
+  "version": "0.1.0",
+  "description": "Look up, compare, and rank countries on the UN Sustainable Development Goal indicators via MCP. STDIO or Streamable HTTP.",
+  "author": {
+    "name": "cyanheads",
+    "email": "casey@caseyjhand.com",
+    "url": "https://github.com/cyanheads"
+  },
+  "homepage": "https://github.com/cyanheads/un-sdg-indicators-mcp-server#readme",
+  "repository": "https://github.com/cyanheads/un-sdg-indicators-mcp-server",
+  "license": "Apache-2.0",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "sdg",
+    "sustainable-development-goals",
+    "sdg-indicators",
+    "united-nations",
+    "development-indicators",
+    "statistics",
+    "sdmx",
+    "open-data",
+    "ai-agents",
+    "ai-tools",
+    "typescript",
+    "bun",
+    "stdio",
+    "streamable-http",
+    "cyanheads"
+  ],
+  "mcpServers": {
+    "un-sdg-indicators-mcp-server": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@cyanheads/un-sdg-indicators-mcp-server"
+      ],
+      "env": {
+        "MCP_TRANSPORT_TYPE": "stdio"
+      }
+    }
+  }
+}

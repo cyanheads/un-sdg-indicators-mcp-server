@@ -1,0 +1,12 @@
+{
+  "un-sdg-indicators-mcp-server": {
+    "command": "npx",
+    "args": [
+      "-y",
+      "@cyanheads/un-sdg-indicators-mcp-server"
+    ],
+    "env": {
+      "MCP_TRANSPORT_TYPE": "stdio"
+    }
+  }
+}
