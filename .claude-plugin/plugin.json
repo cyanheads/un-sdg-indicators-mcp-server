@@ -31,6 +31,29 @@
     "streamable-http",
     "cyanheads"
   ],
+  "userConfig": {
+    "sdmx_base_url": {
+      "type": "string",
+      "title": "Observation service URL",
+      "description": "Leave blank for UNdata, https://data.un.org/WS/rest.",
+      "sensitive": false,
+      "default": ""
+    },
+    "metadata_base_url": {
+      "type": "string",
+      "title": "Definitions service URL",
+      "description": "Leave blank for the UN Statistics Division's metadata API.",
+      "sensitive": false,
+      "default": ""
+    },
+    "MCP_LOG_LEVEL": {
+      "type": "string",
+      "title": "Log level",
+      "description": "Minimum log level for output (debug, info, warn, error).",
+      "sensitive": false,
+      "default": "info"
+    }
+  },
   "mcpServers": {
     "un-sdg-indicators-mcp-server": {
       "command": "npx",
@@ -39,7 +62,10 @@
         "@cyanheads/un-sdg-indicators-mcp-server"
       ],
       "env": {
-        "MCP_TRANSPORT_TYPE": "stdio"
+        "MCP_TRANSPORT_TYPE": "stdio",
+        "SDG_SDMX_BASE_URL": "${user_config.sdmx_base_url}",
+        "SDG_METADATA_BASE_URL": "${user_config.metadata_base_url}",
+        "MCP_LOG_LEVEL": "${user_config.MCP_LOG_LEVEL}"
       }
     }
   }

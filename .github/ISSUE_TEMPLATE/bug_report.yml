@@ -21,11 +21,30 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: "Replace the second row. Server: the version from package.json. mcp-ts-core: the installed version, not the ^ range. Runtime: Bun, Node.js, or Cloudflare Workers, with its version. Transport: stdio, HTTP, or Worker. OS is optional."
+      description: "Replace the second row. Server: the version from package.json. mcp-ts-core: the installed version, not the ^ range. Runtime: Bun or Node.js, with its version. Transport: stdio or HTTP. OS is optional."
       value: |
         | Server | mcp-ts-core | Runtime | Transport | OS |
         |---|---|---|---|---|
-        | 0.1.0 | 0.x.y | Bun 1.4.x | stdio | macOS 15.x |
+        | 0.1.0 | 0.13.27 | Node.js 24.x | stdio | macOS 15.x |
+    validations:
+      required: true
+
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Tool
+      description: The tool that misbehaved.
+      options:
+        - sdg_get_area_profile
+        - sdg_query_data
+        - sdg_rank_countries
+        - sdg_search_indicators
+        - sdg_describe_indicator
+        - sdg_list_reference
+        - sdg_dataframe_describe
+        - sdg_dataframe_query
+        - sdg_dataframe_drop
+        - Not specific to one tool
     validations:
       required: true
 
@@ -43,7 +62,7 @@ body:
       label: Steps to reproduce
       description: Exact inputs, tool calls, or sequence of actions to trigger the bug.
       placeholder: |
-        1. Call `tool_name` with input: `{ "key": "value" }`
+        1. Call `sdg_query_data` with input: `{ "series": ["SP_ACS_BSRVH2O"], "areas": ["Kenya"] }`
         2. Observe error / wrong output
     validations:
       required: true

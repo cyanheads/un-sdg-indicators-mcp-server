@@ -33,7 +33,7 @@
   "mcpServers": "./.codex-plugin/mcp.json",
   "interface": {
     "displayName": "un-sdg-indicators-mcp-server",
-    "shortDescription": "Look up, compare, and rank countries on the UN Sustainable Development Goal indicators through MCP.",
+    "shortDescription": "Look up, compare, and rank countries on the UN Sustainable Development Goal indicators via MCP. STDIO or Streamable HTTP.",
     "longDescription": "Read-only access to the UN Global SDG Indicators Database: find the official series behind each of the 17 goals, read how each is defined, see how a country or region stands on a topic, follow a measure over time by sex, age, location, and other breakdowns, and rank countries. Units, bounds, sources, and data gaps come with the numbers. No API keys required.",
     "developerName": "cyanheads",
     "category": "data",

@@ -26,7 +26,8 @@
         "SDG_CLAMP_LIMITS": "true",
         "SDG_DATAFRAME_DROP_ENABLED": "false",
         "SDG_SDMX_BASE_URL": "${user_config.sdmx_base_url}",
-        "SDG_METADATA_BASE_URL": "${user_config.metadata_base_url}"
+        "SDG_METADATA_BASE_URL": "${user_config.metadata_base_url}",
+        "MCP_LOG_LEVEL": "${user_config.MCP_LOG_LEVEL}"
       }
     }
   },
@@ -51,6 +52,13 @@
       "description": "Leave blank for the UN Statistics Division's metadata API.",
       "required": false,
       "default": ""
+    },
+    "MCP_LOG_LEVEL": {
+      "type": "string",
+      "title": "Log level",
+      "description": "Minimum log level for output (debug, info, warn, error).",
+      "required": false,
+      "default": "info"
     }
   }
 }

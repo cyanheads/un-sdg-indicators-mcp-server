@@ -7,6 +7,11 @@
     ],
     "env": {
       "MCP_TRANSPORT_TYPE": "stdio"
-    }
+    },
+    "env_vars": [
+      "SDG_SDMX_BASE_URL",
+      "SDG_METADATA_BASE_URL",
+      "MCP_LOG_LEVEL"
+    ]
   }
 }
