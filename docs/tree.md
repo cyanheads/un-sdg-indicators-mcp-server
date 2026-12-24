@@ -1,6 +1,6 @@
 # un-sdg-indicators-mcp-server - Directory Structure
 
-Generated on: 2026-12-24 04:51:03
+Generated on: 2026-12-24 05:31:49
 
 ```text
 un-sdg-indicators-mcp-server/
@@ -26,6 +26,7 @@ un-sdg-indicators-mcp-server/
 ├── changelog/
 │   └── template.md
 ├── docs/
+│   └── design.md
 ├── framework-skills/
 │   ├── add-app-tool/
 │   │   └── SKILL.md
