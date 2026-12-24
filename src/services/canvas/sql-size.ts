@@ -143,9 +143,7 @@ export function sizeOf(
   const measure = (value: unknown, reach: Reach, named: Named): Rows => {
     if (Array.isArray(value)) return joined(value.map((item) => measure(item, reach, named)));
     if (!isNode(value)) return NOTHING;
-    if (typeof value.type === 'string' && value.type.endsWith('_NODE')) {
-      return measureQuery(value, reach, named);
-    }
+    if (isQuery(value)) return measureQuery(value, reach, named);
     if (value.type === 'BASE_TABLE') {
       return renamed(named.get(nameOf(value.table_name)) ?? table, value.column_name_alias);
     }
@@ -167,17 +165,8 @@ export function sizeOf(
     if (value.class === 'CONSTANT') {
       return { ...NOTHING, depth: 1, expressions: 1, width: widthOf(value), work: 1 };
     }
+    if (value.class === 'STAR') return measureStar(value, reach, named);
     const inside = measure(Object.values(value), reach, named);
-    if (value.class === 'STAR') {
-      const { depth, expressions, width, work } = reach.row;
-      return {
-        ...NOTHING,
-        depth: Math.max(inside.depth, depth),
-        expressions: inside.expressions + expressions,
-        width,
-        work: inside.work + work,
-      };
-    }
     if (typeof value.class !== 'string') {
       const rows = renamed(inside, value.column_name_alias);
       // What else can stand in a FROM, such as a PIVOT, has other columns than what it reads.
@@ -195,6 +184,31 @@ export function sizeOf(
       depth,
       expressions,
       work: inside.work * copies + expressions * depth,
+    };
+  };
+
+  /** Its `columns` are those it gives another value or name than they have in the FROM. */
+  const measureStar = (star: Node, reach: Reach, named: Named): Rows => {
+    const { rename_list, replace_list, ...rest } = star;
+    const columns = new Map<string, Cell>();
+    const replaced = listOf(replace_list).map(({ key, value }) => {
+      const part = measure(value, reach, named);
+      keepLargest(columns, [[nameOf(key), part]]);
+      return part;
+    });
+    for (const { key, value } of listOf(rename_list)) {
+      const from = isNode(key) ? [key.column] : undefined;
+      keepLargest(columns, [[nameOf(value), cellOf(from, reach)]]);
+    }
+    const inside = joined([measure(Object.values(rest), reach, named), ...replaced]);
+    const { depth, expressions, width, work } = reach.row;
+    return {
+      ...added(inside, { expressions, sources: 0, texts: 0, work }),
+      certain: NOTHING.certain,
+      columns,
+      depth: Math.max(inside.depth, depth),
+      row: EMPTY,
+      width: inside.width + width,
     };
   };
 
@@ -218,7 +232,16 @@ export function sizeOf(
     const items = select_list.filter(isNode).map((item) => {
       const part = measure(item, reach, named);
       const alias = nameOf(item.alias);
-      if (item.class === 'STAR') keepLargest(columns, source.columns);
+      if (item.class === 'STAR') {
+        keepLargest(columns, source.columns);
+        keepLargest(columns, part.columns);
+      } else if (hasStar(item)) {
+        // It gives each column another value under the name it has.
+        keepLargest(
+          columns,
+          Array.from(source.columns.keys(), (name) => [name, part] as const),
+        );
+      }
       const name = alias || nameOf(lastOf(item.column_names));
       if (name) {
         keepLargest(columns, [[name, part]]);
@@ -284,6 +307,25 @@ export const argumentsOf = ({ arguments: given }: Node): readonly Node[] =>
   (Array.isArray(given) ? given : []).map(({ expression }: Node) => expression).filter(isNode);
 
 const isNode = (value: unknown): value is Node => typeof value === 'object' && value !== null;
+const listOf = (value: unknown): readonly Node[] =>
+  Array.isArray(value) ? value.filter(isNode) : [];
+
+/** It is worked out once for each column, as with `upper(COLUMNS(*))`. The star of a subquery is not its own. */
+function hasStar(expression: Node): boolean {
+  const waiting: unknown[] = [expression];
+  while (waiting.length > 0) {
+    const value = waiting.pop();
+    if (!isNode(value) || isQuery(value)) continue;
+    if (value.class === 'STAR') return true;
+    waiting.push(...Object.values(value));
+  }
+  return false;
+}
+
+/** A SELECT, or several put together. */
+export const isQuery = ({ type }: Node): boolean =>
+  typeof type === 'string' && type.endsWith('_NODE');
+
 const nameOf = (value: unknown): string => (typeof value === 'string' ? value.toLowerCase() : '');
 const lastOf = (value: unknown): unknown => (Array.isArray(value) ? value.at(-1) : undefined);
 
@@ -310,6 +352,58 @@ function cutTo(call: Node): number {
     : Number.POSITIVE_INFINITY;
 }
 
+/** The text of a constant, when it is one. */
+export const textOf = (node: Node | undefined): string | undefined =>
+  node?.class === 'CONSTANT' && isNode(node.literal) && node.literal.kind === 'STRING'
+    ? String(node.literal.text)
+    : undefined;
+
+/** The number of a constant, when it is a whole one. The engine takes `1_000` for a thousand. */
+const countOf = (node: Node | undefined): number | undefined =>
+  node?.class === 'CONSTANT' && isNode(node.literal) && node.literal.kind === 'INTEGER'
+    ? Number(String(node.literal.text).replaceAll('_', ''))
+    : undefined;
+
+/** The most bytes that a letter has. */
+const LETTER_BYTES = 4;
+/** What a field shows at the most when it holds a number: the largest has 309 digits before its point. */
+const FIELD_CHARS = 450;
+
+/**
+ * The characters that a call of `SET_BY_CONSTANT` writes, or those that a `replace` between
+ * constants can. Undefined when no constant says it.
+ *
+ * @param width - Characters in all arguments together.
+ */
+export function lengthOf(call: Node, width: number): number | undefined {
+  const [first, second, third] = argumentsOf(call);
+  const count = countOf(second);
+  switch (call.function_name) {
+    case 'lpad':
+    case 'rpad':
+      return count === undefined ? undefined : count * LETTER_BYTES;
+    case 'repeat':
+      return count === undefined ? undefined : count * width;
+    case 'format':
+    case 'printf': {
+      const pattern = textOf(first);
+      // `%*d` and `{:{}}` take the width from a value.
+      if (pattern === undefined || /%[^a-z%]*\*|\{[^{}]*\{/i.test(pattern)) return;
+      const fields = pattern.match(/[%{]/g)?.length ?? 0;
+      const widths = (pattern.match(/\d+/g) ?? []).reduce((sum, digits) => sum + Number(digits), 0);
+      return pattern.length + widths + fields * Math.max(width, FIELD_CHARS);
+    }
+    case 'replace': {
+      const from = textOf(second);
+      const to = textOf(third);
+      if (!from || to === undefined) return;
+      return width * Math.max(1, Buffer.byteLength(to) / Buffer.byteLength(from));
+    }
+    default:
+      return;
+  }
+}
+
 /** The width of what an expression gives back, and the texts built so far. */
 function built(node: Node, inside: Rows): Pick<Rows, 'texts' | 'width'> {
   const { texts, width } = inside;
@@ -323,7 +417,10 @@ function built(node: Node, inside: Rows): Pick<Rows, 'texts' | 'width'> {
   if (TEXT_BUILDERS.has(name) || node.class === 'COLLATE') {
     // The separator stands between all the others.
     const growth = name === 'concat_ws' ? argumentsOf(node).length : (TEXT_GROWTH.get(name) ?? 1);
-    const length = Math.min(width * growth, cutTo(node));
+    const length = Math.max(
+      lengthOf(node, width) ?? Math.min(width * growth, cutTo(node)),
+      SHORT_CHARS,
+    );
     return { texts: texts + length * (TEXT_WORK.get(name) ?? 1), width: length };
   }
   const isShort =

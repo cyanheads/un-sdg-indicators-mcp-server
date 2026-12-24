@@ -36,6 +36,7 @@ import {
 import { idGenerator, logger, withExtra } from '@cyanheads/mcp-ts-core/utils';
 import type { CallBudget } from '@/services/call-budget.js';
 import type { AreaKind, BreakdownName } from '@/services/sdg/types.js';
+import { type M49Regions, regionsOf } from './m49-regions.js';
 import { checkSql } from './sql-guard.js';
 
 /** Longest statement a query takes, in characters. */
@@ -46,7 +47,7 @@ const MAX_TABLES_PER_CANVAS = 20;
 const MAX_ROWS_PER_CANVAS = 1_000_000;
 /** On all canvases together, whoever staged them. */
 const MAX_ROWS = 2_000_000;
-/** Fourteen staged tables side by side have 462. */
+/** Fourteen staged tables side by side have 490. */
 const MAX_COLUMNS = 500;
 /** In the names of the columns of one result, which every row repeats. */
 const MAX_NAME_CHARS = 20_000;
@@ -60,7 +61,7 @@ const MAX_MESSAGE_CHARS = 1_000;
 /** Rows appended between two turns of the event loop, so that a cancellation can arrive and other calls go on. */
 const ROWS_PER_TURN = 1_000;
 
-/** One staged figure. Keys are the column names. The dimension columns hold labels, `Total` for `_T`. */
+/** One figure to stage. Keys are the column names. The dimension columns hold labels, `Total` for `_T`. */
 export type StagedRow = Readonly<Record<BreakdownName, string>> & {
   readonly area: string;
   readonly area_kind: AreaKind;
@@ -86,6 +87,9 @@ export type StagedRow = Readonly<Record<BreakdownName, string>> & {
   readonly year: number;
 };
 
+/** One row of a staged table: the figure, and the regions that its m49 leads to. */
+type TableRow = StagedRow & M49Regions;
+
 /** What to stage. */
 export interface StageRequest {
   /** Adds the table to that canvas. Left out, a new canvas is made. */
@@ -105,7 +109,7 @@ export interface StagedTable {
 /** One column of a staged table. */
 export interface StagedColumn {
   readonly meaning: string;
-  readonly name: keyof StagedRow;
+  readonly name: keyof TableRow;
   readonly type: ColumnType;
 }
 
@@ -157,9 +161,9 @@ export interface CanvasStore {
 
 /** `nullable` has to agree with the row type, so a column that changes in one place fails to compile. */
 type ColumnSpecs = {
-  readonly [Name in keyof StagedRow]: {
+  readonly [Name in keyof TableRow]: {
     readonly meaning: string;
-    readonly nullable: null extends StagedRow[Name] ? true : false;
+    readonly nullable: null extends TableRow[Name] ? true : false;
     readonly type: ColumnType;
   };
 };
@@ -205,6 +209,18 @@ const COLUMN_SPECS: ColumnSpecs = {
     meaning:
       "country, region, group or other. Filter on 'country' before averaging or ranking, because a region or group stands beside its own members.",
   },
+  region: {
+    type: 'VARCHAR',
+    nullable: true,
+    meaning:
+      'M49 region of a country, to group by: Africa, Americas, Asia, Europe or Oceania. NULL for a region or group, and for Antarctica, Kosovo and Other non-specified areas in Eastern Asia.',
+  },
+  sub_region: {
+    type: 'VARCHAR',
+    nullable: true,
+    meaning:
+      'M49 sub-region of a country, such as Sub-Saharan Africa or Western Asia. NULL where region is.',
+  },
   year: {
     type: 'INTEGER',
     nullable: false,
@@ -219,12 +235,13 @@ const COLUMN_SPECS: ColumnSpecs = {
     type: 'DOUBLE',
     nullable: true,
     meaning:
-      'The figure as published, in the unit of the row. NULL when the source publishes only a bound.',
+      'The figure as published, in the unit of the row. NULL when the source publishes only a bound or a range, so an average or a sum leaves that row out.',
   },
   value_text: {
     type: 'VARCHAR',
     nullable: true,
-    meaning: 'The published bound, such as <2.5. NULL when value holds a number.',
+    meaning:
+      'What the source publishes in place of one number: a bound such as <2.5, or a range such as 1100 to 2100, whose ends are lower and upper. NULL when value holds a number.',
   },
   value_scaled: {
     type: 'DOUBLE',
@@ -235,12 +252,14 @@ const COLUMN_SPECS: ColumnSpecs = {
   lower: {
     type: 'DOUBLE',
     nullable: true,
-    meaning: 'Lower bound of the uncertainty interval. NULL when none is published.',
+    meaning:
+      'Lower bound of the uncertainty interval, or of a published range. NULL when none is published.',
   },
   upper: {
     type: 'DOUBLE',
     nullable: true,
-    meaning: 'Upper bound of the uncertainty interval. NULL when none is published.',
+    meaning:
+      'Upper bound of the uncertainty interval, or of a published range. NULL when none is published.',
   },
   unit: {
     type: 'VARCHAR',
@@ -298,7 +317,7 @@ const COLUMN_SPECS: ColumnSpecs = {
   },
 };
 
-const COLUMN_NAMES = Object.keys(COLUMN_SPECS) as readonly (keyof StagedRow)[];
+const COLUMN_NAMES = Object.keys(COLUMN_SPECS) as readonly (keyof TableRow)[];
 
 const TABLE_SCHEMA: ColumnSchema[] = COLUMN_NAMES.map((name) => ({
   name,
@@ -546,9 +565,10 @@ function assertRoom({ tables }: CanvasLedger, rowCount: number): void {
 async function* inTurns(
   rows: readonly StagedRow[],
   { longest }: CanvasLedger,
-): AsyncGenerator<StagedRow> {
-  for (const [index, row] of rows.entries()) {
+): AsyncGenerator<TableRow> {
+  for (const [index, figure] of rows.entries()) {
     if (index % ROWS_PER_TURN === 0) await nextTurn();
+    const row = { ...figure, ...regionsOf(figure.m49) };
     yield row;
     for (const [name, value] of Object.entries(row)) {
       if (typeof value !== 'string' || value.length <= (longest.get(name) ?? 0)) continue;

@@ -24,11 +24,12 @@ import {
   LIST_TAKERS,
   QUANTILES,
   ROW_SOURCES,
+  SET_BY_CONSTANT,
   TEXT_BUILDERS,
   TEXT_TYPES,
   WITHOUT_COUNT,
 } from './sql-functions.js';
-import { argumentsOf, type Node, sizeOf } from './sql-size.js';
+import { argumentsOf, isQuery, lengthOf, type Node, sizeOf, textOf } from './sql-size.js';
 
 /** CUBE makes two to the power of its columns, so six columns are the most. */
 const MAX_GROUPINGS = 64;
@@ -82,8 +83,15 @@ export async function checkSql(
   const wholeColumns = new Set(outermostSelects(statements).flatMap(collectedColumns));
   const takenLists = new Set<unknown>();
   const comparedRows = new Set<unknown>();
-  for (const { inFrom, inRecursion, level, node } of nodesOf(statements)) {
+  for (const { inFrom, inRecursion, inSized, level, node } of nodesOf(statements)) {
     if (level > MAX_LEVELS) throw tooLarge(TOO_DEEP);
+    if (inSized && node.class === 'STAR') {
+      throw refuse(
+        `The function ${inSized} is only run on one column at a time.`,
+        'deniedFunction',
+        'Write one call for each column you need.',
+      );
+    }
     const write = WRITE.exec(String(node.type))?.[1];
     if (write && !READS.has(write)) {
       throw refuse(`${write} is refused, because a query may only read.`, 'nonSelectStatement');
@@ -211,9 +219,17 @@ function checkCall(
       `Write x IN (1, 2) to compare with several values. ${ROWS_NOT_LISTS}`,
     );
   }
-  if ((name === 'replace' || name === 'regexp_replace') && !canOnlyShorten(name, given)) {
+  const sized = SET_BY_CONSTANT.get(name);
+  if (sized && lengthOf(node, 0) === undefined) {
     throw refuse(
-      `The function ${name} is only run with constants, and ${name === 'replace' ? 'when the new text is no longer than the one it replaces' : 'with a new text of at most one character'}.`,
+      `The function ${name} is only run with its ${sized.what === 'length' ? 'length written as a number' : 'pattern written out, widths included'}.`,
+      'deniedFunction',
+      `Write it as in ${sized.as}.`,
+    );
+  }
+  if (name === 'replace' ? lengthOf(node, 0) === undefined : !replacesBriefly(name, given)) {
+    throw refuse(
+      `The function ${name} is only run with constants, and ${name === 'replace' ? 'with a text to look for' : 'with a new text of at most one character'}.`,
       'deniedFunction',
       "To put a longer text in place of a value, use CASE WHEN area = 'UK' THEN 'United Kingdom' ELSE area END.",
     );
@@ -288,21 +304,14 @@ const buildsText = (node: Node): boolean =>
     isNode(node.type_expr) &&
     TEXT_TYPES.has(String(node.type_expr.type_name).toLowerCase()));
 
-/** The text of a constant, when it is one. */
-const textOf = (node: Node | undefined): string | undefined =>
-  node?.class === 'CONSTANT' && isNode(node.literal) && node.literal.kind === 'STRING'
-    ? String(node.literal.text)
-    : undefined;
-
 const isConstant = (node: Node): boolean =>
   node.class === 'CONSTANT' || (node.function_name === '-' && argumentsOf(node).every(isConstant));
 
-function canOnlyShorten(name: string, [, search, replacement]: readonly Node[]): boolean {
-  const from = textOf(search);
+/** A pattern can match at every letter, so what `regexp_replace` puts there is one character. */
+function replacesBriefly(name: string, [, pattern, replacement]: readonly Node[]): boolean {
+  if (name !== 'regexp_replace') return true;
   const to = textOf(replacement);
-  if (from === undefined || to === undefined) return false;
-  const length = Buffer.byteLength(to);
-  return name === 'replace' ? from !== '' && length <= Buffer.byteLength(from) : length <= 1;
+  return textOf(pattern) !== undefined && to !== undefined && Buffer.byteLength(to) <= 1;
 }
 
 /** The SELECTs whose rows are the result: one, or those that a UNION puts together. */
@@ -368,6 +377,8 @@ interface Place {
   readonly inFrom: boolean;
   /** A recursive query holds it. */
   readonly inRecursion: boolean;
+  /** The function around it that writes a text as long as a constant says, in the same query. */
+  readonly inSized: string | undefined;
   /** Objects and arrays around it. */
   readonly level: number;
   readonly node: Node;
@@ -375,16 +386,23 @@ interface Place {
 
 /** Every object in the parse tree, each before those inside it. */
 function* nodesOf(tree: unknown): Generator<Place> {
-  const waiting = [{ inFrom: false, inRecursion: false, level: 0, value: tree }];
+  const waiting: (Omit<Place, 'node'> & { readonly value: unknown })[] = [
+    { inFrom: false, inRecursion: false, inSized: undefined, level: 0, value: tree },
+  ];
   for (let next = waiting.pop(); next; next = waiting.pop()) {
     const { inFrom, level, value } = next;
     if (!isNode(value)) continue;
     const inRecursion = next.inRecursion || value.type === 'RECURSIVE_CTE_NODE';
-    yield { inFrom, inRecursion, level, node: value };
+    const sized = SET_BY_CONSTANT.has(value.function_name)
+      ? String(value.function_name)
+      : undefined;
+    const inSized = isQuery(value) ? undefined : (sized ?? next.inSized);
+    yield { inFrom, inRecursion, inSized, level, node: value };
     for (const [key, child] of Object.entries(value)) {
       waiting.push({
         inFrom: value.type === 'TABLE_FUNCTION' && key === 'function',
         inRecursion,
+        inSized,
         level: level + 1,
         value: child,
       });

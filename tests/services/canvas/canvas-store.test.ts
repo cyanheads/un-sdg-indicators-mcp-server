@@ -32,6 +32,8 @@ const COLUMNS = [
   ['m49', 'VARCHAR', false],
   ['iso3', 'VARCHAR', true],
   ['area_kind', 'VARCHAR', false],
+  ['region', 'VARCHAR', true],
+  ['sub_region', 'VARCHAR', true],
   ['year', 'INTEGER', false],
   ['period_covered', 'VARCHAR', true],
   ['value', 'DOUBLE', true],
@@ -122,9 +124,27 @@ describe('stage', () => {
     const rows = await readStagedRows(file);
     const { canvasId, rowCount, table } = await stage(rows);
     expect(rowCount).toBe(count);
-    const read = await select(canvasId, `SELECT * FROM ${table}`);
+    const read = await select(canvasId, `SELECT * EXCLUDE (region, sub_region) FROM ${table}`);
     expect(read.rows).toStrictEqual(rows);
-    expect(read.columns).toEqual(COLUMNS.map(([name]) => name));
+    const { columns } = await select(canvasId, `SELECT * FROM ${table}`);
+    expect(columns).toEqual(COLUMNS.map(([name]) => name));
+  });
+
+  it('puts each country in its M49 regions, and no other place', async () => {
+    const places = [
+      ['404', 'Africa', 'Sub-Saharan Africa'],
+      ['376', 'Asia', 'Western Asia'],
+      ['840', 'Americas', 'Northern America'],
+      // Kosovo, the World, the least developed countries.
+      ['412', null, null],
+      ['1', null, null],
+      ['199', null, null],
+    ] as const;
+    const { canvasId, table } = await stage(places.map(([m49]) => makeStagedRow({ m49 })));
+    const read = await select(canvasId, `SELECT m49, region, sub_region FROM ${table}`);
+    expect(read.rows).toStrictEqual(
+      places.map(([m49, region, sub_region]) => ({ m49, region, sub_region })),
+    );
   });
 
   it('keeps text that SQL or a file format would trip over', async () => {
@@ -293,7 +313,7 @@ describe('describe', () => {
     await drop(canvasId, table);
     const { columns, tables } = await describeCanvas(canvasId);
     expect(tables).toEqual([]);
-    expect(columns).toHaveLength(33);
+    expect(columns).toHaveLength(COLUMNS.length);
   });
 
   it.each(['before', 'after'] as const)(

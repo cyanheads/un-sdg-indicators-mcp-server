@@ -26,6 +26,8 @@ const COLUMNS = [
   ['m49', 'VARCHAR'],
   ['iso3', 'VARCHAR'],
   ['area_kind', 'VARCHAR'],
+  ['region', 'VARCHAR'],
+  ['sub_region', 'VARCHAR'],
   ['year', 'INTEGER'],
   ['period_covered', 'VARCHAR'],
   ['value', 'DOUBLE'],
@@ -149,7 +151,7 @@ describe('sdg_dataframe_describe', () => {
     ]) {
       expect(meaningOf(name)).toContain('NULL');
     }
-    for (const [name = ''] of COLUMNS.slice(18, 29)) expect(meaningOf(name)).toContain('Total');
+    for (const [name = ''] of COLUMNS.slice(20, 31)) expect(meaningOf(name)).toContain('Total');
     expect(meaningOf('is_headline')).toContain('overall figure');
     expect(meaningOf('area_kind')).toContain("Filter on 'country' before averaging");
   });

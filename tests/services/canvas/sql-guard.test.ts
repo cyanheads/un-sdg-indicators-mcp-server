@@ -31,16 +31,12 @@ const query = async (sql: string): Promise<SqlResult> =>
 
 describe('a function that is not for figures', () => {
   it.each([
-    ['repeat', "repeat('ab', 3)"],
-    ['lpad', "lpad(year::VARCHAR, 6, '0')"],
-    ['rpad', "rpad(year::VARCHAR, 6, '0')"],
-    ['format', "format('{:.1f}', value)"],
-    ['printf', "printf('%.1f', value)"],
     ['range', 'range(year)'],
     ['generate_series', 'generate_series(1, 3)'],
     ['list_resize', 'list_resize([1], 5)'],
     ['bitstring', "bitstring('1', 8)"],
     ['levenshtein', "levenshtein(area, 'Kenia')"],
+    ['damerau_levenshtein', "damerau_levenshtein(area, 'Kenia')"],
     ['list_reduce', 'list_reduce([1, 2], lambda a, b: a + b)'],
     ['list_aggregate', "list_aggregate([1, 2], 'sum')"],
     ['hex', 'hex(area)'],
@@ -51,8 +47,8 @@ describe('a function that is not for figures', () => {
     ['json_object', "json_object('a', area)"],
     ['struct_pack', "{'a': area}"],
     ['row', 'row(area, sex)'],
-    ['strftime', "strftime(updated::DATE, '%Y')"],
     ['current_setting', "current_setting('threads')"],
+    ['json_serialize_plan', "json_serialize_plan('SELECT 1')"],
   ])('%s is refused by name, with something to do instead', async (name, call) => {
     const failure = await failureOf(query(`SELECT ${call} AS x FROM POVERTY`));
     expect(failure.message).toMatch(new RegExp(`^The function ${name} is refused, because `));
@@ -63,22 +59,22 @@ describe('a function that is not for figures', () => {
   });
 
   it.each([
-    ['in capitals', "SELECT REPEAT('a', 2)"],
-    ['in quotation marks', `SELECT "repeat"('a', 2)`],
-    ['with a comment before its bracket', "SELECT repeat /* a */ ('a', 2)"],
-    ['in a WHERE', "SELECT 1 FROM POVERTY WHERE repeat(area, 2) = 'x'"],
-    ['in a subquery', "SELECT (SELECT repeat('a', 2))"],
-    ['in a common table expression', "WITH t AS (SELECT repeat('a', 2) AS a) SELECT 1"],
-    ['in a join', 'SELECT 1 FROM POVERTY a JOIN POVERTY b ON a.area = repeat(b.area, 1)'],
-    ['on one side of a UNION', "SELECT 'a' UNION ALL SELECT repeat('a', 2)"],
-    ['in ORDER BY', 'SELECT area FROM POVERTY ORDER BY repeat(area, 2)'],
-    ['called as a method', "SELECT 'a'.repeat(2)"],
-    ['in the order of an aggregate', 'SELECT max(year ORDER BY repeat(area, 2)) FROM POVERTY'],
-    ['in a window', 'SELECT rank() OVER (ORDER BY repeat(area, 2)) FROM POVERTY'],
+    ['in capitals', "SELECT HEX('a')"],
+    ['in quotation marks', `SELECT "hex"('a')`],
+    ['with a comment before its bracket', "SELECT hex /* a */ ('a')"],
+    ['in a WHERE', "SELECT 1 FROM POVERTY WHERE hex(area) = 'x'"],
+    ['in a subquery', "SELECT (SELECT hex('a'))"],
+    ['in a common table expression', "WITH t AS (SELECT hex('a') AS a) SELECT 1"],
+    ['in a join', 'SELECT 1 FROM POVERTY a JOIN POVERTY b ON a.area = hex(b.area)'],
+    ['on one side of a UNION', "SELECT 'a' UNION ALL SELECT hex('a')"],
+    ['in ORDER BY', 'SELECT area FROM POVERTY ORDER BY hex(area)'],
+    ['called as a method', "SELECT 'a'.hex()"],
+    ['in the order of an aggregate', 'SELECT max(year ORDER BY hex(area)) FROM POVERTY'],
+    ['in a window', 'SELECT rank() OVER (ORDER BY hex(area)) FROM POVERTY'],
   ])('is found %s', async (_, sql) => {
     const failure = await failureOf(query(sql));
     expect(failure.data?.reason).toBe('denied_function');
-    expect(failure.message).toContain('repeat');
+    expect(failure.message).toContain('hex');
   });
 
   it('is a name like any other outside a call', async () => {
@@ -103,9 +99,8 @@ describe('a function that another database has', () => {
     ['NVL(value, 0)', 'coalesce(value, 0)'],
     ["IIF(value > 10, 'a', 'b')", 'CASE WHEN'],
     ["DECODE(area_kind, 'country', 1, 0)", 'CASE WHEN'],
-    ["TO_CHAR(value, '999.9')", 'round(x, 1)'],
+    ["TO_CHAR(value, '999.9')", "format('{:.1f}', x)"],
     ['width_bucket(value, 0, 100, 10)', 'floor(value / 10) * 10'],
-    ['time_bucket(INTERVAL 5 YEARS, updated::DATE)', 'year - year % 5'],
     ["json_object('area', area)", 'comes back as an object'],
     ["{'area': area}", 'comes back as an object'],
   ])('is answered with what does the same: %s', async (call, instead) => {
@@ -359,6 +354,14 @@ describe('a text that is built', () => {
     ['cut', 'upper(left(area, 3))', 'KEN'],
     ['taken apart', "split_part(concat(year, '-07'), '-', 1)", '2015'],
     ['made of a number', "concat(round(12.345, 1)::VARCHAR, '%')", '12.3%'],
+    ['with a longer replacement', "replace(area, 'K', 'The K')", 'The Kenya'],
+    ['filled up on the left', "lpad(m49, 5, '0')", '00404'],
+    ['filled up on the right', "rpad(area, 1_0, '.')", 'Kenya.....'],
+    ['repeated', "repeat('ab', 3)", 'ababab'],
+    // The figure is 36.1.
+    ['formatted', "format('{:.2f}%', value / 7)", '5.16%'],
+    ['formatted the other way', "printf('%.1f', value / 7)", '5.2'],
+    ['made of a date', "strftime(DATE '2015-02-01', '%B %Y')", 'February 2015'],
   ])('runs: %s', async (_, expression, x) => {
     const { rows } = await query(
       `SELECT ${expression} AS x FROM POVERTY WHERE year = 2015 LIMIT 1`,
@@ -367,11 +370,9 @@ describe('a text that is built', () => {
   });
 
   it.each([
-    ['a replacement longer than what it replaces', "replace(area, 'K', 'KK')"],
     ['a replacement from a column', "replace(area, 'K', note)"],
     ['a search text from a column', "replace(area, sex, '')"],
     ['an empty search text', "replace(area, '', '')"],
-    ['a replacement with more bytes and as many letters', "replace(area, 'K', 'É')"],
     ['a long replacement for a pattern', "regexp_replace(area, 'K', 'KK', 'g')"],
   ])('is refused: %s', async (_, expression) => {
     const failure = await failureOf(query(`SELECT ${expression} FROM POVERTY`));
@@ -379,6 +380,42 @@ describe('a text that is built', () => {
       reason: 'denied_function',
       recovery: { hint: expect.stringMatching(/CASE WHEN/) },
     });
+  });
+
+  it.each([
+    ['lpad', "lpad(area, year, ' ')", 'length', "lpad(m49, 3, '0')"],
+    ['rpad', "rpad(area, length(sex), ' ')", 'length', "rpad(area, 40, '.')"],
+    ['repeat', 'repeat(area, year)', 'length', "repeat('*', 10)"],
+    ['format', 'format(note, year)', 'pattern', "format('{:.1f}', value)"],
+    ['format', "format('{:{}}', area, year)", 'pattern', "format('{:.1f}', value)"],
+    ['printf', "printf('%*d', year, year)", 'pattern', "printf('%.1f', value)"],
+  ])(
+    'is refused when only the values decide its length: %s in %s',
+    async (name, call, what, as) => {
+      const failure = await failureOf(query(`SELECT ${call} FROM POVERTY`));
+      expect(failure.message).toBe(
+        what === 'length'
+          ? `The function ${name} is only run with its length written as a number.`
+          : `The function ${name} is only run with its pattern written out, widths included.`,
+      );
+      expect(failure.data).toEqual({
+        reason: 'denied_function',
+        recovery: { hint: `Write it as in ${as}.` },
+      });
+    },
+  );
+
+  it('is refused when one call would set the length of many columns', async () => {
+    const failure = await failureOf(query("SELECT lpad(COLUMNS(*)::VARCHAR, 9, '0') FROM POVERTY"));
+    expect(failure.message).toBe('The function lpad is only run on one column at a time.');
+    expect(failure.data).toEqual({
+      reason: 'denied_function',
+      recovery: { hint: 'Write one call for each column you need.' },
+    });
+    const { rows } = await query(
+      "SELECT lpad((SELECT max(m49) FROM (SELECT * FROM POVERTY)), 5, '0') AS x",
+    );
+    expect(rows).toEqual([{ x: '00404' }]);
   });
 
   const many = (count: number, part: string) =>
@@ -417,6 +454,32 @@ describe('a text that is built', () => {
     [
       'by taking texts apart',
       `SELECT split_part(concat(${many(30, 'area')}), 'e', 1) FROM POVERTY`,
+    ],
+    ['by filling up', "SELECT lpad(area, 10_001, '0') FROM POVERTY"],
+    ['by filling up on the right', "SELECT rpad(area, 1000000000, '0') FROM POVERTY"],
+    ['by repeating', "SELECT repeat('x', 1000000000)"],
+    ['by a pattern with a width', "SELECT format('{:>1000000000}', area) FROM POVERTY"],
+    ['by the other pattern with a width', "SELECT printf('%1000000000d', year) FROM POVERTY"],
+    ['by a pattern with many fields', `SELECT format('${'{0}'.repeat(100)}', area) FROM POVERTY`],
+    [
+      'by a replacement inside another',
+      `SELECT replace(replace(area, 'n', '${'a'.repeat(900)}'), 'a', '${'x'.repeat(900)}') FROM POVERTY`,
+    ],
+    [
+      'in a star that replaces a column',
+      `SELECT * REPLACE (concat(${many(801, 'area')}) AS area) FROM POVERTY`,
+    ],
+    [
+      'from a column that a star replaced',
+      `SELECT concat(${many(30, 'area')}) FROM (SELECT * REPLACE (concat(${many(30, 'area')}) AS area) FROM POVERTY)`,
+    ],
+    [
+      'from a column that a star renamed',
+      `SELECT concat(${many(30, 'area')}) FROM (SELECT * EXCLUDE (area) RENAME (x AS area) FROM (SELECT concat(${many(30, 'area')}) AS x, area FROM POVERTY))`,
+    ],
+    [
+      'from columns that one expression changed',
+      `SELECT concat(${many(30, 'area')}) FROM (SELECT concat(COLUMNS(*), ${many(30, 'area')}), * FROM (SELECT area FROM POVERTY))`,
     ],
     [
       'with letters of more bytes',
@@ -517,8 +580,8 @@ describe('a source of rows', () => {
   });
 
   it('is still checked in its arguments', async () => {
-    const failure = await failureOf(query("SELECT * FROM range(length(repeat('a', 3)))"));
-    expect(failure.message).toContain('The function repeat is refused');
+    const failure = await failureOf(query("SELECT * FROM range(length(hex('a')))"));
+    expect(failure.message).toContain('The function hex is refused');
   });
 });
 

@@ -22,7 +22,7 @@ const LIMIT: CountSpec = {
 export const dataframeQueryTool = whileStaging(
   tool('sdg_dataframe_query', {
     description:
-      'Run a read-only SQL SELECT over tables staged with sdg_query_data: averages by year, joins between two measures, filters over thousands of rows. Needs the canvas_id that sdg_query_data returns under staged when called with stage true. Averages you compute across countries are your own, not official regional figures.',
+      'Run a read-only SQL SELECT over tables staged with sdg_query_data: averages by region and year, change between two years, joins between two measures, filters over thousands of rows. Needs the canvas_id that sdg_query_data returns under staged when called with stage true. Averages you compute across countries are your own, not official regional figures.',
     annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
     input: z.object({
       canvas_id: CanvasIdSchema.describe(
@@ -33,7 +33,7 @@ export const dataframeQueryTool = whileStaging(
         .min(1)
         .max(MAX_SQL_CHARS)
         .describe(
-          "One SELECT in DuckDB SQL, with the table and column names that sdg_dataframe_describe gives. Name the columns you need: SELECT * brings them all, some with long source texts. Joins, common table expressions, aggregates, window functions, arithmetic, dates and common text functions run. Lambdas, JSON and struct functions do not. Two measures side by side: SELECT a.area, a.year, a.value AS poverty, b.value AS water FROM df_AAAAA_11111 a JOIN df_BBBBB_22222 b USING (m49, year) WHERE a.is_headline AND b.is_headline AND a.area_kind = 'country'.",
+          "One SELECT in DuckDB SQL, with the table and column names that sdg_dataframe_describe gives. Name the columns you need: SELECT * brings them all, some with long source texts. Joins, common table expressions, aggregates, window functions, arithmetic, dates and common text functions run. Lambdas, JSON and struct functions do not. Where an argument sets the length of a text, as in lpad(m49, 3, '0'), write it as a number. Two measures side by side: SELECT a.area, a.year, a.value AS poverty, b.value AS water FROM df_AAAAA_11111 a JOIN df_BBBBB_22222 b USING (m49, year) WHERE a.is_headline AND b.is_headline AND a.area_kind = 'country'.",
         ),
       limit: countInput(LIMIT),
     }),
