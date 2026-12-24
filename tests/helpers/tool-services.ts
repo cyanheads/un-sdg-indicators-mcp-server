@@ -242,11 +242,13 @@ export interface LineSpec {
   readonly area: string;
   readonly comment?: string;
   readonly dims?: Partial<Record<DimensionId, string>>;
+  readonly lower?: number;
   /** The label of the `CUST_BREAKDOWN` code. */
   readonly place?: string;
   readonly series: string;
   readonly source?: string;
   readonly unit?: string;
+  readonly upper?: number;
   /** As the source writes it: a number, `NaN`, or blank beside a comment. */
   readonly value?: number | string;
   readonly year?: number;
@@ -257,15 +259,17 @@ export function writeFigure({
   area,
   comment = '',
   dims = {},
+  lower,
   place = '',
   series,
   source = '',
   unit = 'PT',
+  upper,
   value = 1,
   year = 2020,
 }: LineSpec): string {
   const categories = DIMENSION_IDS.map((id) => dims[id] ?? '_T').join();
-  return `IAEG-SDGs:DF_SDG_GLH(1.26),A,G,${series},${area},${categories},${year},${value},A,0,${unit},,C,${year},${quote(comment)},,,,${quote(source)},,,,${quote(place)},2026-03-24T00:00:00`;
+  return `IAEG-SDGs:DF_SDG_GLH(1.26),A,G,${series},${area},${categories},${year},${value},A,0,${unit},,C,${year},${quote(comment)},,${upper ?? ''},${lower ?? ''},${quote(source)},,,,${quote(place)},2026-03-24T00:00:00`;
 }
 
 const quote = (text: string): string =>

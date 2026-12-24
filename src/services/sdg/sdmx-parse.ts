@@ -93,8 +93,8 @@ const PLACEHOLDER: ObsValue = { kind: 'placeholder' };
 
 /**
  * Rows in the source's order, repeats included. Values follow the design's value rules: a number, a
- * bound read from the comment, or a placeholder. Free text loses its outer whitespace, which differs
- * between rows that say the same.
+ * bound read from the comment, a range read from the ends of the interval, or a placeholder. Free text
+ * loses its outer whitespace, which differs between rows that say the same.
  */
 export async function parseObservations(csv: string): Promise<readonly Observation[]> {
   if (!csv.endsWith('\n')) {
@@ -192,11 +192,23 @@ function toNumber(text: string): number | undefined {
   return Number.isFinite(value) ? value : undefined;
 }
 
-/** The comment can state a bound only for an empty cell. Beside `NaN` it says why there is no figure. */
+/**
+ * The comment can state a bound only for an empty cell, and the ends of an interval are the figure only
+ * beside `NaN`. A cell that cannot be read is neither: what it was meant to hold is unknown.
+ */
 function valueIn(row: Row): ObsValue {
   const value = toNumber(row.OBS_VALUE);
   if (value !== undefined) return { kind: 'number', value };
-  return (row.OBS_VALUE === '' && boundIn(row.COMMENT_OBS.trim())) || PLACEHOLDER;
+  if (row.OBS_VALUE === '') return boundIn(row.COMMENT_OBS.trim()) ?? PLACEHOLDER;
+  return (row.OBS_VALUE === 'NaN' && rangeIn(row)) || PLACEHOLDER;
+}
+
+/** Undefined with one end alone, which is no figure. */
+function rangeIn(row: Row): ObsValue | undefined {
+  const lower = toNumber(row.LOWER_BOUND);
+  const upper = toNumber(row.UPPER_BOUND);
+  if (lower === undefined || upper === undefined) return;
+  return { kind: 'range', text: `${lower} to ${upper}` };
 }
 
 function boundIn(comment: string): ObsValue | undefined {

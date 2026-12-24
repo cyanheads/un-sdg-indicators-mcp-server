@@ -8,7 +8,9 @@ import { describe, expect, it } from 'vitest';
 import {
   breakdownOf,
   categoryLabel,
+  hasSize,
   hasValue,
+  labelText,
   natureOf,
   notesOf,
   statusOf,
@@ -21,12 +23,20 @@ import {
   makeRow,
   numberValue,
   PLACEHOLDER,
+  rangeValue,
   readLabels,
   readRow,
   readRows,
 } from '../../helpers/fixtures.js';
 
 const LABELS = readLabels();
+
+it('a label is the one of its column, or the code itself', () => {
+  expect(labelText(LABELS, 'REF_AREA', '404')).toBe('Kenya');
+  expect(labelText(LABELS, 'SEX', 'F')).toBe('Female');
+  expect(labelText(LABELS, 'SEX', '404')).toBe('404');
+  expect(labelText(LABELS, 'REF_AREA', '__proto__')).toBe('__proto__');
+});
 
 describe('a figure', () => {
   it('in thousands has the value as published and the one in the base unit', async () => {
@@ -88,11 +98,28 @@ describe('a figure', () => {
     expect(() => toFigure(row, LABELS)).toThrow('AG_LND_H2OAVAIL');
   });
 
-  it('is there for a number and a bound', () => {
-    const has = [numberValue(0), boundValue('<', 2.5), PLACEHOLDER].map((value) =>
-      hasValue(makeRow({ value })),
+  it('published as a range has no value, only the range and its two ends', async () => {
+    const [row = makeRow()] = await readRows('figures/figures.csv', 'DI_ILL_IN', '4');
+    // In millions, which nothing is scaled from.
+    expect(toFigure(row, LABELS)).toStrictEqual({
+      year: 2018,
+      value: null,
+      value_text: '1100 to 2100',
+      lower: 1100,
+      upper: 2100,
+      nature: 'estimated',
+    });
+    expect(notesOf(row)).toEqual([
+      'Income generation inward illicit financial flows, resulting from potential opiates exports.',
+    ]);
+  });
+
+  it('is there for a number, a bound and a range, and a range has no size', () => {
+    const rows = [numberValue(0), boundValue('<', 2.5), rangeValue('1 to 2'), PLACEHOLDER].map(
+      (value) => makeRow({ value }),
     );
-    expect(has).toEqual([true, true, false]);
+    expect(rows.map(hasValue)).toEqual([true, true, true, false]);
+    expect(rows.map(hasSize)).toEqual([true, true, false, false]);
   });
 });
 

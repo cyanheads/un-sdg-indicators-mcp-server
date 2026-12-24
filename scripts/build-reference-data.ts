@@ -8,7 +8,7 @@
  *   bun run scripts/build-reference-data.ts --check   print the changes, write nothing, exit 1 if any
  *
  * Nothing is written unless every check in `findProblems` holds. A file whose rows did not change
- * keeps its bytes, the retrieval date in its header included.
+ * keeps its bytes, its retrieval date included.
  *
  * @module scripts/build-reference-data
  */
@@ -20,7 +20,7 @@ import process from 'node:process';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { getServerConfig } from '@/config/server-config.js';
 import { AMBIGUOUS_NAMES, AREA_ALIASES, EXTRA_COUNTRIES } from '@/data/area-aliases.js';
-import { AREA_GROUPS } from '@/data/area-groups.js';
+import { AREA_GROUPS, GROUP_SOURCES } from '@/data/area-groups.js';
 import { GOALS, INDICATORS, TARGETS } from '@/data/framework.generated.js';
 import { COUNTRIES, SOURCE_AREAS } from '@/data/m49.generated.js';
 import type { CountryRow, GoalRow, IndicatorRow, SourceAreaRow, TargetRow } from '@/data/types.js';
@@ -30,7 +30,7 @@ import { attributeOf, childList, parseXml, textOf, type XmlNode } from '@/servic
 const ROOT = resolve(import.meta.dirname, '..');
 
 const FRAMEWORK_URL = 'https://unstats.un.org/sdgs/metadata/';
-const M49_URL = 'https://unstats.un.org/unsd/methodology/m49/overview/';
+const M49_URL = GROUP_SOURCES.m49.url;
 
 const REQUEST_TIMEOUT_MS = 120_000;
 
@@ -505,14 +505,18 @@ ${constant('INDICATORS', 'IndicatorRow', tables.indicators)}
  * @fileoverview Countries and areas of the M49 standard, and the source's label of every area that
  * holds data.
  *
- * Written by \`scripts/build-reference-data.ts\`, retrieved ${date}. \`COUNTRIES\` is from
- * ${M49_URL}. \`SOURCE_AREAS\` is the area code list of the
- * UNdata structure IAEG-SDGs:SDG, cut to the areas that dataflow DF_SDG_GLH has data for.
+ * Written by \`scripts/build-reference-data.ts\`, from pages read on the day in \`M49_RETRIEVED\`.
+ * \`COUNTRIES\` is from ${M49_URL}.
+ * \`SOURCE_AREAS\` is the area code list of the UNdata structure IAEG-SDGs:SDG, cut to the areas that
+ * dataflow DF_SDG_GLH has data for.
  *
  * @module data/m49.generated
  */
 
 import type { CountryRow, SourceAreaRow } from './types.js';
+
+/** The day of the read that last changed a row, as YYYY-MM-DD. */
+export const M49_RETRIEVED = '${date}';
 
 ${constant('COUNTRIES', 'CountryRow', tables.countries)}
 
@@ -522,7 +526,8 @@ ${constant('SOURCE_AREAS', 'SourceAreaRow', tables.areas)}
   ];
 }
 
-const RETRIEVED = /retrieved \d{4}-\d{2}-\d{2}/;
+/** The date of a generated file, which holds one: in its header, or in the constant that answers quote. */
+const RETRIEVED = /retrieved \d{4}-\d{2}-\d{2}|M49_RETRIEVED = '\d{4}-\d{2}-\d{2}'/;
 
 /** Whether the file on disk differs in more than its retrieval date. */
 function isOutOfDate({ path, text }: { readonly path: string; readonly text: string }): boolean {

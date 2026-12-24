@@ -260,6 +260,14 @@ export const getAreaProfileTool = tool('sdg_get_area_profile', {
       .default(0)
       .describe('Series, and entries of without_data, to skip. Send next_offset here.'),
   }),
+  inputAliases: {
+    country: 'area',
+    place: 'area',
+    region: 'area',
+    query: 'topic',
+    indicator: 'indicators',
+    series: 'indicators',
+  },
   output: z.object({
     area: z.object(areaRefShape).describe('The place.'),
     resolved_from: z
@@ -311,7 +319,8 @@ export const getAreaProfileTool = tool('sdg_get_area_profile', {
       reason: 'unknown_area',
       code: JsonRpcErrorCode.NotFound,
       when: 'No place matches',
-      recovery: 'Call sdg_list_reference with topic areas and a filter to find the name or code.',
+      recovery:
+        'Call sdg_list_reference with topic areas and a filter to find the name or code. For a city, call sdg_query_data with its country in areas and the city as place in where.',
       thrownBy: 'service',
     },
     {

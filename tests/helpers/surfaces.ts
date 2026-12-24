@@ -46,7 +46,7 @@ const FIGURE_COLUMNS = {
   year: 'Year',
   period_covered: 'Period covered',
   value: 'Value',
-  value_text: 'Published bound',
+  value_text: 'Published bound or range',
   value_scaled: 'Value in base unit',
   lower: 'Lower bound',
   upper: 'Upper bound',
@@ -55,7 +55,11 @@ const FIGURE_COLUMNS = {
 } as const satisfies Record<keyof Figure, string>;
 
 /** The cells that a figure fills, by column heading. */
-export function figureCells(figure: Figure): Record<string, string> {
+export function figureCells(
+  figure: {
+    readonly [Field in keyof Figure]?: Figure[Field] | undefined;
+  },
+): Record<string, string> {
   const fields = Object.entries(FIGURE_COLUMNS) as [keyof Figure, string][];
   return Object.fromEntries(
     fields.flatMap(([field, heading]) => {

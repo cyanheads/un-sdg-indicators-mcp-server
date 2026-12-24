@@ -63,6 +63,26 @@ const savedValues = (series: string, area: string): [year: number, value: number
       : [];
   });
 
+describe('an input under the name it has in another tool', () => {
+  shareTools(PUBLISHED);
+
+  it.each<[string, Record<string, unknown>]>([
+    ['indicator and country', { country: 'Kenya', indicator: 'SI_POV_NAHC' }],
+    ['indicators and area', { area: 'Kenya', indicators: ['SI_POV_NAHC'] }],
+    ['countries', { countries: ['Kenya'], series: ['SI_POV_NAHC'] }],
+  ])('is read: %s', async (_, input) => {
+    // Rows from 2015 on, of eight since 1992.
+    const answer = await ask({ ...input, since_year: 2015 } as unknown as QueryInput);
+    expect(new Set(pairsOf(answer))).toEqual(new Set(['SI_POV_NAHC.404']));
+    expect(valuesOf(answer)).toEqual([
+      [2015, 36.1],
+      [2020, 42.9],
+      [2021, 38.6],
+      [2022, 39.8],
+    ]);
+  });
+});
+
 describe('the pages', () => {
   shareTools(PUBLISHED);
 
@@ -274,6 +294,18 @@ describe('one call', () => {
     expect(new Set(seriesRead())).toEqual(new Set(series.slice(0, 4)));
   });
 
+  it('counts 250 places by name as it counts them by group', async () => {
+    const areas = (membersOf('1') ?? []).map(({ iso3 = '' }) => iso3);
+    const series = ['SI_POV_NAHC', 'SH_STA_MORT', 'SH_DYN_MORT', 'SP_TRN_PUBL', 'GR_G14_XDC'];
+    const answer = await ask({ areas, latest_only: true, limit: 5000, series });
+    expect(answer.data.resolved_areas).toHaveLength(250);
+    expect(new Set(pairsOf(answer)).size).toBe(1000);
+    expect(answer.data.deferred_series).toEqual(['GR_G14_XDC']);
+    expect(answer.notice).toContain(
+      'One call reads at most 1000 combinations of series and place, which for 250 places left out GR_G14_XDC. Send the codes in deferred_series in the next call.',
+    );
+  });
+
   it('counts a place named beside the group, and one more is one series less', async () => {
     const answer = await ask({
       areas: ['World', 'Kenya'],
@@ -383,6 +415,25 @@ describe('a request that fails', () => {
     expect(answer.notice).toContain('UNdata did not answer for SL_EMP_EARN.');
   });
 
+  it('names the nearest categories while a series is still to be read', async () => {
+    hosts.sources.rows = Array.from({ length: 30 }, (_, index) =>
+      writeFigure({
+        area: '404',
+        dims: { CUST_BREAKDOWN: `C${index + 1}` },
+        place: `Coast_Town ${index + 1}`,
+        series: 'SI_POV_NAHC',
+      }),
+    );
+    hosts.sources.disturb = (label) => (isForEarnings(label) ? DOWN : undefined);
+    const answer = await ask({ ...AFRICA, where: { place: 'Coast Town 30, Kenya' } }, RETRIES);
+    expect(answer.data).toMatchObject({ deferred_series: ['SL_EMP_EARN'], outcome: 'no_data' });
+    const notice = readMarkdown(answer.notice);
+    expect(notice).toContain('UNdata did not answer for SL_EMP_EARN.');
+    expect(notice).toMatch(
+      /place "Coast Town 30, Kenya" fits no category of the figures read for these places\. They have: "Coast_Town 1"; .*; and 5 more\. /,
+    );
+  });
+
   it.each([
     ['of the length asked for', { 'Retry-After': '2' }, 2 * SECOND],
     ['of 5 seconds when none is named', {}, 5 * SECOND],
@@ -464,6 +515,12 @@ describe('a call that names nothing to read', () => {
     reason: 'area_required',
     recovery: 'Add areas, or members_of with a region such as World.',
   };
+  const CONFLICTING_YEARS = {
+    code: JsonRpcErrorCode.ValidationError,
+    reason: 'conflicting_years',
+    recovery:
+      'For exact years drop start_year, end_year and latest_only. For a range or the newest value drop years.',
+  };
   const NO_MEMBERS = {
     code: JsonRpcErrorCode.ValidationError,
     reason: 'no_member_list',
@@ -487,6 +544,18 @@ describe('a call that names nothing to read', () => {
       },
       ['2020', '2015'],
     ],
+    [
+      'exact years beside a range',
+      { end_year: 2020, start_year: 2015, years: [2015, 2020] },
+      CONFLICTING_YEARS,
+      ['start_year 2015 and end_year 2020'],
+    ],
+    [
+      'exact years beside the newest one',
+      { latest_only: true, years: [2015] },
+      CONFLICTING_YEARS,
+      ['latest_only'],
+    ],
     ['no place', { areas: undefined }, AREA_REQUIRED, ['areas', 'members_of']],
     ['an empty list', { areas: [] }, AREA_REQUIRED, []],
     ['blanks only', { areas: ['', ' '], members_of: '' }, AREA_REQUIRED, []],
@@ -504,7 +573,8 @@ describe('a call that names nothing to read', () => {
       {
         code: JsonRpcErrorCode.NotFound,
         reason: 'unknown_area',
-        recovery: 'Call sdg_list_reference with topic areas and a filter to find the name or code.',
+        recovery:
+          'Call sdg_list_reference with topic areas and a filter to find the name or code. For a city, send its country in areas and the city as place in where.',
       },
       ['Atlantis'],
     ],
@@ -535,9 +605,14 @@ describe('a call that names nothing to read', () => {
   it.each<[string, Record<string, unknown>]>([
     ['series', { series: [] }],
     ['series', { series: Array.from({ length: 21 }, () => 'SI_POV_NAHC') }],
-    ['areas', { areas: Array.from({ length: 51 }, () => 'Kenya') }],
+    ['areas', { areas: Array.from({ length: 251 }, () => 'Kenya') }],
+    // Its own figure, or those of its countries.
+    ['region', { region: 'Sub-Saharan Africa' }],
+    ['group', { group: 'Sub-Saharan Africa' }],
     ['breakdown', { breakdown: ['gender'] }],
     ['start_year', { start_year: 2015.5 }],
+    ['years', { years: [2015.5] }],
+    ['years', { years: Array.from({ length: 51 }, (_, index) => 1970 + index) }],
     ['limit', { limit: 0 }],
     ['offset', { offset: -1 }],
   ])('has %s named as the input at fault for %j', async (name, input) => {

@@ -11,6 +11,9 @@ export type Clock = () => number;
 /** Time one tool call may take, set below the 60 s many clients wait so that the server's own error arrives first. */
 export const CALL_LIMIT_MS = 55_000;
 
+/** What a read that can be answered in part leaves of the call's time, to answer with whatever has arrived. */
+export const ANSWER_RESERVE_MS = 5_000;
+
 /**
  * Created once per tool call and passed to every service method that can wait. A shared load gets
  * one of its own, so transport code never needs to know whose time it is spending.

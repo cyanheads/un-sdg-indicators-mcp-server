@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { initCanvasStore } from '@/services/canvas/canvas-store.js';
 import { BREAKDOWN_NAMES } from '@/services/sdg/types.js';
 import { openCanvas } from '../../../helpers/canvas.js';
+import { listRangesAndScores } from '../../../helpers/listed-series.js';
 import {
   ask,
   PUBLISHED,
@@ -176,8 +177,10 @@ describe('a staged table', () => {
         lower: 267.03683,
         m49: '404',
         nature: 'modelled',
+        region: 'Africa',
         series: 'SH_STA_MORT',
         sex: 'Female',
+        sub_region: 'Sub-Saharan Africa',
         source:
           'MMEIG estimates available at https://www.who.int/publications/i/item/9789240108462',
         title: 'Maternal mortality ratio',
@@ -198,7 +201,9 @@ describe('a staged table', () => {
         m49: '404',
         nature: 'country data',
         note: 'General Government Sector',
+        region: 'Africa',
         series: 'GR_G14_XDC',
+        sub_region: 'Sub-Saharan Africa',
         source: 'IMF',
         title: 'Total government revenue, in local currency',
         unit: 'million local currency',
@@ -219,7 +224,9 @@ describe('a staged table', () => {
         nature: 'estimated',
         note: 'Obs_Value = <100;  3-year average of the period 2021-2023. lower bound is <100.000',
         period_covered: '2021-2023',
+        region: 'Oceania',
         series: 'AG_PRD_FIESMSN',
+        sub_region: 'Micronesia',
         source: 'National Entity',
         status: 'Estimated value',
         title: 'Population in moderate or severe food insecurity (number)',
@@ -241,11 +248,11 @@ describe('a staged table', () => {
     expect(
       await selectFrom(
         staged,
-        `SELECT area, area_kind, iso3, value FROM ${staged.table} ORDER BY value DESC`,
+        `SELECT area, area_kind, iso3, region, value FROM ${staged.table} ORDER BY value DESC`,
       ),
     ).toEqual([
-      { area: 'World', area_kind: 'region', iso3: null, value: 91.4683609 },
-      { area: 'Kenya', area_kind: 'country', iso3: 'KEN', value: 65.59659576 },
+      { area: 'World', area_kind: 'region', iso3: null, region: null, value: 91.4683609 },
+      { area: 'Kenya', area_kind: 'country', iso3: 'KEN', region: 'Africa', value: 65.59659576 },
     ]);
   });
 
@@ -371,6 +378,42 @@ describe('is_headline', () => {
       { age: '15 to 24 years old', is_headline: false, sex: 'Female', value: 0.26371 },
     ]);
     expect(valuesOf(await ask(women))).toEqual([[2000, 0.1053]]);
+  });
+});
+
+describe('a published range', () => {
+  const hosts = renewTools(linesOf('figures/figures.csv', 'DI_ILL_IN'));
+  renewCanvases();
+
+  it('is staged as text and two ends, and an average leaves it out', async () => {
+    listRangesAndScores(hosts.sources);
+    const { staged } = await stage({
+      areas: ['Myanmar', 'Peru'],
+      breakdown: ['all'],
+      series: ['DI_ILL_IN'],
+      start_year: 2017,
+    });
+    const rows = `SELECT year, value, value_text, value_scaled, lower, upper FROM ${staged.table} WHERE year IN (2017, 2025) ORDER BY year`;
+    expect(await selectFrom(staged, rows)).toEqual([
+      {
+        lower: 1483,
+        upper: 1949,
+        value: 1657,
+        value_scaled: 1_657_000_000,
+        value_text: null,
+        year: 2017,
+      },
+      {
+        lower: 564,
+        upper: 974,
+        value: null,
+        value_scaled: null,
+        value_text: '564 to 974',
+        year: 2025,
+      },
+    ]);
+    const means = `SELECT avg(value) AS mean, count(*) AS n, count(value) AS numbers FROM ${staged.table}`;
+    expect(await selectFrom(staged, means)).toEqual([{ mean: 1657, n: '4', numbers: '1' }]);
   });
 });
 
@@ -693,7 +736,7 @@ describe('with staging turned off', () => {
     try {
       const { queryDataTool } = await import('@/mcp-server/tools/definitions/query-data.tool.js');
       expect(queryDataTool.description).toBe(
-        'Get official SDG figures for the measures, places and years you choose. Use it to follow a trend, compare a few places side by side, or split a figure by sex, age, urban or rural, wealth or education. Takes series codes or indicator numbers from sdg_search_indicators or sdg_get_area_profile. Names the source of each figure, the years with no published value, and the places and series that have none. Use sdg_rank_countries to put countries in order.',
+        'Get official SDG figures for the measures, places and years you choose. Use it to follow a trend, compare two years or a few places, or split a figure by sex, age, urban or rural, wealth or education. Takes series codes or indicator numbers from sdg_search_indicators or sdg_get_area_profile. Names the source of each figure, the years with no published value, and the places and series that have none. Use sdg_rank_countries to put countries in order.',
       );
       expect(Object.keys(queryDataTool.input.shape)).toEqual([
         'series',
@@ -701,6 +744,7 @@ describe('with staging turned off', () => {
         'members_of',
         'start_year',
         'end_year',
+        'years',
         'latest_only',
         'breakdown',
         'where',
@@ -709,7 +753,7 @@ describe('with staging turned off', () => {
       ]);
       expect(queryDataTool.output.shape).not.toHaveProperty('staged');
       expect(JSON.stringify(queryDataTool.errors)).not.toMatch(/\bSQL\b|\bstag|canvas/i);
-      expect(queryDataTool.errors?.map(({ reason }) => reason)).toHaveLength(10);
+      expect(queryDataTool.errors?.map(({ reason }) => reason)).toHaveLength(11);
     } finally {
       vi.unstubAllEnvs();
       vi.resetModules();

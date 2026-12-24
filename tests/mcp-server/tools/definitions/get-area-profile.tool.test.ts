@@ -5,11 +5,11 @@
  */
 
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { getAreaProfileTool } from '@/mcp-server/tools/definitions/get-area-profile.tool.js';
 import type { Reply } from '../../../helpers/fake-host.js';
 import { readLines } from '../../../helpers/fake-sources.js';
-import { listMoreSeries } from '../../../helpers/listed-series.js';
+import { listMoreSeries, listRangesAndScores } from '../../../helpers/listed-series.js';
 import { figureCells, missingFrom, readMarkdown, tablesOf } from '../../../helpers/surfaces.js';
 import {
   answerOf,
@@ -161,7 +161,7 @@ describe('a measure with an overall figure', () => {
       'Change: none, because the two are not plain numbers in one unit and base period.',
     );
     expect(tablesOf(answer.text)[0]?.[0]).toMatchObject({
-      'Published bound': '<100',
+      'Published bound or range': '<100',
       Year: '2022',
     });
   });
@@ -540,7 +540,7 @@ describe('a topic', () => {
   it('that is misspelt in part asks what was meant', async () => {
     const answer = await profile({ area: 'Kenya', topic: 'malaira deaths' });
     expect(readMarkdown(answer.notice)).toContain(
-      'No indicator matches "malaira". Did you mean "malaria deaths"?',
+      'None of them is about "malaira". Did you mean "malaria deaths"?',
     );
   });
 
@@ -555,6 +555,32 @@ describe('a topic', () => {
     // The title of target 3.3 names malaria too, and HIV infections are under that target.
     expect(blanksOf(answer)).toEqual(['SH_STA_MALR', 'SH_HIV_INCD']);
     expect(answer.notice).toContain('None of the matching series has a figure for Naoero.');
+  });
+});
+
+describe('a topic with an amount of dollars per day', () => {
+  const hosts = shareTools(PUBLISHED);
+  beforeAll(() => listMoreSeries(hosts.sources));
+
+  it.each([
+    '$2.15 per capita per day',
+    'less than 2.15 dollars per day',
+    'on $3.00 a day (2021 PPP)',
+  ])('is about the poverty line: %s', async (topic) => {
+    const answer = await profile({ area: 'Kenya', topic });
+    // Kenya has no figure for either here.
+    expect(answer.data.indicators).toEqual([]);
+    expect(blanksOf(answer)).toEqual(['SI_POV_DAY1', 'SI_POV_EMP1']);
+    expect(answer.data.unmatched_words).toEqual([]);
+    expect(answer.text).not.toContain('Words of the topic');
+    expect(answer.notice).not.toContain('every word');
+  });
+
+  it('is quoted as typed where it is one of several words', async () => {
+    const answer = await profile({ area: 'Kenya', topic: 'malaria $2.15 a day' });
+    expect(readMarkdown(answer.notice)).toContain(
+      'match the most words, 1 of 2 each, from "malaria" and "$2.15 a day".',
+    );
   });
 });
 
@@ -589,6 +615,15 @@ describe('the place', () => {
 
 describe('what a call asks for', () => {
   shareTools(PUBLISHED);
+
+  it.each<[string, Record<string, unknown>]>([
+    ['country and series', { country: 'Kenya', series: ['SP_ACS_BSRVH2O'] }],
+    ['region and indicator', { indicator: 'SP_ACS_BSRVH2O', region: 'Kenya' }],
+    ['place and query', { place: 'Kenya', query: 'basic drinking water services' }],
+  ])('can be sent under the names of other tools: %s', async (_, input) => {
+    const answer = await profile(input as Input);
+    expect([answer.data.area.name, codesOf(answer)]).toEqual(['Kenya', ['SP_ACS_BSRVH2O']]);
+  });
 
   it('is every goal without a selector, and with blank ones', async () => {
     const all = await profile({ area: 'Kenya', limit: 200 });
@@ -678,7 +713,8 @@ describe('a call that cannot be answered', () => {
       code: JsonRpcErrorCode.NotFound,
       message,
       reason: 'unknown_area',
-      recovery: 'Call sdg_list_reference with topic areas and a filter to find the name or code.',
+      recovery:
+        'Call sdg_list_reference with topic areas and a filter to find the name or code. For a city, call sdg_query_data with its country in areas and the city as place in where.',
     });
   });
 
@@ -931,11 +967,115 @@ describe('an answer over other sources', () => {
     const kenya = await profile({ area: 'Kenya', indicators: [series] });
     expect(onlySeries(kenya)).toMatchObject({ baseline: { value: 0 }, latest: { value: 1 } });
     expect(onlySeries(kenya)).not.toHaveProperty('change');
-    expect(kenya.text).toContain(
-      'Change: none, because the numbers are codes that the title explains.',
-    );
+    expect(kenya.text).toContain(CODES);
     const world = await profile({ area: 'World', indicators: [series] });
     expect(onlySeries(world).change).toMatchObject({ absolute: 48, percent: 145.45 });
+  });
+
+  const CODES =
+    'Change: none, because the numbers are codes that the title or a note explains. Same source';
+  const NOT_PLAIN =
+    'Change: none, because the two are not plain numbers in one unit and base period.';
+
+  it('never counts from one stage to another that a comment explains', async () => {
+    listRangesAndScores(hosts.sources);
+    hosts.sources.rows = linesOf('figures/figures.csv', 'SL_CPA_YEMP');
+    const kenya = await profile({ area: 'Kenya', indicators: ['8.b.1'] });
+    expect(onlySeries(kenya)).toMatchObject({
+      baseline: { value: 1, year: 2024 },
+      latest: { value: 3, year: 2025 },
+    });
+    expect(onlySeries(kenya)).not.toHaveProperty('change');
+    expect(kenya.text).toContain(CODES);
+  });
+
+  it('has a change where the comment explains one number, or nothing', async () => {
+    const series = 'SG_XPD_ESSRV';
+    const line = (area: string, comment: string) => [
+      writeFigure({ area, comment, series, value: 1, year: 2018 }),
+      writeFigure({ area, comment, series, value: 3, year: 2020 }),
+    ];
+    hosts.sources.rows = [
+      ...line('404', ''),
+      ...line('800', 'Legend: 1 - The country has a strategy'),
+    ];
+    for (const area of ['Kenya', 'Uganda']) {
+      const answer = await profile({ area, indicators: [series] });
+      expect(onlySeries(answer).change).toMatchObject({ absolute: 2, percent: 200 });
+    }
+  });
+
+  it('names codes as the reason in the categories that have them, and only there', async () => {
+    const series = 'SG_XPD_ESSRV';
+    const legend = 'Legend: 0 - None; 3 - In operation';
+    const pair = (area: string, SEX: string, comment: string, first: number, last: number) => [
+      writeFigure({ area, comment, dims: { SEX }, series, value: first, year: 2018 }),
+      writeFigure({ area, comment, dims: { SEX }, series, value: last, year: 2020 }),
+    ];
+    hosts.sources.rows = [
+      ...pair('404', 'F', legend, 0, 3),
+      ...pair('404', 'M', legend, 1.5, 2.5),
+      ...pair('800', 'F', legend, 0, 3),
+      ...pair('800', 'M', 'Survey', 0, 3),
+      writeFigure({ area: '250', comment: 'Obs_Value = <3;', series, value: '', year: 2018 }),
+      writeFigure({ area: '250', comment: legend, series, value: 1, year: 2020 }),
+    ];
+    const lineOf = (text: string, sex: string) =>
+      readMarkdown(text)
+        .split('\n')
+        .find((line) => line.startsWith(`- **sex: ${sex}**`));
+    // With one note for all, the series has it and the rows do not.
+    const shared = await profile({ area: 'Kenya', indicators: [series] });
+    expect(onlySeries(shared).rows[0]).not.toHaveProperty('notes');
+    expect(lineOf(shared.text, 'Female')).toContain(CODES);
+    expect(lineOf(shared.text, 'Male')).toContain('+1 percentage points');
+    const apart = await profile({ area: 'Uganda', indicators: [series] });
+    expect(lineOf(apart.text, 'Female')).toContain(CODES);
+    expect(lineOf(apart.text, 'Male')).toContain('+3 percentage points');
+    // A bound beside a code is withheld for being a bound.
+    const half = await profile({ area: 'France', indicators: [series] });
+    expect(half.text).toContain(NOT_PLAIN);
+  });
+
+  it('gives a published range as text, and no change from it or to it', async () => {
+    listRangesAndScores(hosts.sources);
+    hosts.sources.rows = linesOf('figures/figures.csv', 'DI_ILL_IN');
+    const answer = await profile({ area: 'Afghanistan', indicators: ['16.4.1'] });
+    const series = onlySeries(answer);
+    expect(answer.data).toMatchObject({ total: 1, without_data: [] });
+    expect(series).toMatchObject({
+      baseline: { lower: 1100, upper: 2100, value: null, value_text: '1100 to 2100', year: 2018 },
+      latest: { lower: 190, upper: 260, value: null, value_text: '190 to 260', year: 2023 },
+      unit: 'million USD',
+      years_available: { first_year: 2018, last_year: 2023 },
+    });
+    expect(series).not.toHaveProperty('change');
+    expect(answer.text).toContain(NOT_PLAIN);
+    expect(tablesOf(answer.text)[0]?.[0]).toEqual({
+      Figure: 'latest',
+      'Lower bound': '190',
+      Nature: 'estimated',
+      'Published bound or range': '190 to 260',
+      'Upper bound': '260',
+      Year: '2023',
+    });
+    hosts.sources.rows = [
+      writeFigure({ area: '404', series: 'SG_XPD_ESSRV', value: 5, year: 2018 }),
+      writeFigure({
+        area: '404',
+        lower: 6,
+        series: 'SG_XPD_ESSRV',
+        upper: 9,
+        value: 'NaN',
+        year: 2020,
+      }),
+    ];
+    const mixed = await profile({ area: 'Kenya', indicators: ['SG_XPD_ESSRV'] });
+    expect(onlySeries(mixed)).toMatchObject({
+      baseline: { value: 5 },
+      latest: { value_text: '6 to 9' },
+    });
+    expect(mixed.text).toContain(NOT_PLAIN);
   });
 
   it('is every series of an indicator that nobody has figures for', async () => {

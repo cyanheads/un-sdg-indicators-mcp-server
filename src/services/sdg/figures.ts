@@ -33,12 +33,18 @@ const PLAIN_STATUSES: ReadonlySet<string> = new Set(['A', 'X']);
 /** Unit code of a plain count. Its label, "Number", reads wrongly after a multiplier. */
 const COUNT_UNIT = 'NUMBER';
 
-const labelText = (labels: Labels, column: LabelledColumn, code: string): string =>
+/** The label of a code, or the code itself where the source gives none. */
+export const labelText = (labels: Labels, column: LabelledColumn, code: string): string =>
   labels.get(column)?.get(code) ?? code;
 
-/** A number or a bound. False for a placeholder. */
+/** A number, a bound or a range. False for a placeholder. */
 export function hasValue(row: Observation): boolean {
   return row.value.kind !== 'placeholder';
+}
+
+/** A number, or a bound, which counts as the number it names. A range stands at no one point. */
+export function hasSize(row: Observation): boolean {
+  return row.value.kind === 'number' || row.value.kind === 'bound';
 }
 
 /** For a row with a value; throws on a placeholder. `period_covered`, `nature` and `status` are left out when they add nothing. */
@@ -65,6 +71,7 @@ function valueFields(row: Observation): Pick<Figure, 'value' | 'value_scaled' | 
         ...(unitMult !== 0 && { value_scaled: timesPowerOfTen(value.value, unitMult) }),
       };
     case 'bound':
+    case 'range':
       return { value: null, value_text: value.text };
     case 'placeholder':
       throw new Error(`${row.series} has no value for area ${row.area} in ${row.year}.`);

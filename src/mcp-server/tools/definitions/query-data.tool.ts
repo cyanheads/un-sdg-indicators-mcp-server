@@ -13,6 +13,7 @@ import { createCallBudget } from '@/services/call-budget.js';
 import { getCanvasStore } from '@/services/canvas/canvas-store.js';
 import { findArea } from '@/services/sdg/areas.js';
 import { describeEmptySeries, getCatalogService } from '@/services/sdg/catalog.js';
+import { listOf } from '@/services/sdg/english.js';
 import { notesOf, toFigure, unitFields } from '@/services/sdg/figures.js';
 import { describeTargets, findIndicator, findTarget } from '@/services/sdg/framework.js';
 import { changeBetween, comparabilityOf } from '@/services/sdg/headline.js';
@@ -39,6 +40,7 @@ import {
   type SeriesInfo,
 } from '@/services/sdg/types.js';
 import { areaListInput, resolveAreaSelection } from '../area-inputs.js';
+import { membershipOfFigures } from '../group-membership.js';
 import { type CountSpec, countInput, serveCount } from '../limit-clamp.js';
 import {
   choiceNotice,
@@ -63,6 +65,7 @@ import {
   planSeries,
   rowsOf,
   type SelectedRow,
+  type YearChoice,
 } from '../query-data-selection.js';
 import { toStagedRows } from '../query-data-staging.js';
 import {
@@ -83,6 +86,9 @@ import {
   renderTitle,
   renderUnitFacts,
 } from '../render.js';
+
+/** The most exact years one call names. */
+const MAX_YEARS = 50;
 
 const LIMIT: CountSpec = {
   cap: 5000,
@@ -161,13 +167,13 @@ const lineSchema = z
     years_without_value: z
       .array(z.number().int())
       .describe(
-        'Years with no published value, from start_year or the first value to end_year or the last value. Not zero, only unpublished. Without end_year it says nothing of the years after the last value.',
+        'Years with no published value. Not zero, only unpublished. With years, those of them. Otherwise from start_year or the first value to end_year or the last value, so that without end_year it says nothing of the years after the last value.',
       ),
     change: z
       .object(changeShape)
       .optional()
       .describe(
-        'From the first to the last value. Absent for a single value, when either is a published bound, when the two differ in unit or base period, and when they are codes that the title explains, such as 1 for yes.',
+        'From the first to the last value. Absent for a single value, when either is a published bound or range, when the two differ in unit or base period, and when they are codes that the title or a note explains, such as 1 for yes.',
       ),
     comparability: z
       .array(z.object(comparabilityShape).describe('One difference or break.'))
@@ -212,12 +218,6 @@ const missingSchema = z
   })
   .describe('One series without a figure for one place.');
 type MissingEntry = z.infer<typeof missingSchema>;
-
-/** The years asked for, either end open. */
-interface YearWindow {
-  readonly end: number | undefined;
-  readonly start: number | undefined;
-}
 
 /** Unit, base period and dates as the rows of the whole answer have them, not only those of the page. */
 function toSeries(
@@ -264,25 +264,32 @@ function toRows(
   return { notes: notes.list(), rows, sources: sources.list() };
 }
 
-function toLine(line: AnswerLine, { end, start }: YearWindow, catalog: Catalog): LineEntry {
-  const { area, breakdown, figures, first, last, series, window } = line;
+function toLine(line: AnswerLine, years: YearChoice, catalog: Catalog): LineEntry {
+  const { area, breakdown, figures, first, last, series, span } = line;
   const change = changeBetween(first, last, catalog.labels, series.info.title);
-  const years = new Set(figures.map(({ year }) => year));
-  // No year outside the source's own span can have a value, and the ends asked for may be any number.
-  const from = Math.max(start ?? first.year, catalog.years.first);
-  const to = Math.min(end ?? last.year, catalog.years.last);
+  const published = new Set(figures.map(({ year }) => year));
   return {
     series: series.info.code,
     m49: area.m49,
     breakdown,
     years_covered: { first_year: first.year, last_year: last.year },
-    years_without_value: Array.from(
-      { length: Math.max(0, to - from + 1) },
-      (_, index) => from + index,
-    ).filter((year) => !years.has(year)),
+    years_without_value: yearsToCheck(line, years, catalog).filter((year) => !published.has(year)),
     ...(change && { change }),
-    comparability: [...comparabilityOf(window, catalog.labels)],
+    comparability: [...comparabilityOf(span, catalog.labels)],
   };
+}
+
+/** The years a line answers for, with a value or without. */
+function yearsToCheck(
+  { first, last }: AnswerLine,
+  years: YearChoice,
+  catalog: Catalog,
+): readonly number[] {
+  if (years.kind === 'exact') return years.years;
+  // No year outside the source's own span can have a value, and the ends asked for may be any number.
+  const from = Math.max(years.start ?? first.year, catalog.years.first);
+  const to = Math.min(years.end ?? last.year, catalog.years.last);
+  return Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => from + index);
 }
 
 function toMissing(answer: PairAnswer): MissingEntry[] {
@@ -331,7 +338,7 @@ const inputSchema = z.object({
     .string()
     .optional()
     .describe(
-      'A region or group, such as Sub-Saharan Africa or World, for the countries in it. Adds to areas. Left out: only the places in areas. sdg_list_reference with topic area_groups lists the groups.',
+      'A region or group, such as Sub-Saharan Africa or World, for the countries in it. Adds to areas. Left out: only the places in areas. sdg_list_reference with topic area_groups lists the groups, and with a country in filter those it belongs to.',
     ),
   start_year: z
     .number()
@@ -343,6 +350,13 @@ const inputSchema = z.object({
     .int()
     .optional()
     .describe('Last year wanted, such as 2023. Left out: up to the newest figure there is.'),
+  years: z
+    .array(z.number().int())
+    .max(MAX_YEARS)
+    .optional()
+    .describe(
+      `Exact years, such as [2000, 2023], to compare points in time without the years between, at most ${MAX_YEARS}. Send it in place of start_year, end_year and latest_only. Each is matched with the year of a figure, not with its period_covered. No other year stands in for one without a figure: to find the nearest that has one, send start_year and end_year.`,
+    ),
   latest_only: z
     .boolean()
     .default(false)
@@ -461,9 +475,18 @@ const { stagingEnabled } = readRegistrationConfig();
 const whetherStaging = <On, Off>(on: On, off: Off): On | Off => (stagingEnabled ? on : off);
 
 export const queryDataTool = tool('sdg_query_data', {
-  description: `Get official SDG figures for the measures, places and years you choose. Use it to follow a trend, compare a few places side by side, or split a figure by sex, age, urban or rural, wealth or education. Takes series codes or indicator numbers from sdg_search_indicators or sdg_get_area_profile. Names the source of each figure, the years with no published value, and the places and series that have none. Use sdg_rank_countries to put countries in order.${stagingEnabled ? ' For a large set, send stage true and use sdg_dataframe_query instead of reading every row.' : ''}`,
+  description: `Get official SDG figures for the measures, places and years you choose. Use it to follow a trend, compare two years or a few places, or split a figure by sex, age, urban or rural, wealth or education. Takes series codes or indicator numbers from sdg_search_indicators or sdg_get_area_profile. Names the source of each figure, the years with no published value, and the places and series that have none. Use sdg_rank_countries to put countries in order.${stagingEnabled ? ' For a large set, send stage true and use sdg_dataframe_query instead of reading every row.' : ''}`,
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: true },
   input: whetherStaging(inputSchema, inputSchema.omit({ canvas_id: true, stage: true })),
+  // Not `region` or `group`: either can mean its own figure, in `areas`, or its countries, in `members_of`.
+  inputAliases: {
+    indicator: 'series',
+    indicators: 'series',
+    area: 'areas',
+    countries: 'areas',
+    country: 'areas',
+    since_year: 'start_year',
+  },
   output: whetherStaging(outputSchema, outputSchema.omit({ staged: true })),
   enrichment: {
     notice: z.string().optional().describe('What to know about this answer, or what to try next.'),
@@ -491,7 +514,8 @@ export const queryDataTool = tool('sdg_query_data', {
       reason: 'unknown_area',
       code: JsonRpcErrorCode.NotFound,
       when: 'No place matches',
-      recovery: 'Call sdg_list_reference with topic areas and a filter to find the name or code.',
+      recovery:
+        'Call sdg_list_reference with topic areas and a filter to find the name or code. For a city, send its country in areas and the city as place in where.',
       thrownBy: 'service',
     },
     {
@@ -513,13 +537,20 @@ export const queryDataTool = tool('sdg_query_data', {
       code: JsonRpcErrorCode.ValidationError,
       when: 'A category in where that no requested series has',
       recovery:
-        'Use one of the categories listed in the message, or call sdg_describe_indicator with include all_categories for all of them.',
+        'Use one of the categories listed in the message, or call sdg_describe_indicator with include all_categories for all of them. For place, name the country in its areas too.',
     },
     {
       reason: 'invalid_years',
       code: JsonRpcErrorCode.ValidationError,
       when: 'start_year is after end_year',
       recovery: 'Swap start_year and end_year, or drop one.',
+    },
+    {
+      reason: 'conflicting_years',
+      code: JsonRpcErrorCode.ValidationError,
+      when: 'years is sent with start_year, end_year or latest_only',
+      recovery:
+        'For exact years drop start_year, end_year and latest_only. For a range or the newest value drop years.',
     },
     {
       reason: 'upstream_unavailable',
@@ -576,9 +607,27 @@ export const queryDataTool = tool('sdg_query_data', {
   ],
 
   async handler(input, ctx) {
-    const { breakdown, end_year: end, offset, start_year: start } = input;
+    const { breakdown, end_year: end, latest_only: latestOnly, offset, start_year: start } = input;
     if (start !== undefined && end !== undefined && start > end) {
       throw ctx.fail('invalid_years', `start_year ${start} is after end_year ${end}.`);
+    }
+    const exactYears = [...new Set(input.years)].sort((a, b) => a - b);
+    const years: YearChoice =
+      exactYears.length > 0
+        ? { kind: 'exact', years: exactYears }
+        : { end, kind: 'span', latestOnly, start };
+    if (years.kind === 'exact') {
+      const others = [
+        ...(start === undefined ? [] : [`start_year ${start}`]),
+        ...(end === undefined ? [] : [`end_year ${end}`]),
+        ...(latestOnly ? ['latest_only'] : []),
+      ];
+      if (others.length > 0) {
+        throw ctx.fail(
+          'conflicting_years',
+          `years asks for exact years, and ${listOf(others)} for others.`,
+        );
+      }
     }
     const places = resolveAreaSelection(input, ctx);
     if (!places) {
@@ -663,20 +712,29 @@ export const queryDataTool = tool('sdg_query_data', {
     const series = plan.read.filter(({ info }) => read.has(info.code));
     const { answers, unknownCategories } = answerPairs({ areas, series }, read, {
       labels: catalog.labels,
-      latestOnly: input.latest_only,
       open: new Set(
         DIMENSION_IDS.filter(
           (id) => breakdown.includes('all') || breakdown.includes(DIMENSION_NAMES[id]),
         ),
       ),
-      ...(end !== undefined && { end }),
-      ...(start !== undefined && { start }),
+      years,
       ...(input.where && { where: input.where }),
     });
     const unknownTexts = unknownCategories.map(unknownCategoryText);
     // A series still to be read may have the category after all.
     if (unknownTexts.length > 0 && deferred.length + left.length === 0) {
-      throw ctx.fail('unknown_breakdown', unknownTexts.join(' '));
+      const hasCategories = unknownCategories.some(({ available }) => available.length > 0);
+      throw ctx.fail(
+        'unknown_breakdown',
+        unknownTexts.join(' '),
+        hasCategories
+          ? undefined
+          : {
+              recovery: {
+                hint: 'Leave out of where what the figures are not split by. sdg_describe_indicator with the series and areas shows the dimensions and categories each place has.',
+              },
+            },
+      );
     }
 
     const rows = rowsOf(answers);
@@ -705,11 +763,12 @@ export const queryDataTool = tool('sdg_query_data', {
       deferralNotice(plan, deferred, areas.length),
       ...targets,
       ...unknownTexts,
-      rows.length === 0 ? nothingFoundNotice(answers, { end, start }) : undefined,
+      rows.length === 0 ? nothingFoundNotice(answers, years) : undefined,
       comparisonNotice(answers, catalog.labels),
       unsplitNotice(answers, breakdown),
       gapNotice(answers),
       emptySeriesNotice(asked.series_without_data),
+      series.length > 0 ? membershipOfFigures(places.group) : undefined,
       count > 0 && offset >= count
         ? `offset ${offset} is past the end: there are ${rows.length} rows and ${missing.length} entries in missing.`
         : undefined,
@@ -723,11 +782,11 @@ export const queryDataTool = tool('sdg_query_data', {
         ...deferred.map((entry) => entry.series),
         ...left.map(({ info }) => info.code),
       ],
-      lines: input.latest_only
+      lines: latestOnly
         ? []
         : page
             .filter(({ line, observation }) => observation === line.first)
-            .map(({ line }) => toLine(line, { end, start }, catalog)),
+            .map(({ line }) => toLine(line, years, catalog)),
       missing: missing.slice(offset, nextOffset),
       missing_total: missing.length,
       options: [],

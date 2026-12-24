@@ -229,11 +229,14 @@ function readStructure(): string {
 
 /* Published rows */
 
-/** A saved table as lines. Its rows end in CRLF, and a line break inside a field is a lone LF. */
-const readTable = (name: string): readonly string[] =>
-  readFixture(name)
-    .split('\r\n')
-    .filter((line) => line !== '');
+/**
+ * A saved table as lines. Its rows end in CRLF, and a line break inside a field is a lone LF. A table
+ * saved with LF ends has no line break inside a field.
+ */
+function readTable(name: string): readonly string[] {
+  const table = readFixture(name);
+  return table.split(table.includes('\r\n') ? '\r\n' : '\n').filter((line) => line !== '');
+}
 
 const [HEADER] = readTable('kenya.csv');
 

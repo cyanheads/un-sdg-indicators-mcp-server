@@ -9,9 +9,11 @@
  */
 
 import { AMBIGUOUS_NAMES, AREA_ALIASES, EXTRA_COUNTRIES } from '@/data/area-aliases.js';
-import { AREA_GROUPS } from '@/data/area-groups.js';
+import { AREA_GROUPS, GROUP_SOURCES } from '@/data/area-groups.js';
 import { COUNTRIES, SOURCE_AREAS } from '@/data/m49.generated.js';
+import type { GroupSourceRow } from '@/data/types.js';
 import { closest, editsAllowed } from './closest.js';
+import { byLabel } from './english.js';
 import { foldText } from './fold.js';
 import type { ResolvedArea, UnresolvedArea } from './shapes.js';
 import type { Area, AreaKind, AreaResolution } from './types.js';
@@ -25,15 +27,13 @@ export interface AreaListResolution {
   readonly unresolved: readonly UnresolvedArea[];
 }
 
-const WORLD = '1';
+export const WORLD_M49 = '1';
 const LEAST_DEVELOPED = '199';
 const LANDLOCKED = '432';
 const SMALL_ISLANDS = '722';
 
 /** How many places a miss names. */
 const MAX_CANDIDATES = 10;
-
-const byName = new Intl.Collator('en').compare;
 
 const isoCodes = new Map([...COUNTRIES, ...EXTRA_COUNTRIES].map((row) => [row.m49, row]));
 
@@ -67,6 +67,13 @@ for (const { m49, members } of AREA_GROUPS) {
   );
 }
 
+/** Every other region and group is an M49 column or flag. */
+const handWrittenSources = new Map(
+  AREA_GROUPS.flatMap((row) =>
+    row.members ? [[row.m49, GROUP_SOURCES[row.source]] as const] : [],
+  ),
+);
+
 const groupKinds = new Map<string, AreaKind>([
   [LEAST_DEVELOPED, 'group'],
   [LANDLOCKED, 'group'],
@@ -76,13 +83,13 @@ const groupKinds = new Map<string, AreaKind>([
 
 function kindOf(m49: string): AreaKind {
   if (isoCodes.has(m49)) return 'country';
-  return groupKinds.get(m49) ?? (m49 === WORLD || memberCodes.has(m49) ? 'region' : 'other');
+  return groupKinds.get(m49) ?? (m49 === WORLD_M49 || memberCodes.has(m49) ? 'region' : 'other');
 }
 
 const allAreas: readonly Area[] = SOURCE_AREAS.map(({ m49, name }) => {
   const iso = isoCodes.get(m49);
   return { name, m49, ...(iso && { iso2: iso.iso2, iso3: iso.iso3 }), kind: kindOf(m49) };
-}).sort((a, b) => byName(a.name, b.name));
+}).sort((a, b) => byLabel(a.name, b.name));
 
 const areasByCode = new Map(allAreas.map((area) => [area.m49, area]));
 
@@ -119,7 +126,7 @@ const allNames = [...areasByLabel, ...areasByAlias];
 /** Every name an area goes by, as words. The shortest come first, so the closest fit is met first. */
 const wordsOfNames = allNames
   .map(([name, area]) => ({ area, words: new Set(name.split(' ')) }))
-  .sort((a, b) => a.words.size - b.words.size || byName(a.area.name, b.area.name));
+  .sort((a, b) => a.words.size - b.words.size || byLabel(a.area.name, b.area.name));
 
 /** Areas with every word of the input in one of their names, closest first. */
 function candidatesFor(folded: string): readonly Area[] {
@@ -140,31 +147,45 @@ const misspeltAs = (folded: string): readonly Area[] => [
 const withoutArticle = (name: string): string =>
   name.replace(/^the /i, '').replace(/ ?\(the\)$/i, '');
 
+const isNumber = (text: string): boolean => /^\d+$/.test(text);
+
+/** "M49 404", as answers write a code, is `404`. */
+const withoutCodeName = (text: string): string => /^m49:? ?(\d+)$/i.exec(text)?.[1] ?? text;
+
+/** The places a name or code stands for: one, several for an ambiguous name, or none. */
+function placesCalled(text: string): readonly Area[] {
+  const name = withoutCodeName(withoutArticle(text));
+  const folded = foldText(name);
+  const area = isNumber(name)
+    ? findArea(name)
+    : // ASCII letters only: upper-casing turns some others into a pair, `ß` into the code `SS`.
+      ((/^[a-z]{2,3}$/i.test(name) ? areasByIso.get(name.toUpperCase()) : undefined) ??
+      areasByAlias.get(folded) ??
+      areasByLabel.get(folded));
+  return ambiguousNames.get(folded) ?? (area ? [area] : []);
+}
+
+/** "Türkiye (Turkey)", "Congo (DRC)" and "Kenya (M49 404)": the places that the name and its last bracket both stand for. */
+function placesCalledBoth(text: string): readonly Area[] {
+  const open = text.lastIndexOf('(');
+  if (open === -1 || !text.endsWith(')')) return [];
+  const others = placesCalled(text.slice(open + 1, -1).trim());
+  return placesCalled(text.slice(0, open).trim()).filter((area) => others.includes(area));
+}
+
 /** Names, ISO codes or an M49 code with or without leading zeros. */
 export function resolveArea(input: string): AreaResolution {
   const asked = input.trim();
-  const resolved = (area: Area): AreaResolution => ({
-    kind: 'resolved',
-    area,
-    ...(asked !== area.name && { from: input }),
-  });
-
-  if (/^\d+$/.test(asked)) {
-    const area = findArea(asked);
-    return area ? resolved(area) : { kind: 'unknown', candidates: [] };
+  const called = placesCalled(asked);
+  const places = called.length > 0 ? called : placesCalledBoth(asked);
+  const [area, ...others] = places;
+  if (area && others.length === 0) {
+    return { kind: 'resolved', area, ...(asked !== area.name && { from: input }) };
   }
-
-  const name = withoutArticle(asked);
-  const folded = foldText(name);
-  const ambiguous = ambiguousNames.get(folded);
-  if (ambiguous) return { kind: 'ambiguous', candidates: ambiguous };
-
-  const area =
-    // ASCII letters only: upper-casing turns some others into a pair, `ß` into the code `SS`.
-    (/^[a-z]{2,3}$/i.test(name) ? areasByIso.get(name.toUpperCase()) : undefined) ??
-    areasByAlias.get(folded) ??
-    areasByLabel.get(folded);
-  if (area) return resolved(area);
+  if (area) return { kind: 'ambiguous', candidates: places };
+  // A wrong code is close to no name.
+  if (isNumber(asked)) return { kind: 'unknown', candidates: [] };
+  const folded = foldText(withoutArticle(asked));
   const candidates = new Set([...candidatesFor(folded), ...misspeltAs(folded)]);
   return { kind: 'unknown', candidates: [...candidates].slice(0, MAX_CANDIDATES) };
 }
@@ -208,7 +229,21 @@ export function listAreas(): readonly Area[] {
 
 /** The countries of a region or group, by name. Undefined when it has no member list, as for a country. World has all 250. */
 export function membersOf(m49: string): readonly Area[] | undefined {
-  if (m49 === WORLD) return allAreas.filter((area) => area.kind === 'country');
+  if (m49 === WORLD_M49) return allAreas.filter((area) => area.kind === 'country');
   const codes = memberCodes.get(m49);
   return codes && allAreas.filter((area) => codes.has(area.m49));
+}
+
+/** The regions and groups a country belongs to, World included, largest first, then by name. */
+export function groupsOf(m49: string): readonly Area[] {
+  return allAreas
+    .map((area) => ({ area, members: membersOf(area.m49) ?? [] }))
+    .filter(({ members }) => members.some((member) => member.m49 === m49))
+    .sort((a, b) => b.members.length - a.members.length)
+    .map(({ area }) => area);
+}
+
+/** The list that the members of a region or group follow. */
+export function sourceOf(m49: string): GroupSourceRow {
+  return handWrittenSources.get(m49) ?? GROUP_SOURCES.m49;
 }

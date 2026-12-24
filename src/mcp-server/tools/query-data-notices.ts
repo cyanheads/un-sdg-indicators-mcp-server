@@ -7,6 +7,7 @@
  * @module mcp-server/tools/query-data-notices
  */
 
+import { listOf } from '@/services/sdg/english.js';
 import { categoryLabel } from '@/services/sdg/figures.js';
 import type { DeferredSeries } from '@/services/sdg/observations.js';
 import type { EmptySeries } from '@/services/sdg/shapes.js';
@@ -20,6 +21,7 @@ import {
   TOTAL,
 } from '@/services/sdg/types.js';
 import type { UpstreamReason } from '@/services/upstream-error.js';
+import { listNearest } from './category-list.js';
 import {
   type AskedSeries,
   MAX_PAIRS,
@@ -28,10 +30,9 @@ import {
   type PairAnswer,
   type SeriesPlan,
   type UnknownCategory,
+  type YearChoice,
 } from './query-data-selection.js';
 
-const listFormat = new Intl.ListFormat('en');
-const listOf = (names: readonly string[]): string => listFormat.format(names);
 const codesOf = (series: readonly AskedSeries[]): string =>
   listOf(series.map(({ info }) => info.code));
 
@@ -105,7 +106,7 @@ export function stagingNotice({
 /** For an answer without rows. The reasons themselves are in `missing`. */
 export function nothingFoundNotice(
   answers: readonly PairAnswer[],
-  { end, start }: { readonly end: number | undefined; readonly start: number | undefined },
+  years: YearChoice,
 ): string | undefined {
   if (answers.length === 0) return;
   const isOnlyTheYears = answers.every(
@@ -114,11 +115,16 @@ export function nothingFoundNotice(
   if (!isOnlyTheYears) {
     return 'No figure was found. missing gives the reason for each series and place.';
   }
+  const reach = 'years_available in missing gives the first and the last year that have one';
+  if (years.kind === 'exact') {
+    return `No value is published for ${listOf(years.years.map(String))}. ${reach}. To see those between, send start_year and end_year in place of years.`;
+  }
+  const { end, start } = years;
   const span =
     start === undefined
       ? `up to ${end}`
       : `from ${start} ${end === undefined ? 'on' : `to ${end}`}`;
-  return `No value is published ${span}. years_available in missing gives the years that have one.`;
+  return `No value is published ${span}. ${reach}.`;
 }
 
 /** What to do about the places without a figure. */
@@ -147,10 +153,11 @@ export function emptySeriesNotice(series: readonly EmptySeries[]): string | unde
 }
 
 /** An entry of `where` that fits nothing, with what there is instead. Also the text of the error. */
-export function unknownCategoryText({ available, name, value }: UnknownCategory): string {
+export function unknownCategoryText(miss: UnknownCategory): string {
+  const { available, name, value } = miss;
   return available.length === 0
     ? `${name} "${value}" fits nothing, because none of the figures read for these places is split by ${name}.`
-    : `${name} "${value}" fits no category of the figures read for these places. They have: ${available.map((label) => `"${label}"`).join('; ')}.`;
+    : `${name} "${value}" fits no category of the figures read for these places. They have: ${listNearest(miss)}.`;
 }
 
 /** Dimensions the caller asked to split by where only totals came back. */

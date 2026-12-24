@@ -62,16 +62,32 @@ export interface SourceAreaRow {
   readonly name: string;
 }
 
+/** A published list that says which countries belong to a region or group. */
+export interface GroupSourceRow {
+  /** With its article, to stand inside a sentence. */
+  readonly name: string;
+  /** The day the rows here were read from it, as YYYY-MM-DD. */
+  readonly retrieved: string;
+  readonly url: string;
+}
+
 /** An area above the country level that the M49 columns do not spell out. */
-export interface AreaGroupRow {
+export type AreaGroupRow = {
   readonly kind: 'group' | 'region';
   readonly m49: string;
-  /**
-   * Members of the areas in `of` taken together, less those in `except`. A country in either list
-   * counts as itself. Null where no member list is published.
-   */
-  readonly members: { readonly except?: readonly string[]; readonly of: readonly string[] } | null;
-}
+} & (
+  | {
+      /**
+       * Members of the areas in `of` taken together, less those in `except`. A country in either list
+       * counts as itself.
+       */
+      readonly members: { readonly except?: readonly string[]; readonly of: readonly string[] };
+      /** The list they follow. */
+      readonly source: 'eu' | 'm49' | 'sdg';
+    }
+  /** No member list is published. */
+  | { readonly members: null }
+);
 
 /** Another name for one area. */
 export interface AreaAliasRow {

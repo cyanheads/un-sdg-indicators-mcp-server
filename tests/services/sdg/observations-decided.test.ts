@@ -8,7 +8,7 @@
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { categoryLabel } from '@/services/sdg/figures.js';
-import { categoriesInUse, resolvePins, selectRows } from '@/services/sdg/headline.js';
+import { categoriesInUse, selectRows } from '@/services/sdg/headline.js';
 import type { DecidedRead } from '@/services/sdg/observations.js';
 import { parseObservations } from '@/services/sdg/sdmx-parse.js';
 import type { Where } from '@/services/sdg/shapes.js';
@@ -18,6 +18,7 @@ import {
   type Labels,
   type Observation,
 } from '@/services/sdg/types.js';
+import { resolvePins } from '@/services/sdg/where.js';
 import { createCaller, type Reply, watch } from '../../helpers/fake-host.js';
 import {
   endOf,

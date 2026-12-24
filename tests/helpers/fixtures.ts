@@ -59,6 +59,8 @@ export const boundValue = (op: '<' | '<=' | '>' | '>=', bound: number): ObsValue
   text: `${op}${bound}`,
 });
 
+export const rangeValue = (text: string): ObsValue => ({ kind: 'range', text });
+
 export const PLACEHOLDER: ObsValue = { kind: 'placeholder' };
 
 /** A percentage at every total. `dims` replaces single categories. */

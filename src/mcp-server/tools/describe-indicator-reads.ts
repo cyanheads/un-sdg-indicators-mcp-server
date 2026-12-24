@@ -11,7 +11,7 @@
  * @module mcp-server/tools/describe-indicator-reads
  */
 
-import type { CallBudget } from '@/services/call-budget.js';
+import { ANSWER_RESERVE_MS, type CallBudget } from '@/services/call-budget.js';
 import { type Definition, getMetadataClient } from '@/services/metadata/metadata-client.js';
 import {
   type DecidedRead,
@@ -37,9 +37,6 @@ export interface PageReads {
     readonly places: readonly DeferredSeries[];
   };
 }
-
-/** What is left of the call's time to answer with whatever has arrived. */
-const ANSWER_RESERVE_MS = 5_000;
 
 export async function readPage(
   series: readonly SeriesInfo[],

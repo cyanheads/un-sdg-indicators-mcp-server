@@ -11,17 +11,14 @@
  * @module services/sdg/headline
  */
 
-import { categoryLabel, hasValue, natureOf, notesOf, statusOf, unitOf } from './figures.js';
-import { foldText } from './fold.js';
-import type { Change, Comparability, Reach, Where } from './shapes.js';
+import { hasValue, natureOf, notesOf, statusOf, unitOf } from './figures.js';
+import type { Change, Comparability, Reach } from './shapes.js';
 import {
-  type BreakdownName,
   type CategoriesInUse,
   type CategoryKey,
   type Coverage,
   type Decision,
   DIMENSION_IDS,
-  DIMENSION_NAMES,
   type DimensionId,
   type Labels,
   type Observation,
@@ -36,20 +33,6 @@ export interface HeadlineOptions {
   readonly open?: ReadonlySet<DimensionId>;
   /** Applied first. A pin that leaves several categories counts as a dimension without a total. */
   readonly pins?: Pins;
-}
-
-/** An entry of `where` that names nothing in use. */
-export interface UnmatchedCategory {
-  /** Labels in use in that dimension, for the message. */
-  readonly available: readonly string[];
-  readonly name: BreakdownName;
-  readonly value: string;
-}
-
-/** `where` turned into categories. */
-export interface PinResult {
-  readonly pins: Pins;
-  readonly unmatched: readonly UnmatchedCategory[];
 }
 
 /** Rows of one series and place that share every category. */
@@ -86,63 +69,6 @@ export function categoriesInUse(rows: readonly Observation[]): CategoriesInUse {
 /** The codes of a coverage as categories. Those of `CUST_BREAKDOWN` stay codes, having no rows to label them. */
 export function coveredCategories({ codes }: Coverage): CategoriesInUse {
   return new Map(Array.from(codes, ([dimension, list]) => [dimension, new Set(list)]));
-}
-
-/** The names in a place label that has some in brackets, as in "Balqash (Balchaš, Balkhash)". */
-function namesIn(label: string): readonly string[] {
-  const [, name, others] = /^([^(]+)\(([^()]+)\)/.exec(label) ?? [];
-  if (name === undefined || others === undefined) return [];
-  return [name, ...others.split(/[,/]/)].filter((text) => text.trim() !== '');
-}
-
-/**
- * Matches label or code, folded, and "Total" for the total. A name that several categories have matches
- * them all, and a place with several names in its label is matched by each. A blank entry is unset.
- * `inUse` may span several series. For a coverage leave `place` out of `where`: a coverage has codes
- * there, and a place is only ever matched by the label on its rows.
- */
-export function resolvePins(
-  where: Where | undefined,
-  inUse: CategoriesInUse,
-  labels: Labels,
-): PinResult {
-  const pins = new Map<DimensionId, ReadonlySet<CategoryKey>>();
-  const unmatched: UnmatchedCategory[] = [];
-  for (const dimension of DIMENSION_IDS) {
-    const name = DIMENSION_NAMES[dimension];
-    const value = where?.[name];
-    if (value === undefined || value.trim() === '') continue;
-    const fold = dimension === 'AGE' ? foldAge : foldText;
-    const wanted = fold(value);
-    const categories = [...(inUse.get(dimension) ?? [])];
-    const matches = categories.filter((category) => {
-      const label = categoryLabel(dimension, category, labels);
-      return [
-        category,
-        label,
-        label.replace(` (${category})`, ''),
-        ...(category === TOTAL ? [TOTAL_WORD] : []),
-        ...(dimension === 'CUST_BREAKDOWN' ? namesIn(label) : []),
-      ].some((text) => fold(text) === wanted);
-    });
-    if (matches.length > 0) {
-      pins.set(dimension, new Set(matches));
-    } else {
-      const available = categories.map((category) => categoryLabel(dimension, category, labels));
-      unmatched.push({ available, name, value });
-    }
-  }
-  return { pins, unmatched };
-}
-
-const AGE_FILLER: ReadonlySet<string> = new Set(['old', 'to', 'year', 'years']);
-
-/** "15 to 24", "15-24" and "15 to 24 years old" are one group, and so are "15+" and "15 years old and over". */
-function foldAge(text: string): string {
-  return foldText(text.replaceAll('+', ' and over '))
-    .split(' ')
-    .filter((word) => !AGE_FILLER.has(word))
-    .join(' ');
 }
 
 /**
@@ -207,7 +133,7 @@ export function groupLines(rows: readonly Observation[]): readonly Line[] {
   }));
 }
 
-/** First and last year with a published value, a bound included. Undefined when there is none. */
+/** First and last year with a published value, bounds and ranges included. Undefined when there is none. */
 export function reachOf(rows: readonly Observation[]): Reach | undefined {
   let reach: Reach | undefined;
   for (const row of rows) {
@@ -223,22 +149,52 @@ export function reachOf(rows: readonly Observation[]): Reach | undefined {
 /** A number that a title gives a meaning to: "(1 = YES; 0 = NO)", "(level of implementation: 1 lowest to 5 highest)". */
 const EXPLAINED_NUMBER = /(\d+)\s*(?:=|(?:lowest|highest)\b)/gi;
 
+/** "Legend: 0 - No strategy; 1 - In development", up to the first entry. */
+const LEGEND_START = /^\s*legend\s*:/i;
+
+/** One entry of a legend. In "0 - 10 low" the number starts a class of amounts and is no code, so a word has to follow the dash. */
+const LEGEND_ENTRY = /^\s*(\d+)\s*[-\u2010-\u2015\u2212]\s*\p{L}/u;
+
 /**
- * Whether every number is a code that the title explains, such as 1 for yes. No difference between
- * codes is an amount. A region can hold a count of countries under the same title, which lies beyond
- * the codes, or an average, which is not whole.
+ * The codes that a note explains. Only a note that is a legend from its first word on, with two entries
+ * or more, says for certain that the numbers are codes: other notes hold "DEG_URBA = 1" or
+ * "0.5=<IFPA< 1" beside percentages and prices.
  */
-export function areCodes(title: string | null, values: readonly number[]): boolean {
-  const codes = Array.from((title ?? '').matchAll(EXPLAINED_NUMBER), ([, code]) => Number(code));
-  // A title may name the ends only, as in "1=No evidence to 6=Highest", so all between them are codes.
-  const [low, high] = [Math.min(...codes), Math.max(...codes)];
-  return values.every((value) => Number.isInteger(value) && value >= low && value <= high);
+function legendCodes(note: string): readonly number[] {
+  const [start] = LEGEND_START.exec(note) ?? [];
+  if (start === undefined) return [];
+  const [first, ...others] = note
+    .slice(start.length)
+    .trim()
+    .split(/[;,|\n]/)
+    .map((entry) => LEGEND_ENTRY.exec(entry)?.[1]);
+  const codes = others.filter((code) => code !== undefined);
+  return first === undefined || codes.length === 0 ? [] : [first, ...codes].map(Number);
+}
+
+/**
+ * Whether every number is a code that the title or one of the notes explains, such as 1 for yes. No
+ * difference between codes is an amount. A region can hold a count of countries under the same title,
+ * which lies beyond the codes, or an average, which is not whole.
+ */
+export function areCodes(
+  title: string | null,
+  notes: readonly string[],
+  values: readonly number[],
+): boolean {
+  const inTitle = Array.from((title ?? '').matchAll(EXPLAINED_NUMBER), ([, code]) => Number(code));
+  return [inTitle, ...notes.map(legendCodes)].some((codes) => {
+    // A title may name the ends only, as in "1=No evidence to 6=Highest", so all between them are codes.
+    const [low, high] = [Math.min(...codes), Math.max(...codes)];
+    return values.every((value) => Number.isInteger(value) && value >= low && value <= high);
+  });
 }
 
 /**
  * Undefined unless both are plain numbers of different years in one unit, multiplier and base period,
- * and for codes that the title explains. `absolute` has the decimals of the published values. `percent` is relative to the size of the first
- * value, so its sign is that of `absolute`, and is rounded to 2 decimals, below 1 to 3 digits.
+ * and for codes that the title or a note on the last one explains. `absolute` has the decimals of the
+ * published values. `percent` is relative to the size of the first value, so its sign is that of
+ * `absolute`, and is rounded to 2 decimals, below 1 to 3 digits.
  */
 export function changeBetween(
   first: Observation,
@@ -253,7 +209,7 @@ export function changeBetween(
     first.unitCode !== last.unitCode ||
     first.unitMult !== last.unitMult ||
     first.basePeriod !== last.basePeriod ||
-    areCodes(title, [first.value.value, last.value.value])
+    areCodes(title, notesOf(last), [first.value.value, last.value.value])
   ) {
     return;
   }
@@ -265,6 +221,39 @@ export function changeBetween(
     last_year: last.year,
     percent: from === 0 ? null : roundPercent((absolute / Math.abs(from)) * 100),
     unit: last.unitCode === PERCENT ? 'percentage points' : unitOf(last, labels),
+  };
+}
+
+/** The figure that a later one is compared with, and what lies between the two. */
+export interface ChangeReading {
+  readonly baseline: Observation;
+  /** Absent where `changeBetween` gives none. */
+  readonly change?: Change;
+  readonly comparability: readonly Comparability[];
+}
+
+/**
+ * From the first figure in or after a year to `last`, one of `rows`, which are those of one line by
+ * year. A bound or a range can be the first figure, a placeholder never. Undefined when there is none
+ * before the year of `last`.
+ */
+export function changeSince(
+  baselineYear: number,
+  last: Observation,
+  rows: readonly Observation[],
+  labels: Labels,
+  title: string | null,
+): ChangeReading | undefined {
+  const baseline = rows.find(
+    (row) => hasValue(row) && row.year >= baselineYear && row.year < last.year,
+  );
+  if (!baseline) return;
+  const change = changeBetween(baseline, last, labels, title);
+  const between = rows.filter(({ year }) => year >= baseline.year && year <= last.year);
+  return {
+    baseline,
+    ...(change && { change }),
+    comparability: comparabilityOf(between, labels),
   };
 }
 
@@ -298,11 +287,12 @@ export function comparabilityOf(
   const difference = (
     kind: Comparability['kind'],
     read: (row: Observation) => string | undefined,
+    /** What counts of the text. */
+    compared = read,
   ): Comparability[] => {
-    const [before, after] = [read(first), read(last)];
-    if (before === after) return [];
-    const side = (row: Observation, text = 'none stated') => `${row.year}: ${text}`;
-    return [{ detail: `${side(first, before)}\n${side(last, after)}`, kind }];
+    if (compared(first) === compared(last)) return [];
+    const side = (row: Observation) => `${row.year}: ${read(row) ?? 'none stated'}`;
+    return [{ detail: `${side(first)}\n${side(last)}`, kind }];
   };
 
   return [
@@ -312,9 +302,25 @@ export function comparabilityOf(
     ...difference('status', (row) =>
       row.status === SERIES_BREAK ? undefined : statusOf(row, labels),
     ),
-    ...difference('note', (row) => notesOf(row).join('\n') || undefined),
+    ...difference('note', (row) => notesOf(row).join('\n') || undefined, methodIn),
     ...statedBreaks(rows.slice(start + 1, end + 1), labels),
   ];
+}
+
+/**
+ * What the notes of a row say about how it was measured. Left out are the row's own period, as in
+ * "3-year average of the period 2014-2016", a statement that the series breaks there, and white space.
+ */
+function methodIn(row: Observation): string {
+  const withoutSpaces = (text: string): string => text.replace(/\s+/g, '');
+  const statements = notesOf(row)
+    .flatMap((note) => note.split(/[|;]/))
+    .map(withoutSpaces)
+    .filter((statement) => !/^breakinseries/i.test(statement))
+    .join('|');
+  return row.periodCovered === undefined
+    ? statements
+    : statements.replaceAll(withoutSpaces(row.periodCovered), '');
 }
 
 /** One entry per statement with every year that carries it: some series repeat theirs on each row. */

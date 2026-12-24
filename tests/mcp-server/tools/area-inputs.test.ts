@@ -167,10 +167,11 @@ describe('places to read figures for', () => {
   });
 
   it('are served when some of the names cannot be settled, and those are listed', () => {
-    const { areas, group, unresolved_areas } = selected({
+    const { areas, group, named, unresolved_areas } = selected({
       areas: ['Atlantis', 'Kenya', 'Congo', 'Uganda'],
     });
     expect(codesOf(areas)).toEqual(['404', '800']);
+    expect(named).toEqual(areas);
     expect(group).toBeUndefined();
     expect(unresolved_areas.map(({ input, reason }) => [input, reason])).toEqual([
       ['Atlantis', 'unknown'],
@@ -215,8 +216,12 @@ describe('the countries of a group', () => {
     expect(unresolved_areas).toEqual([]);
   });
 
-  it('follow the places named, each once', () => {
-    const { areas } = selected({ areas: ['Mexico', 'Kenya'], members_of: '13' });
+  it('follow the places named, each once, which are told apart from them', () => {
+    const { areas, named } = selected({
+      areas: ['Mexico', 'KEN', 'Atlantis', 'Kenya'],
+      members_of: '13',
+    });
+    expect(codesOf(named)).toEqual(['484', '404']);
     expect(codesOf(areas).slice(0, 2)).toEqual(['484', '404']);
     expect(codesOf(areas).toSorted()).toEqual([...CENTRAL_AMERICA, '404'].toSorted());
   });
@@ -227,8 +232,9 @@ describe('the countries of a group', () => {
   });
 
   it('are all 250 for the world', () => {
-    const { areas } = selected({ members_of: 'world' });
+    const { areas, named } = selected({ members_of: 'world' });
     expect(areas).toHaveLength(250);
+    expect(named).toEqual([]);
     expect(new Set(areas.map(({ kind }) => kind))).toEqual(new Set(['country']));
   });
 
@@ -283,15 +289,19 @@ describe('the countries of a group', () => {
 describe('the list input', () => {
   const schema = areaListInput('Places to compare.');
 
-  it('takes 50 places and no more', () => {
-    expect(schema.safeParse(Array.from({ length: 50 }, String)).success).toBe(true);
-    expect(schema.safeParse(Array.from({ length: 51 }, String)).success).toBe(false);
+  it('takes 250 places and no more, or as many as the tool says', () => {
+    const takes = (list: typeof schema, length: number) =>
+      list.safeParse(Array.from({ length }, String)).success;
+    expect([250, 251].map((length) => takes(schema, length))).toEqual([true, false]);
+    const short = areaListInput('Places to check.', 50);
+    expect([50, 51].map((length) => takes(short, length))).toEqual([true, false]);
+    expect(short.description).toContain('at most 50;');
   });
 
   it('may be left out, and says what it is for and where to find a name', () => {
     expect(schema.safeParse(undefined).success).toBe(true);
     expect(schema.description).toMatch(/^Places to compare\. /);
-    expect(schema.description).toContain('at most 50');
+    expect(schema.description).toContain('at most 250;');
     expect(schema.description).toContain('sdg_list_reference with topic areas');
   });
 });

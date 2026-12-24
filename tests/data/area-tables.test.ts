@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { AMBIGUOUS_NAMES, AREA_ALIASES, EXTRA_COUNTRIES } from '@/data/area-aliases.js';
-import { AREA_GROUPS } from '@/data/area-groups.js';
+import { AREA_GROUPS, GROUP_SOURCES } from '@/data/area-groups.js';
 import { COUNTRIES, SOURCE_AREAS } from '@/data/m49.generated.js';
 import { foldText } from '@/services/sdg/fold.js';
 
@@ -121,6 +121,34 @@ describe('the groups', () => {
         .map(({ m49 }) => m49)
         .toSorted(),
     ).toStrictEqual(['135', '514', '515']);
+  });
+
+  it('with a member list name where it comes from', () => {
+    const sources = AREA_GROUPS.flatMap((row) =>
+      row.members === null ? [] : [`${row.source} ${row.m49}`],
+    );
+    expect(sources.toSorted()).toStrictEqual([
+      'eu 97',
+      'm49 127',
+      'm49 223',
+      'm49 485',
+      'm49 518',
+      'm49 738',
+      'm49 746',
+      // The five that https://unstats.un.org/sdgs/indicators/regional-groups/ has.
+      'sdg 513',
+      'sdg 543',
+      'sdg 62',
+      'sdg 747',
+      'sdg 753',
+    ]);
+  });
+
+  it('have sources with a link and the day they were read', () => {
+    for (const { retrieved, url } of Object.values(GROUP_SOURCES)) {
+      expect(new URL(url).protocol).toBe('https:');
+      expect(new Date(retrieved).toISOString().slice(0, 10)).toBe(retrieved);
+    }
   });
 
   it('of the European Union name 27 countries, each once', () => {

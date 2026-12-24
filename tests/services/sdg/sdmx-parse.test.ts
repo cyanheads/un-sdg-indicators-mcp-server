@@ -172,11 +172,70 @@ describe('a value', () => {
   });
 
   it.each([
-    ['NaN', 'Not published estimates'],
-    ['NaN', 'NaN = Not relevant'],
-    ['NaN', ''],
+    ['1100', '2100', '1100 to 2100'],
+    ['558.1', '4040', '558.1 to 4040'],
+    ['0', '0.5', '0 to 0.5'],
+    ['-5', '-2', '-5 to -2'],
+    ['1.1E+3', '2.1e3', '1100 to 2100'],
+  ])('written NaN between %s and %s is the range "%s"', async (LOWER_BOUND, UPPER_BOUND, text) => {
+    const row = await readCells({ LOWER_BOUND, OBS_VALUE: 'NaN', UPPER_BOUND });
+    expect(row).toMatchObject({ lower: Number(LOWER_BOUND), upper: Number(UPPER_BOUND) });
+    expect(row.value).toEqual({ kind: 'range', text });
+  });
+
+  it.each(['', 'NaN = Not relevant', 'Obs_Value = <2.5;'])(
+    'is that range whatever the comment says: %j',
+    async (COMMENT_OBS) => {
+      const ends = { LOWER_BOUND: '1100', UPPER_BOUND: '2100' };
+      expect(await readCells({ ...ends, COMMENT_OBS, OBS_VALUE: 'NaN' })).toMatchObject({
+        value: { kind: 'range', text: '1100 to 2100' },
+      });
+    },
+  );
+
+  it('is a range in the rows that have nothing else, and a number beside its ends', async () => {
+    const rows = await readRows('figures/figures.csv', 'DI_ILL_IN');
+    const valuesOf = (area: string) =>
+      rows.filter((row) => row.area === area).map(({ value, year }) => [year, value]);
+    expect(valuesOf('4')).toEqual([
+      [2018, { kind: 'range', text: '1100 to 2100' }],
+      [2019, { kind: 'range', text: '1100 to 2000' }],
+      [2021, { kind: 'range', text: '1700 to 2500' }],
+      [2023, { kind: 'range', text: '190 to 260' }],
+    ]);
+    // Peru has 1301 to 1669 around the first, and 1483 to 1949 around the second.
+    expect(valuesOf('604')).toEqual([
+      [2016, numberValue(1454)],
+      [2017, numberValue(1657)],
+    ]);
+  });
+
+  it.each([
+    ['', ''],
+    ['NaN', 'NaN'],
+    ['1100', ''],
+    ['', '2100'],
+    ['1100', 'NaN'],
+    ['n/a', '2100'],
+  ])('written NaN between %j and %j is a placeholder', async (LOWER_BOUND, UPPER_BOUND) => {
+    expect(await readCells({ LOWER_BOUND, OBS_VALUE: 'NaN', UPPER_BOUND })).toMatchObject({
+      value: { kind: 'placeholder' },
+    });
+  });
+
+  it.each([
+    'Not published estimates',
+    'NaN = Not relevant',
+    '',
     // Beside NaN no comment states a figure, not even one that looks like a bound.
-    ['NaN', 'Obs_Value = <2.5;'],
+    'Obs_Value = <2.5;',
+  ])('written NaN without ends is a placeholder beside %j', async (COMMENT_OBS) => {
+    const cells = { COMMENT_OBS, LOWER_BOUND: '', OBS_VALUE: 'NaN', UPPER_BOUND: '' };
+    expect((await readCells(cells)).value).toEqual({ kind: 'placeholder' });
+  });
+
+  // The row that these cells are put into has numbers in both columns of its interval.
+  it.each([
     ['', ''],
     ['', 'Not published estimates'],
     ['', 'Obs_Value = NaN means no data was provided by the country'],

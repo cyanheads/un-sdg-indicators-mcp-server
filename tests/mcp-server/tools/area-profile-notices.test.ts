@@ -42,7 +42,7 @@ describe('a topic that no indicator meets whole', () => {
         unmatched: ['zebra'],
       }),
     ).toBe(
-      'No indicator matches every word of the topic. The indicators listed match the most words, 2 of 4 each, from "women", "share", and "judges". No indicator matches "zebra".',
+      'No indicator matches every word of the topic. The indicators listed match the most words, 2 of 4 each, from "women", "share", and "judges". None of them is about "zebra".',
     );
   });
 });

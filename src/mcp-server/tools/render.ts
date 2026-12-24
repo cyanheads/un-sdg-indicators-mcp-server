@@ -26,7 +26,8 @@ import { BREAKDOWN_NAMES } from '@/services/sdg/types.js';
 
 /** One table row: the tool's own cells, by column heading, then the figure's fields. */
 export interface FigureRow {
-  readonly figure: Figure;
+  /** A field that is absent leaves its cell blank. */
+  readonly figure: { readonly [Field in keyof Figure]?: Figure[Field] | undefined };
   /** Raw values in column order. Every row of a table has the same headings. */
   readonly lead: ReadonlyMap<string, string>;
 }
@@ -87,7 +88,7 @@ const FIGURE_HEADINGS = {
   year: 'Year',
   period_covered: 'Period covered',
   value: 'Value',
-  value_text: 'Published bound',
+  value_text: 'Published bound or range',
   value_scaled: 'Value in base unit',
   lower: 'Lower bound',
   upper: 'Upper bound',
@@ -97,7 +98,7 @@ const FIGURE_HEADINGS = {
 
 const FIGURE_FIELDS = Object.keys(FIGURE_HEADINGS) as readonly (keyof Figure)[];
 
-/** One column per figure field that some row has. A bound leaves `value` blank. */
+/** One column per figure field that some row has. A bound or a range leaves `value` blank. */
 export function renderFigureTable(rows: readonly FigureRow[]): string {
   const [first] = rows;
   if (!first) return '';
@@ -189,7 +190,8 @@ export function renderChange(change: Change): string {
   );
 }
 
-const signed = (value: number): string => (value > 0 ? `+${value}` : String(value));
+/** With a plus before a rise. */
+export const signed = (value: number): string => (value > 0 ? `+${value}` : String(value));
 
 /** A bullet per item. */
 export function renderComparability(items: readonly Comparability[]): string {

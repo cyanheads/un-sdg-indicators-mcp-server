@@ -66,6 +66,12 @@ export type ObsValue =
       /** As published: `<2.5`. */
       readonly text: string;
     }
+  /** Two ends and no number between them. The ends are `lower` and `upper` of the observation. */
+  | {
+      readonly kind: 'range';
+      /** `1100 to 2100`. */
+      readonly text: string;
+    }
   /** A row without a figure. Counted when the headline rule decides, never shown as a value. */
   | { readonly kind: 'placeholder' };
 

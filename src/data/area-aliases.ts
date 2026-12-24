@@ -3,7 +3,7 @@
  * written by hand.
  *
  * Names are compared after `foldText`, so case, accents, punctuation, "St." for "Saint" and a leading
- * "The" need no row of their own.
+ * "The" need no row of their own. Neither does a name with another one in brackets, "Myanmar (Burma)".
  *
  * @module data/area-aliases
  */
@@ -19,7 +19,6 @@ export const AREA_ALIASES: readonly AreaAliasRow[] = [
   { alias: 'DRC', m49: '180' },
   { alias: 'EU', m49: '97' },
   { alias: 'E.U.', m49: '97' },
-  { alias: 'European Union (EU)', m49: '97' },
   { alias: 'EU27', m49: '97' },
   { alias: 'EU-27', m49: '97' },
   { alias: 'FYROM', m49: '807' },
@@ -141,7 +140,9 @@ export const AREA_ALIASES: readonly AreaAliasRow[] = [
 
   // The forms ISO 3166 and other statistical publishers use.
   { alias: 'Bahamas, The', m49: '44' },
+  { alias: "China, People's Republic of", m49: '156' },
   { alias: 'Congo, Rep.', m49: '178' },
+  { alias: 'Congo, Republic of', m49: '178' },
   { alias: 'Congo, Republic of the', m49: '178' },
   { alias: 'Congo, Dem. Rep.', m49: '180' },
   { alias: 'Congo, Democratic Republic of the', m49: '180' },
@@ -152,6 +153,8 @@ export const AREA_ALIASES: readonly AreaAliasRow[] = [
   { alias: 'Hong Kong, China', m49: '344' },
   { alias: 'Hong Kong SAR, China', m49: '344' },
   { alias: 'Iran, Islamic Rep.', m49: '364' },
+  { alias: 'Korea, North', m49: '408' },
+  { alias: 'Korea, South', m49: '410' },
   { alias: "Korea, Dem. People's Rep.", m49: '408' },
   { alias: "Korea, Democratic People's Republic of", m49: '408' },
   { alias: 'Korea, Rep.', m49: '410' },
@@ -165,7 +168,9 @@ export const AREA_ALIASES: readonly AreaAliasRow[] = [
   { alias: 'Micronesia, Fed. Sts.', m49: '583' },
   { alias: 'Moldova, Republic of', m49: '498' },
   { alias: 'Moldova (the Republic of)', m49: '498' },
+  { alias: 'Netherlands, The', m49: '528' },
   { alias: 'Palestine, State of', m49: '275' },
+  { alias: 'Palestinian Territory, Occupied', m49: '275' },
   { alias: 'Puerto Rico (US)', m49: '630' },
   { alias: 'Saint Helena, Ascension and Tristan da Cunha', m49: '654' },
   { alias: 'Slovak Republic', m49: '703' },
@@ -191,13 +196,12 @@ export const AREA_ALIASES: readonly AreaAliasRow[] = [
 
   // Former names of a country that still exists.
   { alias: 'Burma', m49: '104' },
-  { alias: 'Myanmar (Burma)', m49: '104' },
-  { alias: 'Burma (Myanmar)', m49: '104' },
   { alias: 'Cape Verde', m49: '132' },
   { alias: 'Czech Republic', m49: '203' },
   { alias: 'East Timor', m49: '626' },
   { alias: 'FYR Macedonia', m49: '807' },
   { alias: 'The former Yugoslav Republic of Macedonia', m49: '807' },
+  { alias: 'Macedonia, the former Yugoslav Republic of', m49: '807' },
   { alias: 'Libyan Arab Jamahiriya', m49: '434' },
   { alias: 'Nauru', m49: '520' },
   { alias: 'Swaziland', m49: '748' },

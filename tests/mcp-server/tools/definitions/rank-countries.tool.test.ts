@@ -7,13 +7,30 @@
 
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { rankCountriesTool } from '@/mcp-server/tools/definitions/rank-countries.tool.js';
+import { M49_RETRIEVED } from '@/data/m49.generated.js';
 import type { Reply } from '../../../helpers/fake-host.js';
 import { readFixture } from '../../../helpers/fixtures.js';
-import { figureCells, missingFrom, readMarkdown, tablesOf } from '../../../helpers/surfaces.js';
+import { listRangesAndScores } from '../../../helpers/listed-series.js';
 import {
-  answerOf,
-  type CallOptions,
+  ARGELIA,
+  ARGELIA_ROWS,
+  manyCities,
+  NAMED,
+  NAMED_ROWS,
+} from '../../../helpers/named-categories.js';
+import {
+  type RankAnswer as Answer,
+  type RankData as Data,
+  exampleIn,
+  type RankInput as Input,
+  orderOf,
+  rank,
+  reasonsOf,
+  refuse,
+  walk,
+} from '../../../helpers/rank-answers.js';
+import { readMarkdown } from '../../../helpers/surfaces.js';
+import {
   linesOf,
   refusalOf,
   renewTools,
@@ -56,49 +73,6 @@ const PUBLISHED = [
 
 useFakeTime();
 
-type Input = Parameters<typeof answerOf<typeof rankCountriesTool>>[1];
-type Answer = Awaited<ReturnType<typeof answerOf<typeof rankCountriesTool>>>;
-type Data = Answer['data'];
-type Entry = Data['reference'][number] & Partial<Data['rows'][number]>;
-
-/** The cells of a place, by column heading. */
-const cellsOf = (entry: Entry): Record<string, string> => ({
-  ...(entry.rank !== undefined && { Rank: String(entry.rank) }),
-  Place: entry.area,
-  M49: entry.m49,
-  ...(entry.iso3 !== undefined && { ISO3: entry.iso3 }),
-  ...(entry.source_id !== undefined && { 'Source id': String(entry.source_id) }),
-  ...(entry.note_ids.length > 0 && { 'Note ids': entry.note_ids.join(', ') }),
-  ...figureCells(entry),
-});
-
-/**
- * Every answer has to hold the same on both surfaces, each figure beside its own place, so each is
- * checked as it comes in. An empty list has no section of its own in the markdown, which is how a
- * total of 0 reads there. The notice is returned as a reader of the markdown sees it.
- */
-async function rank(input: Input, options?: CallOptions): Promise<Answer> {
-  const { data, notice, text } = await answerOf(rankCountriesTool, input, options);
-  const shown = { ...data, notice: readMarkdown(notice) };
-  expect(missingFrom(text, shown).filter((entry) => !/^\w*total\w* = 0$/.test(entry))).toEqual([]);
-  expect({
-    options: text.includes('### Options'),
-    ranked: !text.includes('No country is ranked.'),
-    unranked: text.includes('### No rank'),
-  }).toEqual({
-    options: data.options_total > 0,
-    ranked: data.total_ranked > 0,
-    unranked: data.not_ranked_total > 0,
-  });
-  expect(tablesOf(text)).toEqual(
-    [data.rows, data.reference].filter((list) => list.length > 0).map((list) => list.map(cellsOf)),
-  );
-  return { data, notice: shown.notice, text };
-}
-
-const refuse = (input: Input, options?: CallOptions) =>
-  refusalOf(rankCountriesTool, input, options);
-
 /** Gives the catalogue the code list of places, which holds every code that the source uses. */
 function listPlaces(hosts: ToolHosts): void {
   beforeAll(() => {
@@ -109,42 +83,17 @@ function listPlaces(hosts: ToolHosts): void {
   });
 }
 
-/** Every page of a call, from the first to the one without a `next_offset`. */
-async function walk(input: Input): Promise<readonly Data[]> {
-  const pages: Data[] = [];
-  let offset: number | undefined = 0;
-  while (offset !== undefined) {
-    const { data }: Answer = await rank({ ...input, offset });
-    pages.push(data);
-    offset = data.next_offset;
-  }
-  return pages;
-}
-
-/** Rank, place and figure of each row. */
-const orderOf = ({ data }: Answer) =>
-  data.rows.map(({ area, rank, value, value_text }) => [rank, area, value ?? value_text]);
-
 const referenceOf = ({ data }: Answer) =>
   data.reference.map(({ area, value, year }) => [area, value, year]);
 
-const reasonsOf = ({ data }: Answer) =>
-  data.not_ranked.map(({ area, last_year, reason }) => [
-    area,
-    reason,
-    ...(last_year === undefined ? [] : [last_year]),
-  ]);
-
-/** The `where` that a notice proposes. */
-function exampleIn({ notice }: Answer): Record<string, string> {
-  const [example] = /\{.*\}/.exec(notice) ?? [];
-  if (example === undefined) throw new Error(`There is no example in: ${notice}`);
-  return JSON.parse(example) as Record<string, string>;
-}
-
 const HUNGER = 'SN_ITK_DEFC';
+const TIED_AT_THE_BOUND =
+  '5 countries share the published bound <2.5, so they tie. They are listed by name, and the source does not say which of them is higher or lower.';
 const JOBLESS = 'SL_TLF_UEM';
 const ADULTS = '15 years old and over';
+
+const ONLY_KENYA =
+  'Only Kenya is ranked, so its rank says nothing. Send members_of as well, such as World, and named shows where it stands.';
 
 const FAO = 'Food and Agriculture Organization of the United Nations (FAO)';
 
@@ -272,6 +221,16 @@ describe('the order', () => {
     expect(new Set(others.map(([, reason]) => reason))).toEqual(new Set(['no_data']));
     const places = [...answer.data.rows, ...answer.data.not_ranked].map(({ m49 }) => m49);
     expect(new Set(places).size).toBe(250);
+  });
+
+  it('says how many countries tie at a bound on the page, and nothing where none is on it', async () => {
+    const lowest = await rank({ limit: 2, order: 'lowest', series: HUNGER });
+    expect(orderOf(lowest)).toEqual([
+      [1, 'Algeria', '<2.5'],
+      [1, 'Brazil', '<2.5'],
+    ]);
+    expect(lowest.notice).toBe(TIED_AT_THE_BOUND);
+    expect((await rank({ limit: 2, series: HUNGER })).notice).toBe('');
   });
 
   it('is a page of twenty unless more are asked for', async () => {
@@ -425,7 +384,7 @@ describe('the figures to compare with', () => {
     // The rows have nothing for Europe, and it was asked for by name.
     expect(reasonsOf(answer)).toEqual([['Europe', 'no_data']]);
     expect(answer.data).not.toHaveProperty('members_of');
-    expect(answer.notice).toBe('');
+    expect(answer.notice).toBe(ONLY_KENYA);
   });
 
   it('are all there is when areas names regions only', async () => {
@@ -631,7 +590,7 @@ describe('a measure that has categories only', () => {
     const answer = await rank({ series: JOBLESS, year: 2011 });
     expect(answer.data.options.map(({ countries }) => countries)).toEqual([0, 0, 0]);
     expect(answer.notice).toBe(
-      'SL_TLF_UEM has no overall figure by age. No country asked for has a figure in any category in the years sent: leave out year and since_year for the latest ones.',
+      'SL_TLF_UEM has no overall figure by age. No country asked for has a figure that can be ranked in any category in the years sent: leave out year and since_year for the latest ones.',
     );
   });
 
@@ -662,7 +621,7 @@ describe('a measure that has categories only', () => {
       'Ukraine',
     ]);
     expect(answer.notice).toBe(
-      'SI_RMT_COST_BC has no overall figure by place. No category is shared by two of the countries asked for, so none puts them in order. Call sdg_query_data with breakdown all to see what each of them has.',
+      'SI_RMT_COST_BC has no overall figure by place. No category would rank more than one of the countries asked for, so none puts them in order. Call sdg_query_data with breakdown all to see what each of them has.',
     );
     const india = await rank({ series: 'SI_RMT_COST_BC', where: { place: 'india' } });
     expect(orderOf(india)).toEqual([[1, 'Bahrain', 2.71]]);
@@ -955,6 +914,31 @@ describe('the places', () => {
     expect((await rank({ areas: [], series: HUNGER })).data).toEqual(world.data);
   });
 
+  it('can be all 56 countries of the Commonwealth, which has no list here', async () => {
+    const codes = `ATG AUS BGD BHS BLZ BRB BRN BWA CAN CMR CYP DMA FJI GAB GBR GHA GMB GRD GUY IND
+      JAM KEN KIR KNA LCA LKA LSO MDV MLT MOZ MUS MWI MYS NAM NGA NRU NZL PAK PNG RWA SGP SLB SLE SWZ
+      SYC TGO TON TTO TUV TZA UGA VCT VUT WSM ZAF ZMB`;
+    const answer = await rank({ areas: codes.split(/\s+/), series: HUNGER });
+    expect(orderOf(answer)).toEqual([
+      [1, 'Zambia', 41],
+      [2, 'Kenya', 34.9],
+      [3, 'Nigeria', 22.2],
+      [4, 'Uganda', 20.9],
+      [5, 'United Republic of Tanzania', 19.1],
+    ]);
+    expect(answer.data).toMatchObject({ not_ranked_total: 51, unresolved_areas: [] });
+  });
+
+  it.each<[string, Record<string, unknown>, unknown[]]>([
+    ['countries', { countries: ['Kenya', 'Mexico'] }, [undefined, 2]],
+    ['region', { region: 'SSA' }, ['Sub-Saharan Africa', 6]],
+    ['group', { group: 'SSA' }, ['Sub-Saharan Africa', 6]],
+  ])('can be sent as %s, and the series as indicator', async (_, places, expected) => {
+    const { data } = await rank({ ...places, indicator: HUNGER } as unknown as Input);
+    expect(data.series?.code).toBe(HUNGER);
+    expect([data.members_of?.name, data.total_ranked]).toEqual(expected);
+  });
+
   it('of areas are added to those of members_of, each country once', async () => {
     const answer = await rank({
       areas: ['Mexico', 'KEN', '404', ' kenya ', 'Sub-Saharan Africa'],
@@ -1024,6 +1008,193 @@ describe('the places', () => {
   });
 });
 
+describe('a country named beside a group', () => {
+  shareTools(PUBLISHED);
+
+  /** `named` with the texts that its numbers stand for, which each page counts afresh. */
+  const namedIn = ({ named, notes, sources }: Data) =>
+    named?.map(({ note_ids = [], source_id, ...entry }) => ({
+      ...entry,
+      notes: note_ids.map((id) => notes[id - 1]?.text),
+      source: source_id === undefined ? undefined : sources[source_id - 1]?.text,
+    }));
+
+  it('comes with its rank on every page, one past the end included', async () => {
+    const input = { areas: ['Kenya'], limit: 1, members_of: 'World', series: HUNGER };
+    const pages = [];
+    for (const offset of [0, 2, 400]) pages.push((await rank({ ...input, offset })).data);
+    const kenya = {
+      area: 'Kenya',
+      iso3: 'KEN',
+      m49: '404',
+      nature: 'estimated',
+      notes: ['3-year average of the period 2023-2025. Estimates are based on projected values.'],
+      period_covered: '2023-2025',
+      rank: 3,
+      source: FAO,
+      status: 'Estimated value',
+      value: 34.9,
+      year: 2024,
+    };
+    expect(pages.map(namedIn)).toEqual([[kenya], [kenya], [kenya]]);
+    expect(pages.map(({ rows }) => rows.map(({ area }) => area))).toEqual([
+      ['Madagascar'],
+      ['Kenya'],
+      [],
+    ]);
+    // On its own page the entry is the row itself.
+    expect(pages[1]?.named).toEqual(pages[1]?.rows);
+    expect(pages.every(({ total_ranked }) => total_ranked === 14)).toBe(true);
+  });
+
+  it('leaves the ranking as it is without the name', async () => {
+    const input = {
+      limit: 1,
+      members_of: 'World',
+      offset: 1,
+      series: JOBLESS,
+      where: { age: ADULTS },
+    };
+    const plain = await rank(input);
+    // Tanzania is on another page, with a source and a note of its own.
+    const answer = await rank({ ...input, areas: ['United Republic of Tanzania'] });
+    const { citation, named, notes, notice, sources, ...others } = answer.data;
+    expect(others).toEqual(
+      Object.fromEntries(
+        Object.entries(plain.data).filter(
+          ([key]) => !['citation', 'notes', 'notice', 'sources'].includes(key),
+        ),
+      ),
+    );
+    expect(notice).toBe(plain.data.notice);
+    expect(plain.data).not.toHaveProperty('named');
+    expect(sources.slice(0, plain.data.sources.length)).toEqual(plain.data.sources);
+    expect(notes.slice(0, plain.data.notes.length)).toEqual(plain.data.notes);
+    const [entry] = named ?? [];
+    expect(entry).toMatchObject({ area: 'United Republic of Tanzania', rank: 5, value: 2.43 });
+    expect(entry?.source_id).toBeGreaterThan(plain.data.sources.length);
+    expect(citation).toContain(sources.at(-1)?.text);
+  });
+
+  it('is there once however it is typed, in the order asked, without the names that fit none', async () => {
+    const answer = await rank({
+      areas: ['Uganda', 'Congo', 'KEN', 'kenya', '404', 'Atlantis', 'Europe'],
+      members_of: 'World',
+      series: HUNGER,
+    });
+    expect(answer.data.named?.map(({ area, rank: place }) => [area, place])).toEqual([
+      ['Uganda', 5],
+      ['Kenya', 3],
+    ]);
+    expect(answer.data.unresolved_areas.map(({ input }) => input)).toEqual(['Congo', 'Atlantis']);
+  });
+
+  it.each<[string, Input]>([
+    ['neither input', { series: HUNGER }],
+    ['a group alone', { members_of: 'World', series: HUNGER }],
+    ['countries without a group', { areas: ['Kenya', 'Uganda'], series: HUNGER }],
+    ['a region', { areas: ['Europe'], members_of: 'World', series: HUNGER }],
+    ['blanks', { areas: ['', ' '], members_of: 'World', series: HUNGER }],
+    ['no name that fits', { areas: ['Atlantis'], members_of: 'World', series: HUNGER }],
+    ['categories to choose from', { areas: ['Kenya'], members_of: 'World', series: JOBLESS }],
+    ['series to choose from', { areas: ['Kenya'], members_of: 'World', series: '1.5.1' }],
+    ['national currencies', { areas: ['Kenya'], members_of: 'World', series: 'GR_G14_XDC' }],
+    ['a series nobody has', { areas: ['Kenya'], members_of: 'World', series: 'ER_MRN_MARIN' }],
+  ])('has no list of its own with %s', async (_, input) => {
+    const { data, text } = await rank(input);
+    expect(data).not.toHaveProperty('named');
+    expect(text).not.toContain('Countries named in areas');
+  });
+
+  it('has the reason when it has no rank', async () => {
+    const answer = await rank({
+      areas: ['\u{c5}land Islands', 'North Korea', 'Kenya'],
+      limit: 1,
+      members_of: 'World',
+      series: HUNGER,
+    });
+    expect(answer.data.named).toEqual([
+      { area: '\u{c5}land Islands', iso3: 'ALA', m49: '248', reason: 'no_data' },
+      {
+        area: "Democratic People's Republic of Korea",
+        iso3: 'PRK',
+        last_year: 2018,
+        m49: '408',
+        reason: 'outside_window',
+        source_note: 'NaN = A figure was not provided',
+      },
+      expect.objectContaining({ area: 'Kenya', rank: 3 }),
+    ]);
+  });
+
+  it('from outside the group is ranked with it, and the notice says so', async () => {
+    const input = { members_of: 'Sub-Saharan Africa', order: 'lowest', series: HUNGER } as const;
+    const membership = `Membership of Sub-Saharan Africa follows the UNSD M49 table as read on ${M49_RETRIEVED}. A recent change may not be in it.`;
+    const one = await rank({ ...input, areas: ['Mexico', 'Kenya'] });
+    expect(orderOf(one).slice(0, 2)).toEqual([
+      [1, 'Mexico', 3.1],
+      [2, 'United Republic of Tanzania', 19.1],
+    ]);
+    expect(one.data.named?.map(({ area, rank: place }) => [area, place])).toEqual([
+      ['Mexico', 1],
+      ['Kenya', 5],
+    ]);
+    expect(one.notice).toBe(
+      `Mexico is not in Sub-Saharan Africa and is ranked with its countries, which moves the ranks after it. ${membership}`,
+    );
+    const two = await rank({ ...input, areas: ['Mexico', 'Chile'] });
+    expect(two.notice).toBe(
+      `Mexico and Chile are not in Sub-Saharan Africa and are ranked with its countries, which moves the ranks after them. ${membership}`,
+    );
+    // North Korea has no rank, so it moves none.
+    const none = await rank({ ...input, areas: ['North Korea', 'Kenya'] });
+    expect(none.notice).toBe(membership);
+  });
+
+  it('from outside is named up to the fifth, and counted from there', async () => {
+    const input = { members_of: 'Sub-Saharan Africa', series: HUNGER };
+    const five = ['Mexico', 'Albania', 'Brazil', 'China', 'Mongolia'];
+    const start = 'Mexico, Albania, Brazil, China';
+    const end = 'not in Sub-Saharan Africa and are ranked with its countries';
+    expect((await rank({ ...input, areas: five })).notice).toContain(
+      `${start}, and Mongolia are ${end}`,
+    );
+    expect((await rank({ ...input, areas: [...five, 'Chile'] })).notice).toContain(
+      `${start}, Mongolia, and 1 more are ${end}`,
+    );
+    expect((await rank({ ...input, areas: [...five, 'Chile', 'Algeria'] })).notice).toContain(
+      `${start}, Mongolia, and 2 more are ${end}`,
+    );
+  });
+});
+
+describe('one country alone', () => {
+  shareTools(PUBLISHED);
+
+  it.each<[string, readonly string[]]>([
+    ['by itself', ['Kenya']],
+    ['typed twice', ['KEN', '404']],
+    ['beside a region', ['Kenya', 'Europe']],
+    ['beside a name that fits none', ['Kenya', 'Atlantis']],
+  ])('is ranked first of one, %s, and the notice says what to send', async (_, areas) => {
+    const { data, notice } = await rank({ areas: [...areas], series: HUNGER });
+    expect(data).toMatchObject({ rows: [{ area: 'Kenya', rank: 1 }], total_ranked: 1 });
+    expect(notice).toBe(ONLY_KENYA);
+  });
+
+  it('gets no such notice without a rank, beside another country or in a group', async () => {
+    for (const input of [
+      { areas: ['\u{c5}land Islands'] },
+      { areas: ['Kenya', 'North Korea'] },
+      { areas: ['Kenya', 'Uganda'] },
+      { areas: ['Kenya'], members_of: 'World' },
+    ]) {
+      const { notice } = await rank({ ...input, series: HUNGER });
+      expect(notice).not.toContain('says nothing');
+    }
+  });
+});
+
 describe('a category', () => {
   shareTools(PUBLISHED);
 
@@ -1064,6 +1235,36 @@ describe('a category', () => {
   ])('that is a city is found %s', async (_, place, country, value) => {
     const answer = await rank({ series: 'SP_TRN_PUBL', where: { place } });
     expect(orderOf(answer)).toEqual([[1, country, value]]);
+  });
+});
+
+describe('another name of a category in where', () => {
+  shareTools([...NAMED_ROWS, ...ARGELIA_ROWS, ...manyCities(27)]);
+
+  it.each(NAMED)('$where of $series ranks by $breakdown', async (named) => {
+    const { area, breakdown, series, value, where } = named;
+    const answer = await rank({ areas: [area], series, where });
+    expect(answer.data.breakdown_used).toEqual(breakdown);
+    expect(orderOf(answer)).toEqual([[1, area, value]]);
+  });
+
+  it('that three cities share leaves the choice to the caller', async () => {
+    const { data } = await rank({ series: 'SP_TRN_PUBL', where: { place: 'Argelia' } });
+    expect(data.outcome).toBe('category_needed');
+    expect(data.options.map(({ category }) => category)).toEqual(ARGELIA);
+  });
+
+  it('that no category has is answered with the nearest of them', async () => {
+    const levels = await refuse({ series: 'SE_TOT_CPLR', where: { education: 'secondary' } });
+    expect(levels).toMatchObject({
+      message:
+        'education "secondary" fits no category of SE_TOT_CPLR. It has: "Lower secondary education"; "Upper secondary education"; "Primary education (ISCED11_1)".',
+      reason: 'unknown_breakdown',
+    });
+    // 33 cities, of which one is a letter away.
+    const { message } = await refuse({ series: 'SP_TRN_PUBL', where: { place: 'Medelin' } });
+    expect(message).toMatch(/It has: "Antioquia_Medell\u{ED}n"; .*"; and 8 more\.$/u);
+    expect(message.match(/"; "/g)).toHaveLength(24);
   });
 });
 
@@ -1187,7 +1388,7 @@ describe('a call that cannot be answered', () => {
     code: JsonRpcErrorCode.ValidationError,
     reason: 'unknown_breakdown',
     recovery:
-      'Use one of the categories listed in the message, or call sdg_describe_indicator with include all_categories for all of them.',
+      'Use one of the categories listed in the message, or call sdg_describe_indicator with include all_categories for all of them. For place, name the country in its areas too.',
   };
 
   it('for a category that the series does not have lists those it has', async () => {
@@ -1215,6 +1416,9 @@ describe('a call that cannot be answered', () => {
     expect(none).toMatchObject({
       ...UNKNOWN_BREAKDOWN,
       message: 'place "Nairobi" fits nothing, because SN_ITK_DEFC is not split by place.',
+      // The message lists no category, so the hint sends nobody to look for one there.
+      recovery:
+        'Leave out of where what the series is not split by. sdg_describe_indicator with the series shows the dimensions and categories it has.',
     });
   });
 
@@ -1223,8 +1427,11 @@ describe('a call that cannot be answered', () => {
     ['offset', { offset: -1 }],
     ['order', { order: 'best' }],
     ['year', { year: 2020.5 }],
-    ['areas', { areas: Array.from({ length: 51 }, () => 'Kenya') }],
+    ['areas', { areas: Array.from({ length: 251 }, () => 'Kenya') }],
     ['gender', { where: { gender: 'female' } }],
+    // Kenya alone would have rank 1 of 1, and Africa is not ranked itself.
+    ['country', { country: 'Kenya' }],
+    ['area', { area: 'Africa' }],
   ])('for a wrong %s names it', async (name, input) => {
     const refusal = await refuseUnasked({ series: HUNGER, ...input } as Input);
     expect(refusal.code).toBe(JsonRpcErrorCode.InvalidParams);
@@ -1334,10 +1541,12 @@ describe('the pages', () => {
   it('serve the largest limit as it is, and lower one above it', async () => {
     const largest = await rank({ limit: 250, series: HUNGER });
     expect(largest.data).not.toHaveProperty('applied_limit');
-    expect(largest.notice).toBe('');
+    expect(largest.notice).toBe(TIED_AT_THE_BOUND);
     const above = await rank({ limit: 1_000, series: HUNGER });
     expect(above.data).toEqual({ ...largest.data, applied_limit: 250, notice: above.notice });
-    expect(above.notice).toBe('limit 1000 is above the most this tool serves, so 250 was applied.');
+    expect(above.notice).toBe(
+      `${TIED_AT_THE_BOUND} limit 1000 is above the most this tool serves, so 250 was applied.`,
+    );
   });
 
   it('refuse a limit above the cap where the operator wants it so', async () => {
@@ -1433,6 +1642,146 @@ describe('the source', () => {
   });
 });
 
+describe('a measure that has only a range for some countries', () => {
+  const hosts = shareTools(linesOf('figures/figures.csv', 'DI_ILL_IN'));
+  beforeAll(() => listRangesAndScores(hosts.sources));
+
+  // Drug trafficking in million USD. Numbers: Mexico to 2018, Peru to 2017. Ranges: Afghanistan to
+  // 2023, Colombia to 2019, Myanmar to 2025.
+  const DRUGS = 'Illicit Financial Flows: Drug trafficking';
+  const MIGRANTS = 'Illicit Financial Flows: Smuggling of migrants';
+  const drugs = { series: 'DI_ILL_IN', where: { category: DRUGS } };
+
+  it('ranks the numbers and names each range, whose years do not move the window', async () => {
+    const answer = await rank(drugs);
+    expect(orderOf(answer)).toEqual([
+      [1, 'Mexico', 10952],
+      [2, 'Peru', 1657],
+    ]);
+    expect(answer.data).toMatchObject({
+      outcome: 'ok',
+      total_ranked: 2,
+      window: { since_year: 2013 },
+      years_in_ranking: { newest: 2018, oldest: 2017 },
+    });
+    expect(answer.data.not_ranked.slice(0, 4)).toEqual([
+      {
+        area: 'Afghanistan',
+        last_year: 2023,
+        m49: '4',
+        reason: 'range_only',
+        value_text: '190 to 260',
+      },
+      {
+        area: 'Colombia',
+        last_year: 2019,
+        m49: '170',
+        reason: 'range_only',
+        value_text: '1478 to 10235',
+      },
+      {
+        area: 'Myanmar',
+        last_year: 2025,
+        m49: '104',
+        reason: 'range_only',
+        value_text: '564 to 974',
+      },
+      { area: 'Åland Islands', m49: '248', reason: 'no_data' },
+    ]);
+    expect(readMarkdown(answer.text)).toContain(
+      'range_only: Afghanistan (M49 4), 190 to 260 in 2023; Colombia (M49 170), 1478 to 10235 in 2019; Myanmar (M49 104), 564 to 974 in 2025',
+    );
+  });
+
+  it('gives a country named beside a group its range and the reason', async () => {
+    const answer = await rank({ ...drugs, areas: ['Myanmar', 'Peru'], members_of: 'World' });
+    expect(answer.data.named).toMatchObject([
+      {
+        area: 'Myanmar',
+        last_year: 2025,
+        lower: 564,
+        reason: 'range_only',
+        upper: 974,
+        value: null,
+        value_text: '564 to 974',
+        year: 2025,
+      },
+      { area: 'Peru', rank: 2, value: 1657, year: 2017 },
+    ]);
+    expect(answer.data.named?.[0]).not.toHaveProperty('rank');
+    expect(answer.data.named?.[1]).not.toHaveProperty('reason');
+  });
+
+  it('says that there is only a range where no number is left to rank', async () => {
+    const alone = await rank({ ...drugs, areas: ['Myanmar'] });
+    expect(alone.data).toMatchObject({
+      not_ranked: [{ last_year: 2025, reason: 'range_only', value_text: '564 to 974' }],
+      outcome: 'no_data',
+      // Without a number, the range decides the years.
+      window: { since_year: 2020 },
+    });
+    expect(alone.notice).toBe(
+      'For every country asked for that has a figure since 2020, the latest one is only a range, so none is ranked. value_text in not_ranked holds each range.',
+    );
+    const inYear = await rank({ ...drugs, year: 2019 });
+    expect(reasonsOf(inYear).slice(0, 4)).toEqual([
+      ['Afghanistan', 'range_only', 2019],
+      ['Colombia', 'range_only', 2019],
+      ['Mexico', 'outside_window', 2018],
+      ['Myanmar', 'outside_window', 2025],
+    ]);
+    expect(inYear.notice).toBe(
+      'For every country asked for that has a figure for 2019, it is only a range, so none is ranked. value_text in not_ranked holds each range.',
+    );
+    // Nothing at all for 2026 is another matter.
+    const later = await rank({ ...drugs, year: 2026 });
+    expect(later.notice).toContain(
+      'No country asked for has a figure for 2026. The newest is from 2025',
+    );
+  });
+
+  it('says so beside what else there is to say', async () => {
+    const { notice } = await rank({ ...drugs, areas: ['Myanmar'], limit: 999, offset: 7 });
+    expect(notice).toMatch(
+      /^For every country asked for .* holds each range\. offset 7 is past the end: the longest list here has 1 entry\. .*250/,
+    );
+  });
+
+  it('counts for a category the countries that it would rank', async () => {
+    const answer = await rank({ series: 'DI_ILL_IN' });
+    expect(answer.data.options).toEqual([
+      { category: DRUGS, countries: 2, dimension: 'category' },
+      { category: MIGRANTS, countries: 1, dimension: 'category' },
+    ]);
+    expect(answer.notice).toBe(
+      `DI_ILL_IN has no overall figure by category. Send where with one category for each dimension in options. The most countries, 2, can be ranked for {"category":"${DRUGS}"}, and for 3 more the latest figure is only a range.`,
+    );
+    const chosen = await rank({ series: 'DI_ILL_IN', where: exampleIn(answer) });
+    expect(chosen.data.total_ranked).toBe(2);
+  });
+
+  it('does not say that two countries share no category when one of them has a range in it', async () => {
+    const answer = await rank({ areas: ['Mexico', 'Myanmar'], series: 'DI_ILL_IN' });
+    expect(answer.data.options.map(({ countries }) => countries)).toEqual([1, 1]);
+    expect(answer.notice).toBe(
+      'DI_ILL_IN has no overall figure by category. No category would rank more than one of the countries asked for, so none puts them in order. Call sdg_query_data with breakdown all to see what each of them has.',
+    );
+  });
+
+  it('blames the years sent only where they are the cause', async () => {
+    const start = 'DI_ILL_IN has no overall figure by category.';
+    const ranges = `${start} For every country asked for that has a figure, the latest one is only a range in every category, so there is nothing to rank. sdg_query_data with breakdown all shows the ranges.`;
+    const years = `${start} No country asked for has a figure that can be ranked in any category in the years sent: leave out year and since_year for the latest ones.`;
+    const noticeOf = async (input: Partial<Input>) =>
+      (await rank({ ...input, series: 'DI_ILL_IN' })).notice;
+    expect(await noticeOf({ areas: ['Myanmar', 'Colombia'] })).toBe(ranges);
+    expect(await noticeOf({ areas: ['Myanmar'], year: 2024 })).toBe(ranges);
+    // Mexico has numbers up to 2018.
+    expect(await noticeOf({ areas: ['Mexico', 'Myanmar'], since_year: 2020 })).toBe(years);
+    expect(await noticeOf({ areas: ['Mexico'], year: 2021 })).toBe(years);
+  });
+});
+
 describe('a ranking of other sources', () => {
   const hosts = renewTools([]);
 
@@ -1518,6 +1867,53 @@ describe('a ranking of other sources', () => {
     expect(alike.notice).toBe('');
   });
 
+  it('says last of the figures what decides the members of a group', async () => {
+    // Uganda, Chad and Lao PDR are among the least developed countries. Kenya is not.
+    const bound = { comment: 'Obs_Value = <2.5;', series, value: '' };
+    hosts.sources.rows = [
+      writeFigure({ ...bound, area: UGANDA }),
+      withColumn(writeFigure({ ...bound, area: '148' }), 'NATURE', 'E'),
+      writeFigure({ area: '418', series, value: 7, year: 2019 }),
+      writeFigure({ area: KENYA, series, value: 9 }),
+    ];
+    const membership = `Membership of Least Developed Countries (LDCs) follows the UNSD M49 table as read on ${M49_RETRIEVED}. A recent change may not be in it.`;
+    const answer = await rank({ members_of: 'LDCs', series });
+    expect(answer.data.total_ranked).toBe(3);
+    expect(answer.notice).toBe(
+      `2 countries share the published bound <2.5, so they tie. They are listed by name, and the source does not say which of them is higher or lower. The figures are from 2019 to 2020, each the country's latest. Send year to rank one exact year. 2020 has a figure for the most of them, 2 of 3. The ranking mixes figures of different nature: country data (2) and estimated (1). ${membership}`,
+    );
+    const past = await rank({ limit: 251, members_of: 'LDCs', offset: 90, series, year: 2019 });
+    expect(past.notice).toBe(
+      `${membership} offset 90 is past the end: the longest list here has 43 entries. limit 251 is above the most this tool serves, so 250 was applied.`,
+    );
+    // Read, and with a figure for none of them.
+    const none = await rank({ members_of: 'EU', series });
+    expect(none.data.outcome).toBe('no_data');
+    expect(none.notice).toMatch(
+      /do have data\. Membership of European Union follows the EU's list of its countries as read on [\d-]+\. A recent change may not be in it\.$/,
+    );
+  });
+
+  it.each<[string, Data['outcome'], Input]>([
+    ['every country of the world', 'ok', { members_of: 'World', series }],
+    ['countries named one by one', 'ok', { areas: ['Uganda', 'Kenya'], series }],
+    ['series to choose from', 'choose_series', { members_of: 'LDCs', series: '2.1.1' }],
+    ['a series nobody has', 'no_data', { members_of: 'LDCs', series: 'ER_MRN_MARIN' }],
+    ['a category to choose', 'category_needed', { members_of: 'LDCs', series: JOBLESS }],
+    ['two units', 'not_comparable', { members_of: 'LDCs', series: 'SG_XPD_ESSRV' }],
+  ])('says nothing of membership with %s', async (_, outcome, input) => {
+    hosts.sources.rows = [
+      writeFigure({ area: UGANDA, series }),
+      writeFigure({ area: UGANDA, dims: { AGE: 'Y15T24' }, series: JOBLESS }),
+      writeFigure({ area: UGANDA, dims: { AGE: 'Y_GE25' }, series: JOBLESS }),
+      writeFigure({ area: UGANDA, series: 'SG_XPD_ESSRV' }),
+      writeFigure({ area: '148', series: 'SG_XPD_ESSRV', unit: 'NUMBER' }),
+    ];
+    const { data, notice } = await rank(input);
+    expect(data.outcome).toBe(outcome);
+    expect(notice).not.toMatch(/membership/i);
+  });
+
   it('has the base periods of the figures it shows, every one of them', async () => {
     const line = (area: string, year: string) =>
       withColumn(writeFigure({ area, series, unit: 'CON_USD' }), 'BASE_PER', year);
@@ -1543,6 +1939,90 @@ describe('a ranking of other sources', () => {
     // The comment is only how the source writes the bound, and no row names a source.
     expect(answer.data).toMatchObject({ notes: [], sources: [] });
     expect(answer.data.citation).not.toContain('Sources');
+  });
+
+  const range = (
+    area: string,
+    year: number,
+    more: Partial<Parameters<typeof writeFigure>[0]> = {},
+  ) => writeFigure({ area, lower: 10, series, upper: 20, value: 'NaN', year, ...more });
+
+  it('never takes an older number in place of a range, and does take a newer one', async () => {
+    hosts.sources.rows = [
+      writeFigure({ area: KENYA, series, value: 90, year: 2018 }),
+      range(KENYA, 2020),
+      range(UGANDA, 2018),
+      writeFigure({ area: UGANDA, series, value: 30, year: 2020 }),
+      writeFigure({ area: FRANCE, comment: 'Obs_Value = >95;', series, value: '', year: 2020 }),
+      writeFigure({ area: ITALY, comment: 'Obs_Value = >95;', series, value: '', year: 2020 }),
+      range('1', 2020),
+    ];
+    const answer = await rank({ areas: FOUR, series });
+    expect(orderOf(answer)).toEqual([
+      [1, 'France', '>95'],
+      [1, 'Italy', '>95'],
+      [3, 'Uganda', 30],
+    ]);
+    expect(answer.data.not_ranked).toEqual([
+      { area: 'Kenya', last_year: 2020, m49: '404', reason: 'range_only', value_text: '10 to 20' },
+    ]);
+    // Nothing is ordered in the comparison, so the range of the World stands there as it is.
+    expect(answer.data.reference).toMatchObject([
+      { area: 'World', lower: 10, upper: 20, value: null, value_text: '10 to 20' },
+    ]);
+    expect(answer.notice).toMatch(/^2 countries share the published bound >95/);
+    const before = await rank({ areas: FOUR, series, year: 2018 });
+    expect(orderOf(before)).toEqual([[1, 'Kenya', 90]]);
+  });
+
+  it('counts the years from a figure that gets a rank', async () => {
+    // The number of 2020 is older than the range of its own country.
+    hosts.sources.rows = [
+      writeFigure({ area: KENYA, series, value: 90, year: 2020 }),
+      range(KENYA, 2021),
+      writeFigure({ area: FRANCE, series, value: 5, year: 2012 }),
+    ];
+    const answer = await rank({ areas: FOUR, series });
+    expect(answer.data.window).toEqual({ since_year: 2007 });
+    expect(orderOf(answer)).toEqual([[1, 'France', 5]]);
+    expect(reasonsOf(answer)[0]).toEqual(['Kenya', 'range_only', 2021]);
+  });
+
+  it('counts for the fullest year neither ranges nor countries without a rank', async () => {
+    hosts.sources.rows = [
+      ...[KENYA, UGANDA, ITALY].map((area) => writeFigure({ area, series, year: 2017 })),
+      range(ITALY, 2018),
+      writeFigure({ area: KENYA, series, year: 2019 }),
+      writeFigure({ area: UGANDA, series, year: 2018 }),
+      writeFigure({ area: FRANCE, series, year: 2019 }),
+      range(FRANCE, 2018),
+    ];
+    const answer = await rank({ areas: FOUR, series });
+    expect(answer.data.total_ranked).toBe(3);
+    // Of the three, two have a number for 2017 and two for 2019. With Italy it would be 2017.
+    expect(answer.notice).toContain('2019 has a figure for the most of them, 2 of 3.');
+  });
+
+  it('counts a country for a category when one of its combinations can be ranked', async () => {
+    const young = { AGE: 'Y15T24' };
+    const older = { AGE: 'Y_GE25' };
+    hosts.sources.rows = [
+      writeFigure({ area: KENYA, dims: { ...young, SEX: 'F' }, series, year: 2019 }),
+      range(KENYA, 2020, { dims: { ...older, SEX: 'F' } }),
+      range(UGANDA, 2020, { dims: { ...young, SEX: 'F' } }),
+      writeFigure({ area: FRANCE, dims: { ...young, SEX: 'M' }, series }),
+      writeFigure({ area: ITALY, dims: { ...young, SEX: 'F' }, series }),
+    ];
+    const answer = await rank({ areas: FOUR, series });
+    expect(answer.data.options).toEqual([
+      { category: 'Female', countries: 2, dimension: 'sex' },
+      { category: 'Male', countries: 1, dimension: 'sex' },
+      { category: '15 to 24 years old', countries: 3, dimension: 'age' },
+      { category: '25 years old and over', countries: 0, dimension: 'age' },
+    ]);
+    expect(answer.notice).toMatch(/The most countries, 2, can be ranked for .* and for 1 more /);
+    const chosen = await rank({ areas: FOUR, series, where: exampleIn(answer) });
+    expect(chosen.data.total_ranked).toBe(2);
   });
 
   it('gives each reason for a country without a rank, in one order', async () => {
@@ -1575,6 +2055,19 @@ describe('a ranking of other sources', () => {
       { area: 'Uganda', m49: '800', reason: 'no_data', source_note: 'Suppressed' },
     ]);
     expect(answer.data.reference).toEqual([]);
+    // Beside a group each has the same entry again, and its ISO code. Europe is no country.
+    const grouped = await rank({
+      areas: [...FOUR, 'Chad', 'Europe'],
+      limit: 250,
+      members_of: 'World',
+      series,
+    });
+    const { named = [], not_ranked } = grouped.data;
+    expect(named.map(({ area }) => area)).toEqual([...FOUR, 'Chad']);
+    for (const { iso3, ...entry } of named.filter(({ rank: place }) => place === undefined)) {
+      expect(iso3).toMatch(/^[A-Z]{3}$/);
+      expect(not_ranked).toContainEqual(entry);
+    }
   });
 
   it('compares with a later World figure where there is no other', async () => {

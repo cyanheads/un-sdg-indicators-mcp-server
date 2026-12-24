@@ -36,16 +36,29 @@ export const figureShape = {
   value: z
     .number()
     .nullable()
-    .describe('The figure as published. Null when the source publishes only a bound.'),
-  value_text: z.string().optional().describe('The published bound, such as "<2.5".'),
+    .describe(
+      'The figure as published, in the unit of its series, which can be thousands or millions. Null when the source publishes only a bound or a range.',
+    ),
+  value_text: z
+    .string()
+    .optional()
+    .describe(
+      'What the source publishes in place of one number: a bound such as "<2.5", or a range such as "1100 to 2100", whose ends are lower and upper.',
+    ),
   value_scaled: z
     .number()
     .optional()
     .describe(
       'The figure in the base unit, when it is published in thousands, millions and so on.',
     ),
-  lower: z.number().optional().describe('Lower bound of the uncertainty interval.'),
-  upper: z.number().optional().describe('Upper bound of the uncertainty interval.'),
+  lower: z
+    .number()
+    .optional()
+    .describe('Lower bound of the uncertainty interval, or of a published range.'),
+  upper: z
+    .number()
+    .optional()
+    .describe('Upper bound of the uncertainty interval, or of a published range.'),
   nature: z
     .string()
     .optional()
@@ -94,7 +107,9 @@ export type Change = TypeOf<typeof changeShape>;
 export const comparabilityShape = {
   kind: z
     .enum(['source', 'nature', 'status', 'note', 'series_break'])
-    .describe('What differs. series_break: the source states a break between the two years.'),
+    .describe(
+      'What differs. note: the comments, apart from the period an average is over. series_break: the source states a break between the two years.',
+    ),
   detail: z.string().describe('The two sides, or what the source says about the break.'),
 };
 export type Comparability = TypeOf<typeof comparabilityShape>;
@@ -184,6 +199,6 @@ export const whereInput = z
   .strictObject(whereShape)
   .optional()
   .describe(
-    'Keep only these categories, one per dimension, by label or code: {"sex": "female"}. Case and accents are ignored. Dimensions left out use the overall figure when there is one. sdg_describe_indicator lists the categories of a series.',
+    'Keep only these categories, one per dimension, by label or code: {"sex": "female"}. Case and accents are ignored, and common names work: women, 15-24, 15+, rural areas, poorest, primary, or the city alone of a label such as Antioquia_Medellín. Dimensions left out use the overall figure when there is one. sdg_describe_indicator lists the categories of a series.',
   );
 export type Where = NonNullable<z.infer<typeof whereInput>>;

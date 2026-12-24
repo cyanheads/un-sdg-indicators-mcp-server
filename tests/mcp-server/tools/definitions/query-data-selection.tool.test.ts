@@ -9,6 +9,13 @@ import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { describe, expect, it } from 'vitest';
 import type { Reply } from '../../../helpers/fake-host.js';
 import {
+  ARGELIA,
+  ARGELIA_ROWS,
+  manyCities,
+  NAMED,
+  NAMED_ROWS,
+} from '../../../helpers/named-categories.js';
+import {
   ask,
   labelOf,
   only,
@@ -30,6 +37,74 @@ const SECOND = 1_000;
 const DOWN: Reply = { body: 'Service Unavailable', status: 503 };
 
 useFakeTime();
+
+describe('another name of a category in where', () => {
+  const inPlace = (area: string, code: string, place: string, value: number): string =>
+    writeFigure({ area, dims: { CUST_BREAKDOWN: code }, place, series: 'SP_TRN_PUBL', value });
+
+  shareTools([
+    ...NAMED_ROWS,
+    ...ARGELIA_ROWS,
+    ...manyCities(27),
+    inPlace('558', 'C2001', 'Granada', 10),
+    inPlace('170', 'C2002', 'Antioquia_Granada', 20),
+    inPlace('170', 'C2003', 'Cundinamarca_Granada', 30),
+    inPlace('404', 'C2004', 'Nairobi', 40),
+  ]);
+
+  it.each(NAMED)('$where of $series gives the figures of $breakdown', async (named) => {
+    const { area, breakdown, series, value, where } = named;
+    const answer = await ask({ areas: [area], latest_only: true, series: [series], where });
+    expect(only(answer.data.rows)).toMatchObject({ breakdown, value });
+    expect(answer.data.missing).toEqual([]);
+  });
+
+  it('that three cities share gives each under its own label', async () => {
+    const { data } = await ask({
+      areas: ['Colombia'],
+      series: ['SP_TRN_PUBL'],
+      where: { place: 'argelia' },
+    });
+    expect(data.rows.map(({ breakdown, value }) => [breakdown.place, value])).toEqual(
+      ARGELIA.map((place, index) => [place, 10 * (index + 1)]),
+    );
+  });
+
+  it('is settled for each country by itself, also where one has it as the whole label', async () => {
+    const { data } = await ask({
+      areas: ['Nicaragua', 'Colombia', 'Kenya'],
+      series: ['SP_TRN_PUBL'],
+      where: { place: 'Granada' },
+    });
+    expect(data.rows.map(({ area, breakdown, value }) => [area, breakdown.place, value])).toEqual([
+      ['Nicaragua', 'Granada', 10],
+      ['Colombia', 'Antioquia_Granada', 20],
+      ['Colombia', 'Cundinamarca_Granada', 30],
+    ]);
+    expect(data.missing).toMatchObject([{ area: 'Kenya', reason: 'no_such_category' }]);
+  });
+
+  it('that no category has is answered with the nearest of them', async () => {
+    const levels = await refuse({
+      areas: ['Equatorial Guinea'],
+      series: ['SE_TOT_CPLR'],
+      where: { education: 'secondary' },
+    });
+    expect(levels).toMatchObject({
+      message:
+        'education "secondary" fits no category of the figures read for these places. They have: "Lower secondary education"; "Upper secondary education"; "Primary education (ISCED11_1)".',
+      reason: 'unknown_breakdown',
+    });
+    // 35 cities, of which one is a letter away.
+    const { message } = await refuse({
+      areas: ['Colombia'],
+      series: ['SP_TRN_PUBL'],
+      where: { place: 'Medelin' },
+    });
+    expect(message).toMatch(/They have: "Antioquia_Medell\u{ED}n"; .*"; and 10 more\.$/u);
+    expect(message.match(/"; "/g)).toHaveLength(24);
+  });
+});
 
 describe('where', () => {
   shareTools(PUBLISHED);
@@ -209,22 +284,22 @@ describe('where', () => {
     const refusal = await refuse({
       areas: ['Kenya'],
       series: ['SH_DYN_MORT', 'SI_POV_NAHC'],
-      where: { sex: 'women' },
+      where: { sex: 'other' },
     });
     expect(refusal).toMatchObject({
       code: JsonRpcErrorCode.ValidationError,
       message:
-        'sex "women" fits no category of the figures read for these places. They have: "Female"; "Male".',
+        'sex "other" fits no category of the figures read for these places. They have: "Female"; "Male".',
       reason: 'unknown_breakdown',
       recovery:
-        'Use one of the categories listed in the message, or call sdg_describe_indicator with include all_categories for all of them.',
+        'Use one of the categories listed in the message, or call sdg_describe_indicator with include all_categories for all of them. For place, name the country in its areas too.',
     });
     expect(refusal.text).toContain('"Female"; "Male"');
     expect(refusal.text).toContain('Use one of the categories listed in the message');
   });
 
   it('that fits nothing names every entry at fault, and only those', async () => {
-    const { message } = await refuse({
+    const { message, recovery } = await refuse({
       areas: ['Kenya'],
       series: ['SL_TLF_UEM'],
       where: { age: '15-24', location: 'rural', sex: 'girls' },
@@ -232,6 +307,10 @@ describe('where', () => {
     expect(message).toMatch(/sex "girls" [^.]*split by sex\./);
     expect(message).toMatch(/location "rural" [^.]*split by location\./);
     expect(message).not.toMatch(/\bage\b/);
+    // The message lists no category, so the hint sends nobody to look for one there.
+    expect(recovery).toBe(
+      'Leave out of where what the figures are not split by. sdg_describe_indicator with the series and areas shows the dimensions and categories each place has.',
+    );
   });
 
   it('with a dimension that does not exist is refused by its name', async () => {
@@ -536,6 +615,7 @@ describe('a place without a figure', () => {
     [{ end_year: 1990 }, 'up to 1990'],
     [{ end_year: 2014, start_year: 2006 }, 'from 2006 to 2014'],
     [{ start_year: 2027 }, 'from 2027 on'],
+    [{ years: [2023, 2000] }, 'for 2000 and 2023'],
   ])('in the years %o is told from one without any', async (years, span) => {
     const answer = await ask({ areas: ['Kenya'], series: ['SI_POV_NAHC'], ...years });
     expect(only(answer.data.missing)).toEqual({
@@ -546,6 +626,17 @@ describe('a place without a figure', () => {
       years_available: { first_year: 1992, last_year: 2022 },
     });
     expect(answer.notice).toContain(`No value is published ${span}.`);
+  });
+
+  it('names a period to send only where exact years were asked for', async () => {
+    const poverty = { areas: ['Kenya'], series: ['SI_POV_NAHC'] };
+    const advice = 'To see those between, send start_year and end_year in place of years.';
+    const exact = await ask({ ...poverty, years: [1990, 2000] });
+    expect(exact.notice).toContain(advice);
+    const between = await ask({ ...poverty, end_year: 2000, start_year: 1990 });
+    expect(between.data.rows.map((row) => row.year)).toEqual([1992, 1994, 1997]);
+    const later = await ask({ ...poverty, start_year: 2023 });
+    expect(later.notice).not.toContain(advice);
   });
 });
 

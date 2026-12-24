@@ -9,14 +9,16 @@ import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { escapeMarkdownInline, markdown } from '@cyanheads/mcp-ts-core/utils';
 import { GOALS, TARGETS } from '@/data/framework.generated.js';
 import { createCallBudget } from '@/services/call-budget.js';
-import { areasCalled, listAreas, membersOf, resolveArea } from '@/services/sdg/areas.js';
+import { areasCalled, groupsOf, listAreas, membersOf, resolveArea } from '@/services/sdg/areas.js';
 import { getCatalogService } from '@/services/sdg/catalog.js';
+import { inFigures, listOf } from '@/services/sdg/english.js';
 import { NATURE_TEXTS } from '@/services/sdg/figures.js';
 import { foldText, withoutEdgeMarks } from '@/services/sdg/fold.js';
 import { breakdownShape } from '@/services/sdg/shapes.js';
 import {
   AREA_KINDS,
   type Area,
+  type AreaResolution,
   type Catalog,
   DIMENSION_IDS,
   DIMENSION_NAMES,
@@ -26,6 +28,7 @@ import {
   TOTAL,
 } from '@/services/sdg/types.js';
 import { describeMiss } from '../area-inputs.js';
+import { membershipOf, membershipSourcesText } from '../group-membership.js';
 import { type CountSpec, countInput, serveCount } from '../limit-clamp.js';
 import { buildCitation, joinNotices } from '../render.js';
 
@@ -87,7 +90,7 @@ export const listReferenceTool = tool('sdg_list_reference', {
       .string()
       .optional()
       .describe(
-        'Words that must all appear in an entry: "water", "goal 6", "age 15 to 24". Case and accents are ignored, and the start of a word is enough. With areas or area_groups, any name or ISO code of a place works. Left out: every entry of the topic.',
+        'Words that must all appear in an entry: "water", "goal 6", "age 15 to 24". Case and accents are ignored, and the start of a word is enough. With areas or area_groups, any name or ISO code of a place works; with area_groups, a country lists the regions and groups it belongs to. Left out: every entry of the topic.',
       ),
     group: z
       .string()
@@ -98,6 +101,7 @@ export const listReferenceTool = tool('sdg_list_reference', {
     limit: countInput(LIMIT),
     offset: z.number().int().min(0).default(0).describe('Rows to skip. Send next_offset here.'),
   }),
+  inputAliases: { query: 'filter' },
   output: z.object({
     topic: z.enum(TOPICS).describe('The topic listed.'),
     rows: z.array(rowSchema).describe('Entries on this page.'),
@@ -163,9 +167,13 @@ export const listReferenceTool = tool('sdg_list_reference', {
       const { area } = place;
       const members = membersOf(area.m49);
       if (!members) {
+        const next =
+          area.kind === 'country'
+            ? ' Send it in filter to list the regions and groups it belongs to.'
+            : '';
         throw ctx.fail(
           'unknown_group',
-          `"${wantedGroup}" is ${area.name} (M49 ${area.m49}), which has no list of member countries.`,
+          `"${wantedGroup}" is ${area.name} (M49 ${area.m49}), which has no list of member countries.${next}`,
         );
       }
       group = { area, members };
@@ -175,17 +183,18 @@ export const listReferenceTool = tool('sdg_list_reference', {
     const all = needsCatalog
       ? catalogRows(topic, await getCatalogService().get(createCallBudget(ctx, ctx.signal)))
       : bundledRows(topic, group);
-    const found = filter === '' ? all : filterRows(all, filter, topic);
+    const { groups, notices, rows: found } = findRows(all, { filter, group, topic });
     const rows = found.slice(offset, offset + limit.value);
 
     const notice = joinNotices([
       group && group.area.name !== wantedGroup
-        ? `These are the countries of ${escapeMarkdownInline(group.area.name)} (M49 ${group.area.m49}).`
+        ? `These are the countries of ${nameOf(group.area)}.`
         : undefined,
       wantedGroup !== undefined && topic !== 'area_groups'
         ? 'group applies only to topic area_groups and was ignored.'
         : undefined,
-      found.length === 0 ? noMatchNotice(all, filter, topic) : undefined,
+      ...notices,
+      groups.length > 0 ? escapeMarkdownInline(membershipOf(groups)) : undefined,
       found.length > 0 && rows.length === 0
         ? `offset ${offset} is past the last of the ${found.length} entries.`
         : undefined,
@@ -347,8 +356,6 @@ function codeRows(catalog: Catalog): ReferenceRow[] {
   return [...natures, ...statuses, ...units];
 }
 
-const inFigures = new Intl.NumberFormat('en').format;
-
 function aboutRows(catalog: Catalog): ReferenceRow[] {
   const { areasWithData, loadedAt, observations, series, version, years } = catalog;
   const countOf = (state: SeriesState): number =>
@@ -366,6 +373,7 @@ function aboutRows(catalog: Catalog): ReferenceRow[] {
       code: 'places',
       label: `${areasWithData.size} countries, regions, groups and other areas have figures. Topic areas lists them.`,
     },
+    { code: 'group_membership', label: membershipSourcesText() },
     {
       code: 'years',
       label: `${years.first} to ${years.last}. Each series and place covers its own part of that.`,
@@ -411,16 +419,102 @@ const TOPIC_WORDS: Partial<Record<Topic, string>> = {
   targets: 'sdg goals goal targets target',
 };
 
-/** For a filter that finds nothing: the places of the list it may be a misspelling of, or what to try. */
-function noMatchNotice(rows: readonly ReferenceRow[], filter: string, topic: Topic): string {
+/** "Kenya (M49 404)", as markdown. */
+const nameOf = ({ m49, name }: Pick<Area, 'm49' | 'name'>): string =>
+  `${escapeMarkdownInline(name)} (M49 ${m49})`;
+
+/** What to look for, and where. */
+interface Search {
+  readonly filter: string;
+  readonly group: Group | undefined;
+  readonly topic: Topic;
+}
+
+/** What a filter finds. */
+interface Found {
+  /** The regions and groups whose members the rows go by. */
+  readonly groups: readonly Area[];
+  readonly notices: readonly (string | undefined)[];
+  readonly rows: readonly ReferenceRow[];
+}
+
+function findRows(all: readonly ReferenceRow[], search: Search): Found {
+  const { filter, group, topic } = search;
+  const rows = filter === '' ? all : filterRows(all, filter, topic);
+  const place = topic === 'area_groups' && !group ? placeCalled(filter) : undefined;
+  if (place?.kind === 'resolved' && place.area.kind === 'country') {
+    return findGroupsOf(place.area, all, rows, filter);
+  }
+  const several =
+    place?.kind === 'ambiguous' ? severalPlacesNotice(filter, place.candidates) : undefined;
+  const noMatch = rows.length === 0 ? noMatchNotice(all, search) : undefined;
+  return { groups: group ? [group.area] : [], notices: [several ?? noMatch], rows };
+}
+
+/** The marks around a code are dropped, as they are around a word. */
+function placeCalled(filter: string): AreaResolution {
+  const place = resolveArea(filter);
+  return place.kind === 'unknown' ? resolveArea(withoutEdgeMarks(filter)) : place;
+}
+
+/** A country is listed by the groups it belongs to. `matches` are those that the filter finds as words. */
+function findGroupsOf(
+  { m49, name }: Area,
+  all: readonly ReferenceRow[],
+  matches: readonly ReferenceRow[],
+  filter: string,
+): Found {
+  const groups = groupsOf(m49);
+  const country = escapeMarkdownInline(name);
+  return {
+    groups,
+    notices: [
+      `These are the regions and groups that ${country} belongs to.`,
+      matches.length > 0 ? alsoFitsNotice(matches, filter) : undefined,
+      groups.length === 1 ? `M49 has no region for ${country}.` : undefined,
+    ],
+    rows: groups.flatMap((group) => all.filter(({ code }) => code === group.m49)),
+  };
+}
+
+/** Groups named one by one up to this many, and counted above it. */
+const MAX_NAMED_GROUPS = 5;
+
+function alsoFitsNotice(groups: readonly ReferenceRow[], filter: string): string {
+  // "GR" and "RE" start the words group and region, which are the kind of an entry and in no name.
+  const names = groups.map(({ code, label }) => ({ code, label }));
+  const isInNames = filterRows(names, filter, 'area_groups').length === groups.length;
+  const [one, several] = isInNames ? ['name', 'names'] : ['entry', 'entries'];
+  if (groups.length > MAX_NAMED_GROUPS) {
+    return `The filter also starts a word in the ${several} of ${groups.length} groups. Send a longer word to find those.`;
+  }
+  const list = listOf(groups.map(({ code, label }) => nameOf({ m49: code, name: label })));
+  return `The filter also fits the ${groups.length === 1 ? one : several} of ${list}.`;
+}
+
+/** Undefined when none of the places is a country, which alone belongs to groups. */
+function severalPlacesNotice(filter: string, places: readonly Area[]): string | undefined {
+  const countries = places.filter(({ kind }) => kind === 'country');
+  if (countries.length === 0) return;
+  const next =
+    countries.length === places.length
+      ? 'Send a code to list the groups of one.'
+      : 'Send the code of a country to list its groups.';
+  return `"${escapeMarkdownInline(filter)}" can be ${places.map(nameOf).join(' or ')}. ${next}`;
+}
+
+/** For a filter that finds nothing: the places it may be a misspelling of, or what to try. */
+function noMatchNotice(rows: readonly ReferenceRow[], { filter, group, topic }: Search): string {
   const place = topic === 'areas' || topic === 'area_groups' ? resolveArea(filter) : undefined;
   const near = place?.kind === 'unknown' ? place.candidates : [];
-  const listed = near.filter(({ m49 }) => rows.some(({ code }) => code === m49));
+  // A country is not in the list of groups, and finds its own there.
+  const listed = near.filter(
+    ({ kind, m49 }) => (!group && kind === 'country') || rows.some(({ code }) => code === m49),
+  );
   if (listed.length === 0) {
     return 'No match for the filter. Try one word, or drop the filter to see the whole list.';
   }
-  const names = listed.map(({ m49, name }) => `${escapeMarkdownInline(name)} (M49 ${m49})`);
-  return `No match for the filter. Places with a similar name: ${names.join('; ')}.`;
+  return `No match for the filter. Places with a similar name: ${listed.map(nameOf).join('; ')}.`;
 }
 
 /** Entries the filter names exactly come first, then every other match, each in the order of the list. */
@@ -433,7 +527,11 @@ function filterRows(
   // Folded here, once, because the list has hundreds of entries.
   const words = [...new Set(asked.split(/\s+/).map(withoutEdgeMarks))]
     .filter((word) => word !== '')
-    .map((word) => ({ parts: foldText(word).split(' '), word }));
+    .map((word) => ({
+      hasUnderscore: word.includes('_'),
+      parts: [...new Set(foldText(word).split(' '))],
+      word,
+    }));
   // Under any of their names, as the other tools read a place.
   const named =
     topic === 'areas' || topic === 'area_groups' ? areasCalled(filter).map(({ m49 }) => m49) : [];
@@ -443,14 +541,12 @@ function filterRows(
     return (
       words.length > 0 &&
       words.every(
-        ({ parts, word }) =>
+        ({ hasUnderscore, parts, word }) =>
           startsCode(code, word) ||
           startsCode(parent, word) ||
           parts.every((part) =>
             // A code such as _T folds to a lone letter, which would start words all over the list.
-            word.includes('_')
-              ? text.includes(part)
-              : text.some((entry) => startsWord(entry, part)),
+            hasUnderscore ? text.includes(part) : text.some((entry) => startsWord(entry, part)),
           ),
       )
     );

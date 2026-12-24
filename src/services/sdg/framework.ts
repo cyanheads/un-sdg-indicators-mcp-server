@@ -5,12 +5,12 @@
 
 import { GOALS, INDICATORS, TARGETS } from '@/data/framework.generated.js';
 import type { GoalRow, IndicatorRow, TargetRow } from '@/data/types.js';
+import { listOf } from './english.js';
 import { withoutEdgeMarks } from './fold.js';
 
 const goals = new Map(GOALS.map((row) => [row.goal, row]));
 const targets = new Map(TARGETS.map((row) => [row.target, row]));
 const indicators = new Map(INDICATORS.map((row) => [row.indicator, row]));
-const listFormat = new Intl.ListFormat('en');
 
 /** `SDG target 6.A:`, `(6.a)` and `6.a` are one number, and so are `Indicator 3.B.1` and `3.b.1`. */
 const normaliseNumber = (input: string): string =>
@@ -34,7 +34,7 @@ export function describeTargets(entries: readonly string[]): readonly string[] {
     if (target === undefined) return [];
     const numbers = INDICATORS.filter((row) => row.target === target).map((row) => row.indicator);
     return [
-      `"${entry}" is a target, and its ${numbers.length === 1 ? 'indicator is' : 'indicators are'} ${listFormat.format(numbers)}.`,
+      `"${entry}" is a target, and its ${numbers.length === 1 ? 'indicator is' : 'indicators are'} ${listOf(numbers)}.`,
     ];
   });
 }

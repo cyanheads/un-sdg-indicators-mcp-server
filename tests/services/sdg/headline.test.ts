@@ -9,11 +9,11 @@ import { unitOf } from '@/services/sdg/figures.js';
 import {
   categoriesInUse,
   changeBetween,
+  changeSince,
   comparabilityOf,
   decideCategories,
   groupLines,
   reachOf,
-  resolvePins,
   selectRows,
 } from '@/services/sdg/headline.js';
 import { formatKey } from '@/services/sdg/sdmx-client.js';
@@ -27,11 +27,13 @@ import {
   type Observation,
   type Selection,
 } from '@/services/sdg/types.js';
+import { resolvePins } from '@/services/sdg/where.js';
 import {
   boundValue,
   makeRow,
   numberValue,
   PLACEHOLDER,
+  rangeValue,
   readFixture,
   readLabels,
   readRows,
@@ -454,129 +456,6 @@ describe('where', () => {
   });
 });
 
-describe('a category as people type it', () => {
-  it.each<[keyof Where, DimensionId, string, readonly string[]]>([
-    ['sex', 'SEX', 'F', ['Female', 'female', ' FEMALE ', 'F', 'f']],
-    ['sex', 'SEX', '_T', ['Total', 'total', 'Both sexes or no breakdown by sex', '_T']],
-    ['location', 'URBANISATION', '_T', ['Total', 'TOTAL']],
-    [
-      'age',
-      'AGE',
-      'Y15T24',
-      [
-        '15 to 24 years old',
-        '15 to 24',
-        '15-24',
-        '15\u{2013}24',
-        '15 \u{2014} 24 years',
-        'Y15T24',
-        'y15t24',
-      ],
-    ],
-    ['age', 'AGE', 'Y_GE15', ['15 years old and over', '15 and over', '15+', '15 +', '15+ years']],
-    ['age', 'AGE', 'Y0T4', ['under 5 years old', 'Under 5', 'under 5 years']],
-    [
-      'wealth',
-      'INCOME_WEALTH_QUANTILE',
-      'Q1',
-      ['Quintile 1 (poorest)', 'quintile 1 poorest', 'q1'],
-    ],
-    [
-      'disability',
-      'DISABILITY_STATUS',
-      'PD',
-      ['Persons with disability', 'persons with  disability'],
-    ],
-    [
-      'place',
-      'CUST_BREAKDOWN',
-      "N'dalatando",
-      ["N'dalatando", 'N\u{2019}dalatando', 'n\u{2018}dalatando', 'Ndalatando'],
-    ],
-    [
-      'place',
-      'CUST_BREAKDOWN',
-      'Puebla_Tehuac\u{E1}n',
-      [
-        'Puebla_Tehuac\u{E1}n',
-        'Puebla_Tehuaca\u{301}n',
-        'puebla tehuacan',
-        'Puebla\u{2013}Tehuac\u{E1}n',
-      ],
-    ],
-  ])('in %s (%s) finds %s', (name, dimension, category, spellings) => {
-    const inUse = new Map<DimensionId, ReadonlySet<string>>([
-      ['SEX', new Set(['_T', 'F', 'M', '_U'])],
-      ['AGE', new Set(['_T', 'Y0T4', 'Y0T14', 'Y15T24', 'Y15T49', 'Y_GE15', 'Y_GE25', '_U'])],
-      ['URBANISATION', new Set(['_T', 'U', 'R', 'CITY'])],
-      ['INCOME_WEALTH_QUANTILE', new Set(['_T', 'Q1', 'Q5'])],
-      ['DISABILITY_STATUS', new Set(['_T', 'PD', 'PWD'])],
-      ['CUST_BREAKDOWN', new Set(['Luanda', "N'dalatando", 'Puebla_Tehuac\u{E1}n'])],
-    ]);
-    for (const text of spellings) {
-      expect([text, resolvePins({ [name]: text }, inUse, LABELS)]).toEqual([
-        text,
-        { pins: new Map([[dimension, new Set([category])]]), unmatched: [] },
-      ]);
-    }
-  });
-
-  it('that is not in use is answered with those that are, told apart where they share a name', () => {
-    const inUse = new Map<DimensionId, ReadonlySet<string>>([
-      ['SEX', new Set(['_T', 'F', 'M'])],
-      ['EDUCATION_LEV', new Set(['ISCED11_1', 'ISCED11_10', 'ISCED11_2'])],
-    ]);
-    const where = { age: '15 to 24', education: 'Tertiary', sex: 'Unknown' };
-    expect(resolvePins(where, inUse, LABELS)).toEqual({
-      pins: new Map(),
-      unmatched: [
-        {
-          available: ['Both sexes or no breakdown by sex', 'Female', 'Male'],
-          name: 'sex',
-          value: 'Unknown',
-        },
-        { available: [], name: 'age', value: '15 to 24' },
-        {
-          available: [
-            'Primary education (ISCED11_1)',
-            'Primary education (ISCED11_10)',
-            'Lower secondary education',
-          ],
-          name: 'education',
-          value: 'Tertiary',
-        },
-      ],
-    });
-  });
-
-  it.each([
-    ['Primary education', ['ISCED11_1', 'ISCED11_10']],
-    ['Primary education (ISCED11_10)', ['ISCED11_10']],
-    ['primary education isced11 10', ['ISCED11_10']],
-    ['ISCED11_1', ['ISCED11_1']],
-  ])('that shares its name with another is found by %s', (education, codes) => {
-    const inUse = inUseOf('EDUCATION_LEV', 'ISCED11_1', 'ISCED11_10', 'ISCED11_2');
-    expect(resolvePins({ education }, inUse, LABELS)).toEqual({
-      pins: new Map([['EDUCATION_LEV', new Set(codes)]]),
-      unmatched: [],
-    });
-  });
-
-  it('is never matched by a part of its label', () => {
-    const inUse = inUseOf('AGE', 'Y15T24', 'Y_GE15', 'Y0T14');
-    for (const age of ['15', '<15', '>15', '24', 'under', 'over', '15 to 2']) {
-      expect(resolvePins({ age }, inUse, LABELS).unmatched).toHaveLength(1);
-    }
-  });
-
-  it('is fixed beside another that is not in use', () => {
-    const inUse = inUseOf('SEX', '_T', 'F');
-    const { pins, unmatched } = resolvePins({ age: '15+', sex: 'female' }, inUse, LABELS);
-    expect(pins).toEqual(new Map([['SEX', new Set(['F'])]]));
-    expect(unmatched.map(({ name }) => name)).toEqual(['age']);
-  });
-});
-
 describe('lines', () => {
   it('hold the rows that share every category, in order of first appearance', async () => {
     const { rows } = selectRows(await readRows('kenya.csv', 'SL_TLF_UEM'));
@@ -617,6 +496,11 @@ describe('the reach', () => {
       makeRow({ value: year === 2018 || year === 2022 ? PLACEHOLDER : numberValue(1), year }),
     );
     expect(reachOf(rows.toReversed())).toEqual({ first_year: 2019, last_year: 2021 });
+    // Every figure of Afghanistan is a range.
+    expect(reachOf(await readRows('figures/figures.csv', 'DI_ILL_IN', '4'))).toEqual({
+      first_year: 2018,
+      last_year: 2023,
+    });
   });
 
   it('is absent without a published value', async () => {
@@ -702,6 +586,8 @@ describe('the change', () => {
   it.each<[string, Partial<Observation>, Partial<Observation>]>([
     ['the first value is a bound', { value: boundValue('<', 2.5) }, {}],
     ['the last value is a bound', {}, { value: boundValue('<', 2.5) }],
+    ['the first value is a range', { lower: 1, upper: 3, value: rangeValue('1 to 3') }, {}],
+    ['the last value is a range', {}, { lower: 1, upper: 3, value: rangeValue('1 to 3') }],
     ['a value is a placeholder', {}, { value: PLACEHOLDER }],
     ['both are of one year', { year: 2020 }, {}],
     ['the units differ', { unitCode: 'USD' }, { unitCode: 'CON_USD' }],
@@ -760,6 +646,79 @@ describe('the change', () => {
     expect(underTitle(title, first, last)).toEqual(underTitle(null, first, last));
     expect(underTitle(title, first, last)).toBeDefined();
   });
+
+  /** With the comment on the later figure. */
+  const besideNote = (comment: string, first = 1, last = 3) =>
+    between({ value: numberValue(first) }, { comment, value: numberValue(last) });
+
+  it('is withheld between the stages that the comments of 8.b.1 explain', async () => {
+    const [first = makeRow(), last = makeRow()] = await readRows(
+      'figures/figures.csv',
+      'SL_CPA_YEMP',
+      '404',
+    );
+    expect([first.value, last.value]).toEqual([numberValue(1), numberValue(3)]);
+    expect(changeBetween(first, last, LABELS, null)).toBeUndefined();
+    const without = { ...last, comment: 'Reported by the ministry' };
+    expect(changeBetween(first, without, LABELS, null)).toMatchObject({ absolute: 2 });
+    // The notes of the later figure count, which are the ones an answer shows.
+    expect(changeBetween(without, { ...first, year: 2026 }, LABELS, null)).toBeUndefined();
+    expect(changeBetween(first, { ...without, year: 2026 }, LABELS, null)).toMatchObject({
+      absolute: 2,
+    });
+  });
+
+  it.each([
+    'Legend: 0 - None; 1 - Drafted; 2 - Adopted; 3 - In operation',
+    'LEGEND : 0 - None; 3 - In operation',
+    ' legend:0-None;3-In operation',
+    'Legend: 0 \u{2013} None; 3 \u{2014} In operation',
+    'Legend: 0 \u{2212} None; 3 \u{2010} In operation',
+    'Legend: 0 - None, not even a draft, 1 - Drafted, 3 - In operation',
+    'Legend: 0 - None | 3 - In operation',
+    'Legend:\n0 - None\n1 - Drafted\n3 - In operation',
+    'Legend:\r\n0 - None;\r\n3 - In operation',
+    // A number inside the text of an entry is no code.
+    'Legend: 0 - None since 1990; 1 - Drafted; 3 - In operation, after 2 - 3 years; 4 - Reviewed',
+  ])('is withheld under the legend %j', (comment) => {
+    expect(besideNote(comment)).toBeUndefined();
+    expect(besideNote(comment, 1.5, 2.5)).toMatchObject({ absolute: 1 });
+    expect(besideNote(comment, 1, 5)).toMatchObject({ absolute: 4 });
+  });
+
+  it('is withheld under a legend on the whole line', () => {
+    const seriesComment = 'Legend: 0 - None; 3 - In operation';
+    const last = { comment: 'Provisional', seriesComment, value: numberValue(3) };
+    expect(between({}, last)).toBeUndefined();
+  });
+
+  it.each([
+    // One entry explains no scale.
+    'Legend: 1 - The country has a strategy',
+    // Classes of an amount: from 0 to 10, from 11 to 20.
+    'Legend: 0 - 10 low; 11 - 20 high',
+    'Legend: E - Estimated; M - Modelled',
+    'Legend: 1; 2; 3',
+    // It may explain something else than the value.
+    'Reported by the ministry. Legend: 0 - None; 3 - In operation',
+    'Scale: 0 - None; 3 - In operation',
+    'Legend: scores of 0 - None; 1 - Drafted; 3 - In operation',
+    // Comments that the source has on percentages, on food prices and on gender equality in budgets.
+    'Aged 16-74. EU classification DEG_URBA = 1 (Cities - densely populated area); RURAL can not be filled by us: DEG_URBA has 2 more codes (2=internediate density areas and 3=thinly populated areas) ; Only Sending/Receiving E-Mails',
+    'Abnormally high defined as IFPA>=1. Moderately high defined as 0.5=<IFPA< 1. Twelve month average of monthly price anomalies',
+    '(1 = YES; 0 = NO; 3 = OTHER)',
+  ])('is given beside a comment that explains no codes: %j', (comment) => {
+    expect(besideNote(comment)).toMatchObject({ absolute: 2, percent: 200 });
+  });
+
+  it('is given between a code of the title and one of the legend', () => {
+    // Neither scale has both numbers.
+    const rows = [
+      makeRow({ value: numberValue(1), year: 2010 }),
+      makeRow({ comment: 'Legend: 4 - Low; 6 - High', value: numberValue(5), year: 2020 }),
+    ] as const;
+    expect(changeBetween(...rows, LABELS, YES_NO)).toMatchObject({ absolute: 4 });
+  });
 });
 
 /** Rows of one line, a year apart from 2015 on. */
@@ -807,6 +766,72 @@ describe('comparability', () => {
     expect(
       kindsOf({ source: 'B', value: PLACEHOLDER }, {}, {}, { nature: 'E', value: PLACEHOLDER }),
     ).toEqual([]);
+  });
+
+  // Comments of food insecurity, hunger, disaster strategies, unemployment and sea water in Kenya and the world.
+  it.each<[string, Partial<Observation>, Partial<Observation>]>([
+    [
+      'the period that each figure averages',
+      {
+        comment:
+          '3-year average of the period 2014-2016. For years when official national data are not available the values are projected using FAO data or estimates.',
+        periodCovered: '2014-2016',
+      },
+      {
+        comment:
+          '3-year average of the period 2023-2025. For years when official national data are not available the values are projected using FAO data or estimates.',
+        periodCovered: '2023-2025',
+      },
+    ],
+    [
+      'the period, written with spaces',
+      {
+        comment:
+          'The value represents the number of countries that reported (over 2015 - 2023 period) having a National DRR Strategy',
+        periodCovered: '2015-2023',
+      },
+      {
+        comment:
+          'The value represents the number of countries that reported (over 2015 - 2025 period) having a National DRR Strategy',
+        periodCovered: '2015-2025',
+      },
+    ],
+    [
+      'a break on the first row, which lies before both figures',
+      {
+        comment:
+          'Repository: ILO-STATISTICS - Micro data processing | Break in series: Methodology revised',
+      },
+      { comment: 'Repository: ILO-STATISTICS - Micro data processing' },
+    ],
+    [
+      'white space',
+      { comment: 'Mooring Name:  Kuruwitu | LATITUDE: -3.81| LONGITUDE: 39.84' },
+      { comment: 'Mooring Name:  Kuruwitu | LATITUDE: -3.81 | LONGITUDE: 39.84' },
+    ],
+  ])('does not count notes that differ only by %s', (_name, first, last) => {
+    expect(compare(first, last)).toEqual([]);
+  });
+
+  it('counts what else such a note says, and quotes both notes whole', () => {
+    const first = '3-year average of the period 2000-2002.';
+    const last = '3-year average of the period 2023-2025. Estimates are based on projected values.';
+    expect(
+      compare(
+        { comment: first, periodCovered: '2000-2002' },
+        { comment: last, periodCovered: '2023-2025' },
+      ),
+    ).toEqual([{ detail: `2015: ${first}\n2016: ${last}`, kind: 'note' }]);
+    // The period of the other row is no period of this one.
+    expect(
+      kindsOf({ comment: 'Survey of 2014', periodCovered: '2015' }, { comment: 'Survey of 2015' }),
+    ).toEqual(['note']);
+    expect(
+      kindsOf(
+        { comment: 'Partial data;Break in series with previous year for which data are available' },
+        { comment: 'Excluding Private non-profit' },
+      ),
+    ).toEqual(['note']);
   });
 
   it('does not count a status that changes nothing, or the way a bound is written', () => {
@@ -924,5 +949,44 @@ describe('a break in the series', () => {
     expect(breaksIn({}, { ...STATED, status: 'B' })).toEqual([
       '2016: Break in series: Methodology revised',
     ]);
+  });
+});
+
+describe('the change since a year', () => {
+  /** One line: a survey at first, a placeholder that states a break, a range, then estimates. */
+  const rows = [
+    makeRow({ source: 'Survey', value: numberValue(4), year: 2012 }),
+    makeRow({ value: PLACEHOLDER, year: 2014 }),
+    makeRow({ source: 'Survey', value: numberValue(5), year: 2015 }),
+    makeRow({ status: 'B', value: PLACEHOLDER, year: 2016 }),
+    makeRow({ source: 'Survey', value: rangeValue('5 to 7'), year: 2017 }),
+    makeRow({ source: 'Census', value: numberValue(8), year: 2020 }),
+  ] as const;
+  const last = rows[5];
+  const since = (year: number, end: Observation = last) =>
+    changeSince(year, end, rows, LABELS, null);
+
+  it('starts at the first figure from that year on, never at a placeholder', () => {
+    expect(since(2000)).toMatchObject({ baseline: rows[0], change: { absolute: 4 } });
+    expect(since(2013)).toMatchObject({ baseline: rows[2], change: { absolute: 3 } });
+    expect(since(2015)?.baseline).toBe(rows[2]);
+  });
+
+  it('has no amount from a range, which no later number replaces', () => {
+    const reading = since(2016);
+    expect(reading?.baseline).toBe(rows[4]);
+    expect(reading).not.toHaveProperty('change');
+    expect(reading?.comparability.map(({ kind }) => kind)).toEqual(['source']);
+  });
+
+  it('tells what differs up to its end and no further, placeholders between included', () => {
+    expect(since(2015)?.comparability.map(({ kind }) => kind)).toEqual(['source', 'series_break']);
+    expect(since(2012, rows[2])).toMatchObject({ change: { absolute: 1 }, comparability: [] });
+  });
+
+  it('is nothing without a figure before the end', () => {
+    expect(since(2018)).toBeUndefined();
+    expect(since(2020)).toBeUndefined();
+    expect(since(2012, rows[0])).toBeUndefined();
   });
 });

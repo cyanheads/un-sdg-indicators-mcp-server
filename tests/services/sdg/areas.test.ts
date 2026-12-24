@@ -9,10 +9,12 @@ import { AREA_ALIASES } from '@/data/area-aliases.js';
 import { COUNTRIES } from '@/data/m49.generated.js';
 import {
   findArea,
+  groupsOf,
   listAreas,
   membersOf,
   resolveArea,
   resolveAreaList,
+  sourceOf,
 } from '@/services/sdg/areas.js';
 
 const KENYA = { name: 'Kenya', m49: '404', iso2: 'KE', iso3: 'KEN', kind: 'country' };
@@ -194,6 +196,53 @@ describe('a place given as an everyday or former name', () => {
   ])('%s and %s stand for a label with a bracket', (short, turned, m49) => {
     expect(outcomeOf(short)).toBe(m49);
     expect(outcomeOf(turned)).toBe(m49);
+  });
+
+  it.each([
+    ['T\u{FC}rkiye (Turkey)', '792'],
+    ['Myanmar (Burma)', '104'],
+    ['Burma (Myanmar)', '104'],
+    ['Eswatini (formerly Swaziland)', 'unknown'],
+    ['United Kingdom (UK)', '826'],
+    ['the European Union (EU)', '97'],
+    ['Kenya (KEN)', '404'],
+    ['Kenya (404)', '404'],
+    // As answers write a place.
+    ['Kenya (M49 404)', '404'],
+    ['Sub-Saharan Africa (M49 202)', '202'],
+    ['Congo (M49 178)', '178'],
+    ['Least Developed Countries (LDCs) (M49 199)', '199'],
+    ['Bolivia (Plurinational State of) (M49 68)', '68'],
+    ['M49 404', '404'],
+    ['m49: 004', '4'],
+    // The name in brackets settles an ambiguous one.
+    ['Congo (DRC)', '180'],
+    ['Korea (ROK)', '410'],
+    ['Micronesia (FSM)', '583'],
+    // Two names of two places.
+    ['Georgia (USA)', 'unknown'],
+    ['China (Hong Kong)', 'unknown'],
+    ['Nigeria (NE)', 'unknown'],
+    ['Kenya (M49 800)', 'unknown'],
+    ['Kenya (M49 999)', 'unknown'],
+    ['Atlantis (M49 404)', 'unknown'],
+    ['Kenya (M49)', 'unknown'],
+    ['(M49 404)', 'unknown'],
+    ['United Kingdom (England)', 'unknown'],
+  ])('is found under two of its names, and only of its own: %s', (name, m49) => {
+    expect(outcomeOf(name)).toBe(m49);
+  });
+
+  it.each([
+    ['Korea, South', '410'],
+    ['Korea, North', '408'],
+    ['Netherlands, The', '528'],
+    ["China, People's Republic of", '156'],
+    ['Congo, Republic of', '178'],
+    ['Palestinian Territory, Occupied', '275'],
+    ['Macedonia, the former Yugoslav Republic of', '807'],
+  ])('is found as other publishers list it: %s', (name, m49) => {
+    expect(outcomeOf(name)).toBe(m49);
   });
 
   it('is found for every alias, in any case and in either Unicode form', () => {
@@ -619,5 +668,60 @@ describe('the members of', () => {
     const groups = listAreas().flatMap(({ m49 }) => membersOf(m49) ?? []);
     expect(new Set(groups.map(({ kind }) => kind))).toStrictEqual(new Set(['country']));
     expect(listAreas().filter(({ m49 }) => membersOf(m49)?.length === 0)).toStrictEqual([]);
+  });
+});
+
+describe('the groups of', () => {
+  it.each([
+    ['404', 'Kenya', ['1', '2', '738', '202', '14']],
+    ['356', 'India', ['1', '142', '62', '34']],
+    ['276', 'Germany', ['1', '513', '150', '97', '155']],
+    [
+      '854',
+      'Burkina Faso, least developed and landlocked',
+      ['1', '2', '738', '202', '199', '432', '11'],
+    ],
+    // The small island States and Sub-Saharan Africa have 53 countries each, so they stand by name.
+    ['174', 'the Comoros', ['1', '2', '738', '722', '202', '199', '14']],
+  ])('%s, %s, are listed largest first', (m49, _, codes) => {
+    expect(groupsOf(m49).map((area) => area.m49)).toStrictEqual(codes);
+  });
+
+  it.each([
+    ['10', 'Antarctica'],
+    ['412', 'Kosovo'],
+    ['158', 'Other non-specified areas in Eastern Asia'],
+  ])('%s, %s, are the world alone', (m49, name) => {
+    expect(findArea(m49)?.name).toBe(name);
+    expect(groupsOf(m49).map((area) => area.name)).toStrictEqual(['World']);
+  });
+
+  it('a place that is no country are none', () => {
+    for (const m49 of ['1', '14', '514', '829', '99999']) expect(groupsOf(m49)).toStrictEqual([]);
+  });
+
+  it('every country are the ones it is a member of', () => {
+    const pairs = listAreas().flatMap((group) =>
+      (membersOf(group.m49) ?? []).map((country) => `${country.m49} in ${group.m49}`),
+    );
+    const countries = listAreas().filter(({ kind }) => kind === 'country');
+    const found = countries.flatMap(({ m49 }) =>
+      groupsOf(m49).map((group) => `${m49} in ${group.m49}`),
+    );
+    expect(found.toSorted()).toStrictEqual(pairs.toSorted());
+  });
+});
+
+describe('the source of', () => {
+  it.each([
+    ['1', 'World', 'the UNSD M49 table'],
+    ['14', 'Eastern Africa', 'the UNSD M49 table'],
+    ['199', 'Least Developed Countries (LDCs)', 'the UNSD M49 table'],
+    ['518', 'Eastern Asia (excluding Japan)', 'the UNSD M49 table'],
+    ['62', 'Central and Southern Asia', 'the SDG regional groupings'],
+    ['97', 'European Union', "the EU's list of its countries"],
+  ])('%s, %s, is %s', (m49, label, name) => {
+    expect(findArea(m49)?.name).toBe(label);
+    expect(sourceOf(m49).name).toBe(name);
   });
 });

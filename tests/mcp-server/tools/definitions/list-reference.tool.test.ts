@@ -6,6 +6,8 @@
 
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { describe, expect, it, vi } from 'vitest';
+import { GROUP_SOURCES } from '@/data/area-groups.js';
+import { M49_RETRIEVED } from '@/data/m49.generated.js';
 import { listReferenceTool } from '@/mcp-server/tools/definitions/list-reference.tool.js';
 import type { Reply } from '../../../helpers/fake-host.js';
 import { missingFrom, readMarkdown } from '../../../helpers/surfaces.js';
@@ -30,6 +32,9 @@ const BUNDLED = ['goals', 'targets', 'areas', 'area_groups'] as const;
 const LIVE = ['breakdowns', 'codes', 'about'] as const;
 
 const NO_MATCH = 'No match for the filter. Try one word, or drop the filter to see the whole list.';
+
+const M49_MEMBERSHIP = `Membership follows the UNSD M49 table as read on ${M49_RETRIEVED}. A recent change may not be in it.`;
+const WORLD_MEMBERSHIP = `World is every country and area of the UNSD M49 table as read on ${M49_RETRIEVED}, and Kosovo and Other non-specified areas in Eastern Asia, which only UNdata lists.`;
 
 useFakeTime();
 
@@ -201,6 +206,9 @@ describe('a topic', () => {
       'Only the current release. Its structure is version 1.26, read from UNdata on 2026-12-23 at 12:00 UTC.',
     );
     expect(label('update_dates')).toContain('no update date for the database as a whole');
+    expect(label('group_membership')).toBe(
+      `Which countries belong to a region or group follows the UNSD M49 table (https://unstats.un.org/unsd/methodology/m49/overview/) as read on ${M49_RETRIEVED}, except for these. Central and Southern Asia; Eastern and South-Eastern Asia; Europe and Northern America; Northern Africa and Western Asia; Oceania (exc. Australia and New Zealand): the SDG regional groupings (https://unstats.un.org/sdgs/indicators/regional-groups/) as read on ${GROUP_SOURCES.sdg.retrieved}. European Union: the EU's list of its countries (https://european-union.europa.eu/principles-countries-history/eu-countries_en) as read on ${GROUP_SOURCES.eu.retrieved}. ${WORLD_MEMBERSHIP}`,
+    );
     expect(label('terms')).toContain('copied freely, duplicated and further distributed');
     expect(label('citation')).toContain('UNdata (https://data.un.org)');
     expect(label('independence')).toContain('independent of the United Nations');
@@ -216,7 +224,18 @@ describe('a filter', () => {
     expect((await list({ filter, topic: 'areas' })).data.total).toBe(0);
   });
 
+  it('that repeats itself finds what it finds when written once', async () => {
+    const one = await list({ filter: 'a', topic: 'targets' });
+    const many = await list({ filter: 'a('.repeat(20_000), topic: 'targets' });
+    expect(many.data).toEqual(one.data);
+  });
+
   shareTools([]);
+
+  it('can be sent as query, its name in the search for indicators', async () => {
+    const input: Record<string, unknown> = { query: '6.1', topic: 'targets' };
+    expect(codesOf(await list(input as Input))).toEqual(['6.1']);
+  });
 
   it.each([
     ['6.1', ['6.1']],
@@ -338,6 +357,9 @@ describe('a filter', () => {
     ['areas', 'Hondruas', 'Honduras (M49 340)'],
     ['areas', 'C\u{F4}te d\u{2019}Ivore', "C\u{F4}te d'Ivoire (M49 384)"],
     ['area_groups', 'Central Amerca', 'Central America (M49 13); Middle Africa (M49 17)'],
+    // A country leads to its groups, so it is named here too.
+    ['area_groups', 'Kenia', 'Kenya (M49 404)'],
+    ['area_groups', 'Hondruas', 'Honduras (M49 340)'],
   ] as const)('that misspells a place of %s, "%s", names it', async (topic, filter, place) => {
     const answer = await list({ filter, topic });
     expect(answer.data).toMatchObject({ rows: [], total: 0 });
@@ -346,14 +368,153 @@ describe('a filter', () => {
     );
   });
 
-  it('names no place that the topic does not list', async () => {
-    const answer = await list({ filter: 'Hondruas', topic: 'area_groups' });
-    expect(answer.notice).toBe(NO_MATCH);
+  it('names no place that the group does not have', async () => {
+    const [honduras, ...others] = await Promise.all([
+      list({ filter: 'Hondruas', group: '13', topic: 'area_groups' }),
+      list({ filter: 'Hondruas', group: '202', topic: 'area_groups' }),
+      // A former state, which is in no group.
+      list({ filter: 'Netherlands Antilles', topic: 'area_groups' }),
+    ]);
+    expect(honduras.notice).toContain('Places with a similar name: Honduras (M49 340).');
+    expect(others.map(({ data }) => data.total)).toEqual([0, 0]);
+    expect(others[0]?.notice).toContain(`${NO_MATCH} `);
+    expect(others[1]?.notice).toBe(NO_MATCH);
   });
 
   it('that is blank, like a blank group, is none', async () => {
     const answer = await list({ filter: '  ', group: '', topic: 'goals' });
     expect(answer.data.total).toBe(17);
+    expect(answer.notice).toBe('');
+  });
+});
+
+describe('a country in the filter of area_groups', () => {
+  const groupsOf = (filter: string, page: Partial<Input> = {}) =>
+    list({ ...page, filter, topic: 'area_groups' });
+
+  it.each(['Kenya', 'KEN', 'ke', '404', '“404”', '(KEN)', 'Кения', 'the Kenya', 'Kenya (KEN)'])(
+    'lists its groups for %s, largest first',
+    async (filter) => {
+      const answer = await groupsOf(filter);
+      expect(answer.data.rows).toEqual([
+        { code: '1', kind: 'region', label: 'World', notes: '250 countries' },
+        { code: '2', kind: 'region', label: 'Africa', notes: '60 countries' },
+        {
+          code: '738',
+          kind: 'region',
+          label: 'Sub-Saharan Africa (inc. Sudan)',
+          notes: '54 countries',
+        },
+        { code: '202', kind: 'region', label: 'Sub-Saharan Africa', notes: '53 countries' },
+        { code: '14', kind: 'region', label: 'Eastern Africa', notes: '22 countries' },
+      ]);
+      expect(answer.data.total).toBe(5);
+      expect(answer.notice).toBe(
+        `These are the regions and groups that Kenya belongs to. ${M49_MEMBERSHIP}`,
+      );
+      expect(answer.text).toContain('- `14` Eastern Africa · region · 22 countries');
+    },
+  );
+
+  it('is named as the source has it', async () => {
+    const { notice } = await groupsOf('Swaziland');
+    expect(notice).toContain('These are the regions and groups that Eswatini belongs to.');
+  });
+
+  it('gives every source of its groups in one sentence', async () => {
+    const answer = await groupsOf('Germany');
+    expect(codesOf(answer)).toEqual(['1', '513', '150', '97', '155']);
+    expect(answer.notice).toMatch(
+      /^These are the regions and groups that Germany belongs to\. Membership follows the UNSD M49 table\b.+ the SDG regional groupings\b.+ the EU's list of its countries as read on [\d-]+\. A recent change may not be in them\.$/,
+    );
+  });
+
+  it('comes in pages', async () => {
+    const first = await groupsOf('Kenya', { limit: 2 });
+    expect(codesOf(first)).toEqual(['1', '2']);
+    expect(first.data).toMatchObject({ next_offset: 2, total: 5 });
+    const last = await groupsOf('Kenya', { limit: 2, offset: 4 });
+    expect(codesOf(last)).toEqual(['14']);
+    expect(last.data).not.toHaveProperty('next_offset');
+    const past = await groupsOf('Kenya', { offset: 5 });
+    expect(past.data).toMatchObject({ rows: [], total: 5 });
+    expect(past.notice).toMatch(/not be in it\. offset 5 is past the last of the 5 entries\.$/);
+  });
+
+  it.each([
+    [
+      'India',
+      ['1', '142', '62', '34'],
+      'The filter also fits the name of Southern Asia (excluding India) (M49 127).',
+    ],
+    ['JPN', ['1', '142', '753', '30'], undefined],
+    [
+      'Japan',
+      ['1', '142', '753', '30'],
+      'The filter also fits the names of Eastern Asia (excluding Japan and China) (M49 223) and Eastern Asia (excluding Japan) (M49 518).',
+    ],
+    // Six groups with "North" or "Northern".
+    [
+      'NOR',
+      ['1', '513', '150', '154'],
+      'The filter also starts a word in the names of 6 groups. Send a longer word to find those.',
+    ],
+    // What these two start is the kind, group and region.
+    [
+      'GR',
+      ['1', '513', '150', '97', '39'],
+      'The filter also fits the entries of European Union (M49 97), Landlocked developing countries (LLDCs) (M49 432), Least Developed Countries (LDCs) (M49 199), and Small island developing States (SIDS) (M49 722).',
+    ],
+    [
+      'RE',
+      ['1', '2', '738', '202', '14'],
+      'The filter also starts a word in the entries of 41 groups. Send a longer word to find those.',
+    ],
+  ])('wins over the groups that %s fits too, which are told', async (filter, codes, also) => {
+    const answer = await groupsOf(filter);
+    expect(codesOf(answer)).toEqual(codes);
+    const [, notice] =
+      / belongs to\. (.*)Membership follows /.exec(readMarkdown(answer.notice)) ?? [];
+    expect(notice).toBe(also === undefined ? '' : `${also} `);
+  });
+
+  it.each([
+    ['Kosovo', 'Kosovo'],
+    ['AQ', 'Antarctica'],
+    ['Taiwan', 'Other non-specified areas in Eastern Asia'],
+  ])('that M49 has no region for lists the world alone: %s', async (filter, name) => {
+    const answer = await groupsOf(filter);
+    expect(codesOf(answer)).toEqual(['1']);
+    expect(answer.notice).toBe(
+      `These are the regions and groups that ${name} belongs to. M49 has no region for ${name}. ${WORLD_MEMBERSHIP}`,
+    );
+  });
+
+  it('is not picked from two of one name', async () => {
+    const congo = await groupsOf('Congo');
+    expect(congo.data).toMatchObject({ rows: [], total: 0 });
+    expect(congo.notice).toBe(
+      '"Congo" can be Congo (M49 178) or Democratic Republic of the Congo (M49 180). Send a code to list the groups of one.',
+    );
+    const america = await groupsOf('America');
+    expect(codesOf(america)).toEqual(['19', '13', '513', '419', '21', '5']);
+    expect(america.notice).toBe(
+      '"America" can be United States of America (M49 840) or Americas (M49 19). Send the code of a country to list its groups.',
+    );
+  });
+
+  it.each([
+    ['Africa', ['2', '14', '17', '15', '746', '747', '18', '202', '738', '11']],
+    ['Eastern Asia', ['30', '753', '223', '518', '35']],
+    ['LDCs', ['199']],
+    ['EU', ['97', '151', '150', '513', '154', '39', '155']],
+    ['island', ['722']],
+    ['14', ['14']],
+    // Two regions, and no country.
+    ['North America', ['13', '21', '513']],
+  ])('is not meant by %s, which finds groups by their names', async (filter, codes) => {
+    const answer = await groupsOf(filter);
+    expect(codesOf(answer)).toEqual(codes);
     expect(answer.notice).toBe('');
   });
 });
@@ -378,13 +539,36 @@ describe('a group', () => {
       notes: 'ISO MX, MEX',
       parent: '13',
     });
-    expect(answer.notice).toBe('');
+    expect(answer.notice).toContain('Membership follows');
+  });
+
+  it.each([
+    ['LDCs', M49_MEMBERSHIP],
+    ['Eastern Asia (excluding Japan)', M49_MEMBERSHIP],
+    ['World', WORLD_MEMBERSHIP],
+    [
+      'Central and Southern Asia',
+      `Membership follows the SDG regional groupings as read on ${GROUP_SOURCES.sdg.retrieved}. A recent change may not be in it.`,
+    ],
+    [
+      'EU',
+      `Membership follows the EU's list of its countries as read on ${GROUP_SOURCES.eu.retrieved}. A recent change may not be in it.`,
+    ],
+  ])('of %s says what its list follows, before the page and the limit', async (group, text) => {
+    const answer = await list({ group, limit: 1_001, offset: 500, topic: 'area_groups' });
+    expect(readMarkdown(answer.notice)).toMatch(
+      new RegExp(
+        `(^|\\)\\. )${RegExp.escape(text)} offset 500 is past the last of the \\d+ entries\\. limit 1001 is above`,
+      ),
+    );
   });
 
   it('that was sent under another name is named as the source has it', async () => {
     for (const group of ['SSA', '202', 'sub\u{2013}saharan africa']) {
       const answer = await list({ group, limit: 1, topic: 'area_groups' });
-      expect(answer.notice).toBe('These are the countries of Sub-Saharan Africa (M49 202).');
+      expect(answer.notice).toBe(
+        `These are the countries of Sub-Saharan Africa (M49 202). ${M49_MEMBERSHIP}`,
+      );
     }
   });
 
@@ -395,6 +579,12 @@ describe('a group', () => {
       'Equatorial Guinea',
       'Guinea-Bissau',
     ]);
+    // A country in the filter is looked for in the group, and its own groups are not listed.
+    const kenya = await list({ filter: 'KEN', group: 'SSA', topic: 'area_groups' });
+    expect(codesOf(kenya)).toEqual(['404']);
+    const none = await list({ filter: 'Kenya', group: 'LDCs', topic: 'area_groups' });
+    expect(none.data.total).toBe(0);
+    expect(none.notice).toContain(`${NO_MATCH} ${M49_MEMBERSHIP}`);
   });
 
   it('is ignored with another topic, and the answer says so', async () => {
@@ -404,7 +594,10 @@ describe('a group', () => {
   });
 
   it.each([
-    ['Kenya', '"Kenya" is Kenya (M49 404), which has no list of member countries.'],
+    [
+      'Kenya',
+      '"Kenya" is Kenya (M49 404), which has no list of member countries. Send it in filter to list the regions and groups it belongs to.',
+    ],
     [
       '514',
       '"514" is Developed regions (Europe, Cyprus, Israel, Northern America, Japan, Australia & New Zealand) (M49 514), which has no list of member countries.',

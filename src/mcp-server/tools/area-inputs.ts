@@ -49,19 +49,21 @@ export interface AreaSelection extends NamedAreas {
   readonly areas: readonly Area[];
   /** What `members_of` names. Its own figure is not asked for: it is in `areas` only when named there. */
   readonly group?: Area;
+  /** The places of the `areas` input alone, in the order asked, each once. */
+  readonly named: readonly Area[];
 }
 
-/** The most places one call takes by name. */
-const MAX_AREAS = 50;
+/** Every country can be named in one call, as World in `members_of` names them all. */
+const MAX_AREAS = 250;
 
 /** The `areas` input. `purpose` is a full sentence on what the tool does with the places. */
-export const areaListInput = (purpose: string) =>
+export const areaListInput = (purpose: string, max = MAX_AREAS) =>
   z
     .array(z.string())
-    .max(MAX_AREAS)
+    .max(max)
     .optional()
     .describe(
-      `${purpose} Names, ISO codes or M49 codes such as Kenya, KEN or 404, at most ${MAX_AREAS}; sdg_list_reference with topic areas lists them. A name that fits no single place is listed in unresolved_areas.`,
+      `${purpose} Names, ISO codes or M49 codes such as Kenya, KEN or 404, at most ${max}; sdg_list_reference with topic areas lists them. A name that fits no single place is listed in unresolved_areas.`,
     );
 
 /** `resolved_from` is the input when it differs from the label, ready to spread into the output. */
@@ -94,7 +96,7 @@ export function resolveAreaSelection(
   const named = resolveAreaNames(input.areas);
   const wanted = input.members_of?.trim() ? input.members_of : undefined;
   if (wanted === undefined) {
-    if (named.areas.length > 0) return named;
+    if (named.areas.length > 0) return { ...named, named: named.areas };
     if (named.unresolved_areas.length > 0) throw missOf(named.unresolved_areas, contract);
     return;
   }
@@ -118,6 +120,7 @@ export function resolveAreaSelection(
     ...named,
     areas: [...new Set([...named.areas, ...members])],
     group: group.area,
+    named: named.areas,
     resolved_areas: [
       ...named.resolved_areas,
       ...(isNew ? [{ input: from, m49: group.area.m49, name: group.area.name }] : []),

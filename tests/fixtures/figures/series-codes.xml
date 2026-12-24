@@ -1,0 +1,22 @@
+        <structure:Code id="SL_CPA_YEMP">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">8.b.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Existence of a developed and operationalized national strategy for youth employment, as a distinct strategy or as part of a national employment strategy [8.b.1]</common:Name>
+          <common:Description xml:lang="en">Existence of a developed and operationalized national strategy for youth employment, as a distinct strategy or as part of a national employment strategy [8.b.1]</common:Description>
+        </structure:Code>
+        <structure:Code id="DI_ILL_IN">
+          <common:Annotations>
+            <common:Annotation>
+              <common:AnnotationTitle>Indicator</common:AnnotationTitle>
+              <common:AnnotationType>Indicator</common:AnnotationType>
+              <common:AnnotationText xml:lang="en">16.4.1</common:AnnotationText>
+            </common:Annotation>
+          </common:Annotations>
+          <common:Name xml:lang="en">Total value of inward illicit financial flows [16.4.1]</common:Name>
+          <common:Description xml:lang="en">Total value of inward illicit financial flows [16.4.1]</common:Description>
+        </structure:Code>

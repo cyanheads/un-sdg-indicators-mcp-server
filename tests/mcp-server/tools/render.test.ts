@@ -50,7 +50,7 @@ describe('a table of figures', () => {
       ]),
     ).toBe(
       [
-        '| Series | Year | Period covered | Value | Published bound | Value in base unit | Lower bound | Upper bound | Nature | Status |',
+        '| Series | Year | Period covered | Value | Published bound or range | Value in base unit | Lower bound | Upper bound | Nature | Status |',
         '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
         // The backslash reads back as nothing: a line that starts with ">" would be a quotation.
         String.raw`| AG_PRD_FIESMS | 2019 | 2018-2020 | 67.7 | \>=67 | 67700 | 66.1 | 69.2 | estimated | Estimated value |`,
@@ -84,7 +84,7 @@ describe('a table of figures', () => {
       ]),
     ).toBe(
       [
-        '| Place | Year | Value | Published bound |',
+        '| Place | Year | Value | Published bound or range |',
         '| --- | --- | --- | --- |',
         '| Kenya | 2020 | 12.5 |  |',
         '| Austria | 2020 |  | <2.5 |',
@@ -335,7 +335,7 @@ describe('the citation', () => {
   it('names UNdata, the series and the source organisations', () => {
     const citation = buildCitation({
       series: [
-        { code: 'SP_ACS_BSRVH2O', title: 'Safely managed drinking water services (%)' },
+        { code: 'SH_H2O_SAFE', title: 'Safely managed drinking water services (%)' },
         { code: 'XX_NEW', title: null },
       ],
       sources: ['WHO/UNICEF JMP', 'KNBS'],
@@ -343,7 +343,7 @@ describe('the citation', () => {
     expect(citation).toContain('UNdata');
     expect(citation).toContain('https://data.un.org');
     expect(citation).toContain('Global SDG Indicators Database');
-    expect(citation).toContain('Safely managed drinking water services (%) (SP_ACS_BSRVH2O)');
+    expect(citation).toContain('Safely managed drinking water services (%) (SH_H2O_SAFE)');
     expect(citation).toMatch(/; XX_NEW\./);
     expect(citation).not.toContain('null');
     expect(citation).toMatch(/WHO\/UNICEF JMP; KNBS\.$/);

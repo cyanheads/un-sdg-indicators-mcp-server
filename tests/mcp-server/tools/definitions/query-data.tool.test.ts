@@ -7,17 +7,20 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { listMoreSeries } from '../../../helpers/listed-series.js';
+import { M49_RETRIEVED } from '@/data/m49.generated.js';
+import { listMoreSeries, listRangesAndScores } from '../../../helpers/listed-series.js';
 import {
   ask,
   labelOf,
   only,
   PUBLISHED,
   type QueryAnswer,
+  type QueryInput,
   valuesOf,
 } from '../../../helpers/query-answers.js';
 import { readMarkdown, tablesOf } from '../../../helpers/surfaces.js';
 import {
+  linesOf,
   renewTools,
   shareTools,
   useFakeTime,
@@ -208,6 +211,74 @@ describe('a measure over time', () => {
     expect(valuesOf(until)).toEqual([[2015, 36.1]]);
   });
 
+  it('is cut to exact years, in order and each once, with the change between them', async () => {
+    const answer = await ask({ ...POVERTY, years: [2015, 1994, 2015] });
+    expect(valuesOf(answer)).toEqual([
+      [1994, 40.3],
+      [2015, 36.1],
+    ]);
+    // 36.1 - 40.3 is -4.2, and that is 10.42% of 40.3. Between the two are figures for 1997 and 2005.
+    expect(only(answer.data.lines)).toMatchObject({
+      change: { absolute: -4.2, first_year: 1994, last_year: 2015, percent: -10.42 },
+      years_covered: { first_year: 1994, last_year: 2015 },
+      years_without_value: [],
+    });
+    expect(answer.notice).toBe('');
+  });
+
+  it('lists each exact year without a figure, and has the change between those with one', async () => {
+    const answer = await ask({ ...POVERTY, years: [2000, 2005, 2022, 2023, 2035] });
+    expect(valuesOf(answer)).toEqual([
+      [2005, 46.8],
+      [2022, 39.8],
+    ]);
+    // 39.8 - 46.8 is -7, and that is 14.96% of 46.8.
+    expect(only(answer.data.lines)).toMatchObject({
+      change: { absolute: -7, first_year: 2005, last_year: 2022, percent: -14.96 },
+      years_without_value: [2000, 2023, 2035],
+    });
+    expect(answer.text).toContain('-7 percentage points (-14.96%) from 2005 to 2022');
+    expect(answer.text).toContain('years without a value: 2000, 2023, 2035');
+  });
+
+  it('has no change for one exact year, and an empty list of years asks for all', async () => {
+    const one = await ask({ ...POVERTY, years: [2015] });
+    expect(valuesOf(one)).toEqual([[2015, 36.1]]);
+    expect(only(one.data.lines)).not.toHaveProperty('change');
+    const all = await ask({ ...POVERTY, years: [] });
+    expect(all.data.total).toBe(8);
+    const newest = await ask({ ...POVERTY, latest_only: true, years: [] });
+    expect(valuesOf(newest)).toEqual([[2022, 39.8]]);
+  });
+
+  it('matches an exact year with the year of a figure, not with the period it covers', async () => {
+    // The average over 2023 to 2025 is filed under 2024, and the row of 2025 holds no figure.
+    const answer = await ask({
+      areas: ['Kenya'],
+      series: ['SN_ITK_DEFC'],
+      years: [2023, 2024, 2025],
+    });
+    expect(answer.data.rows.map((row) => [row.year, row.period_covered, row.value])).toEqual([
+      [2023, '2022-2024', 36.4],
+      [2024, '2023-2025', 34.9],
+    ]);
+    expect(only(answer.data.lines)).toMatchObject({
+      change: { absolute: -1.5, percent: -4.12 },
+      years_without_value: [2025],
+    });
+    const last = await ask({ areas: ['Kenya'], series: ['SN_ITK_DEFC'], years: [2025] });
+    expect(last.data).toMatchObject({ outcome: 'no_data', rows: [] });
+  });
+
+  it('names a break between two exact years that lies in a year not asked for', async () => {
+    const answer = await ask({ areas: ['Kenya'], series: ['GB_POP_SCIERD'], years: [2007, 2024] });
+    expect(answer.data.rows.map(({ year }) => year)).toEqual([2007, 2024]);
+    const breaks = only(answer.data.lines).comparability.filter(
+      ({ kind }) => kind === 'series_break',
+    );
+    expect(breaks.map(({ detail }) => detail.slice(0, 5))).toEqual(['2010:', '2022:', '2024:']);
+  });
+
   it('names the source and the comment of each year, also where one changes in between', async () => {
     const answer = await ask({ areas: ['Kenya'], series: ['SL_TLF_UEM'], where: { age: '15+' } });
     expect(answer.data.sources).toEqual([
@@ -230,9 +301,9 @@ describe('a measure over time', () => {
       [2021, 5.58, 3, [2]],
       [2022, 5.44, 3, [2]],
     ]);
-    // The break is stated on the first year, so it lies before both ends.
+    // The break is stated on the first year, so it lies before both ends, and the notes say nothing else.
     const kinds = only(answer.data.lines).comparability.map(({ kind }) => kind);
-    expect(kinds).toEqual(['source', 'note']);
+    expect(kinds).toEqual(['source']);
   });
 
   it('lists each break that only a comment states', async () => {
@@ -579,6 +650,39 @@ describe('places side by side', () => {
     const alone = await ask({ areas: ['Kenya'], series: ['GR_G14_XDC'] });
     expect(alone.notice).toBe('');
   });
+
+  it('of a group end with what decides its members', async () => {
+    const membership = `Membership of Latin America and the Caribbean follows the UNSD M49 table as read on ${M49_RETRIEVED}. A recent change may not be in it.`;
+    const AMERICAS = { latest_only: true, members_of: 'LAC', series: ['SI_POV_NAHC'] };
+    // Kenya has a national rate, Argentina an urban one alone, and the rest of its region none.
+    const series = ['SI_POV_NAHC', 'ER_MRN_MARIN'];
+    const answer = await ask({ ...AMERICAS, areas: ['Kenya'], series });
+    expect(readMarkdown(answer.notice)).toMatch(
+      new RegExp(
+        `^SI_POV_NAHC is on different categories .+ For a place missing with no_data, .+ publishes no observation for any place\\..* ${RegExp.escape(membership)}$`,
+      ),
+    );
+    const past = await ask({ ...AMERICAS, limit: 5_001, offset: 90 });
+    expect(readMarkdown(past.notice)).toMatch(
+      new RegExp(`${RegExp.escape(membership)} offset 90 is past the end: .+ limit 5001 is above`),
+    );
+    // Read, and with a figure for none of them.
+    const none = await ask({ ...AMERICAS, members_of: 'Polynesia' });
+    expect(none.data.outcome).toBe('no_data');
+    expect(none.notice).toMatch(/ Membership of Polynesia follows [^.]+\. A recent [^.]+ in it\.$/);
+  });
+
+  it.each<[string, QueryAnswer['data']['outcome'], QueryInput]>([
+    ['the world', 'ok', { members_of: 'World', series: ['SI_POV_NAHC'] }],
+    ['a list', 'ok', { areas: ['Kenya', 'Mexico'], series: ['SI_POV_NAHC'] }],
+    // Nothing is read for these two.
+    ['a group with too many series', 'choose_series', { members_of: 'LDCs', series: ['1.5.1'] }],
+    ['a group nobody counts', 'no_data', { members_of: 'LDCs', series: ['ER_MRN_MARIN'] }],
+  ])('of %s have no member list to speak of', async (_, outcome, input) => {
+    const { data, notice } = await ask(input);
+    expect(data.outcome).toBe(outcome);
+    expect(notice).not.toMatch(/membership/i);
+  });
 });
 
 describe('an answer over other sources', () => {
@@ -634,6 +738,60 @@ describe('an answer over other sources', () => {
     });
     expect(kenya).not.toHaveProperty('change');
     expect(world).toMatchObject({ change: { absolute: 48, percent: 145.45 }, m49: '1' });
+  });
+
+  it('has no change between the stages that a comment explains', async () => {
+    listRangesAndScores(hosts.sources);
+    hosts.sources.rows = linesOf('figures/figures.csv', 'SL_CPA_YEMP');
+    const answer = await ask({ areas: ['Kenya', 'Mexico'], series: ['8.b.1'] });
+    expect(valuesOf(answer)).toEqual([
+      [2024, 1],
+      [2025, 3],
+      [2019, 3],
+      [2025, 3],
+    ]);
+    expect(answer.data.lines).toHaveLength(2);
+    for (const line of answer.data.lines) expect(line).not.toHaveProperty('change');
+  });
+
+  it('has a row for each range, whose year has a value, and no change', async () => {
+    listRangesAndScores(hosts.sources);
+    hosts.sources.rows = linesOf('figures/figures.csv', 'DI_ILL_IN');
+    const answer = await ask({
+      areas: ['Afghanistan'],
+      breakdown: ['all'],
+      series: ['DI_ILL_IN'],
+    });
+    const facts = answer.data.rows.map(({ lower, upper, value, value_text, year }) => [
+      year,
+      value,
+      value_text,
+      lower,
+      upper,
+    ]);
+    expect(facts).toEqual([
+      [2018, null, '1100 to 2100', 1100, 2100],
+      [2019, null, '1100 to 2000', 1100, 2000],
+      [2021, null, '1700 to 2500', 1700, 2500],
+      [2023, null, '190 to 260', 190, 260],
+    ]);
+    expect(answer.data).toMatchObject({ missing: [], outcome: 'ok' });
+    expect(only(answer.data.lines)).toMatchObject({
+      years_covered: { first_year: 2018, last_year: 2023 },
+      years_without_value: [2020, 2022],
+    });
+    expect(only(answer.data.lines)).not.toHaveProperty('change');
+    expect(tablesOf(answer.text)[0]?.[3]).toMatchObject({
+      'Published bound or range': '190 to 260',
+      Year: '2023',
+    });
+    const mexico = await ask({
+      areas: ['Mexico'],
+      series: ['DI_ILL_IN'],
+      where: { category: 'Illicit Financial Flows: Drug trafficking' },
+    });
+    // From 12,261 to 10,952: a number between two ends is a number.
+    expect(only(mexico.data.lines).change).toMatchObject({ absolute: -1309 });
   });
 
   it('has a change without a percentage from zero', async () => {

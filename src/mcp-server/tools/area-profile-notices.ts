@@ -9,6 +9,7 @@
 
 import { escapeMarkdownInline } from '@cyanheads/mcp-ts-core/utils';
 import { describeEmptySeries } from '@/services/sdg/catalog.js';
+import { listOf } from '@/services/sdg/english.js';
 import { describeTargets, findTarget } from '@/services/sdg/framework.js';
 import type { SearchIndex } from '@/services/sdg/search-index.js';
 import type { Catalog } from '@/services/sdg/types.js';
@@ -18,9 +19,9 @@ import { joinNotices } from './render.js';
 /** Titles named when nothing matches. */
 const MAX_NEAREST = 3;
 
-const listFormat = new Intl.ListFormat('en');
-const listOf = (names: readonly string[]): string => escapeMarkdownInline(listFormat.format(names));
-const quotedList = (words: readonly string[]): string => listOf(words.map((word) => `"${word}"`));
+const escapedList = (names: readonly string[]): string => escapeMarkdownInline(listOf(names));
+const quotedList = (words: readonly string[]): string =>
+  escapedList(words.map((word) => `"${word}"`));
 
 /** For a topic that no indicator matches, not even in part. */
 export function noMatchNotice(topic: string, index: SearchIndex): string {
@@ -28,7 +29,9 @@ export function noMatchNotice(topic: string, index: SearchIndex): string {
   return [
     `No indicator matches ${quotedList([topic])}.`,
     ...(nearest.length > 0
-      ? [`The nearest are ${listOf(nearest.map(({ code, title }) => `${code} ${title ?? ''}`))}.`]
+      ? [
+          `The nearest are ${escapedList(nearest.map(({ code, title }) => `${code} ${title ?? ''}`))}.`,
+        ]
       : []),
     'Call sdg_search_indicators with other words for the subject, or sdg_list_reference with topic goals.',
   ].join(' ');
@@ -48,7 +51,7 @@ export function partialMatchNotice({ partialMatch }: ProfileSelection): string |
           `Other indicators match ${quotedList(matchedElsewhere)}; send a shorter topic to see them.`,
         ]
       : []),
-    ...(unmatched.length > 0 ? [`No indicator matches ${quotedList(unmatched)}.`] : []),
+    ...(unmatched.length > 0 ? [`None of them is about ${quotedList(unmatched)}.`] : []),
     ...(respelled === undefined ? [] : [`Did you mean ${quotedList([respelled])}?`]),
   ].join(' ');
 }
@@ -57,7 +60,7 @@ export function partialMatchNotice({ partialMatch }: ProfileSelection): string |
 export function narrowedNotice({ narrowed = [] }: ProfileSelection): string | undefined {
   if (narrowed.length === 0) return;
   const [number, whose] = narrowed.length === 1 ? ['number', 'its'] : ['numbers', 'their'];
-  return `Of ${listOf(narrowed)}, only the series with the topic in their own titles are here. Send the ${number} in indicators for all of ${whose} series.`;
+  return `Of ${escapedList(narrowed)}, only the series with the topic in their own titles are here. Send the ${number} in indicators for all of ${whose} series.`;
 }
 
 /** What was asked for by name and is not under `indicators`. */
@@ -72,15 +75,15 @@ export function namedNotice(
       ? `Not an indicator number or series code of the source: ${quotedList(others)}. Call sdg_search_indicators with plain words to find the right one.`
       : undefined,
     unplaced.length > 0
-      ? `Left out of this answer: ${listOf(unplaced.map(({ code }) => code))}, because it could not be read which indicator each belongs to. Call sdg_query_data with this place and these codes.`
+      ? `Left out of this answer: ${escapedList(unplaced.map(({ code }) => code))}, because it could not be read which indicator each belongs to. Call sdg_query_data with this place and these codes.`
       : undefined,
     ...unpublished.map((info) => {
       const { code, indicator, same_indicator } = describeEmptySeries(catalog, info);
       const siblings =
         same_indicator.length === 0
           ? ''
-          : ` Published for ${indicator}: ${listOf(same_indicator.map((other) => other.code))}.`;
-      return `The source lists ${listOf([code])} and publishes no observation for any place.${siblings}`;
+          : ` Published for ${indicator}: ${escapedList(same_indicator.map((other) => other.code))}.`;
+      return `The source lists ${escapeMarkdownInline(code)} and publishes no observation for any place.${siblings}`;
     }),
   ]);
 }
@@ -106,11 +109,12 @@ export function blankNotice(
   if (matching.length === 0) return;
   const next = `See without_data.${hasSimilar ? ' Its similar_with_data names series with similar wording that do have figures here; they measure something else.' : ''}`;
   const [first] = withFigures;
-  if (!first) return `None of the matching series has a figure for ${listOf([place])}. ${next}`;
+  const here = escapeMarkdownInline(place);
+  if (!first) return `None of the matching series has a figure for ${here}. ${next}`;
   if (!isRanked) return;
   const start = matching.findIndex(({ indicator }) => indicator === first.indicator);
   const leaders = new Set(matching.slice(0, start).map(({ indicator }) => indicator));
   if (leaders.size === 0) return;
   const names = Array.from(leaders, ({ indicator, title }) => `${indicator} ${title}`);
-  return `The closest ${leaders.size === 1 ? 'match has' : 'matches have'} no figure for ${listOf([place])}: ${listOf(names)}. ${next}`;
+  return `The closest ${leaders.size === 1 ? 'match has' : 'matches have'} no figure for ${here}: ${escapedList(names)}. ${next}`;
 }

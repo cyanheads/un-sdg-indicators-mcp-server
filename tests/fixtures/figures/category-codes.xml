@@ -1,0 +1,8 @@
+        <structure:Code id="IFF_ILM_DRG">
+          <common:Name xml:lang="en">Illicit Financial Flows: Drug trafficking</common:Name>
+          <common:Description xml:lang="en">Illicit Financial Flows: Drug trafficking</common:Description>
+        </structure:Code>
+        <structure:Code id="IFF_ILM_SOM">
+          <common:Name xml:lang="en">Illicit Financial Flows: Smuggling of migrants</common:Name>
+          <common:Description xml:lang="en">Illicit Financial Flows: Smuggling of migrants</common:Description>
+        </structure:Code>

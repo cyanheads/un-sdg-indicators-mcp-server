@@ -96,15 +96,30 @@ describe('the script', () => {
     structure: replaceOnce(COMPLETE.structure, '>Kenya<', '>Republic of Kenya<'),
   };
 
-  it('writes nothing when nothing changed', async () => {
+  const LONG_AGO = '2020-01-01';
+
+  /** Dates both files of the copy, so that a run on any day has another date to write. Each has one date. */
+  function backdate(): void {
+    for (const path of [FRAMEWORK_FILE, M49_FILE]) {
+      const file = join(copy, path);
+      const text = readFileSync(file, 'utf8');
+      writeFileSync(file, replaceOnce(text, /\d{4}-\d{2}-\d{2}/, LONG_AGO));
+    }
+  }
+
+  it('writes nothing when nothing changed, not even the date', async () => {
+    backdate();
     const before = readFiles();
-    const { code, stdout } = await run(repliesOf(COMPLETE));
-    expect(stdout.trim()).toBe('Up to date.');
-    expect(code).toBe(0);
-    expect(readFiles()).toStrictEqual(before);
+    for (const options of [[], ['--check']]) {
+      const { code, stdout } = await run(repliesOf(COMPLETE), ...options);
+      expect(stdout.trim()).toBe('Up to date.');
+      expect(code).toBe(0);
+      expect(readFiles()).toStrictEqual(before);
+    }
   });
 
   it('writes the file that changed, says what did, and is then up to date', async () => {
+    backdate();
     const before = readFiles();
     const { code, stdout } = await run(repliesOf(RENAMED));
     expect(code).toBe(0);
@@ -115,7 +130,8 @@ describe('the script', () => {
     const after = readFiles();
     expect(after.framework).toBe(before.framework);
     expect(after.m49).toContain("{ m49: '404', name: 'Republic of Kenya' }");
-    expect(after.m49).toMatch(/retrieved \d{4}-\d{2}-\d{2}\./);
+    expect(after.m49).toMatch(/^export const M49_RETRIEVED = '\d{4}-\d{2}-\d{2}';$/m);
+    expect(after.m49).not.toContain(LONG_AGO);
     expect(after.m49).toContain('https://unstats.un.org/unsd/methodology/m49/overview/');
 
     expect((await run(repliesOf(RENAMED))).stdout.trim()).toBe('Up to date.');

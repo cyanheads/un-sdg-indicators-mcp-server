@@ -11,15 +11,14 @@
  */
 
 import { lookUpSeries } from '@/services/sdg/catalog.js';
+import { byLabel } from '@/services/sdg/english.js';
 import { breakdownOf, categoryLabel, hasValue, sourceNoteOf } from '@/services/sdg/figures.js';
 import {
   categoriesInUse,
   categoryOf,
   groupLines,
   type Line,
-  type PinResult,
   reachOf,
-  resolvePins,
   selectRows,
 } from '@/services/sdg/headline.js';
 import type { RowsByKey } from '@/services/sdg/observations.js';
@@ -37,6 +36,7 @@ import {
   type SeriesInfo,
   TOTAL,
 } from '@/services/sdg/types.js';
+import { type PinResult, resolvePins } from '@/services/sdg/where.js';
 
 /** The most published series one indicator number stands for before the caller has to choose. */
 export const MAX_SERIES_PER_NUMBER = 8;
@@ -119,16 +119,25 @@ export function planSeries(
   };
 }
 
+/** The years a call asks for. */
+export type YearChoice =
+  | {
+      readonly kind: 'span';
+      /** Undefined for an open end, like `start`. */
+      readonly end: number | undefined;
+      readonly latestOnly: boolean;
+      readonly start: number | undefined;
+    }
+  /** Each once, in order, at least one. */
+  | { readonly kind: 'exact'; readonly years: readonly number[] };
+
 /** What is asked of the rows, once `where` is settled per series. */
 export interface RowRequest {
-  /** First and last year wanted, either end open. */
-  readonly end?: number;
   readonly labels: Labels;
-  readonly latestOnly: boolean;
   /** Dimensions to split by. */
   readonly open: ReadonlySet<DimensionId>;
-  readonly start?: number;
   readonly where?: Where;
+  readonly years: YearChoice;
 }
 
 /** The figures of one series, place and combination of categories. */
@@ -143,8 +152,8 @@ export interface AnswerLine {
   readonly isHeadline: boolean;
   readonly last: Observation;
   readonly series: AskedSeries;
-  /** Every row in the years asked for, by year, placeholders included. */
-  readonly window: readonly Observation[];
+  /** Every row from `first` to `last`, by year: placeholders and years between that were not asked for too. */
+  readonly span: readonly Observation[];
 }
 
 /** Why a series has no figure for a place. */
@@ -206,13 +215,14 @@ export function answerPairs(
   const answers = asked.series.flatMap((series) => {
     const rowsByArea = read.get(series.info.code);
     if (!rowsByArea) return [];
-    const all = [...rowsByArea.values()].flat();
-    const pins = resolvePins(where, categoriesInUse(all), labels);
-    // A series without a single figure here says nothing about whether the category exists.
-    if (all.some(hasValue)) pinResults.push(pins);
-    return asked.areas.map((area) =>
-      answerPair({ area, series }, rowsByArea.get(area.m49) ?? [], pins, request),
-    );
+    return asked.areas.map((area) => {
+      const rows = rowsByArea.get(area.m49) ?? [];
+      // For each place by itself: "Granada" is a label in Nicaragua, and the city of two in Colombia.
+      const pins = resolvePins(where, categoriesInUse(rows), labels);
+      // Without a single figure here it says nothing about whether the category exists.
+      if (rows.some(hasValue)) pinResults.push(pins);
+      return answerPair({ area, series }, rows, pins, request);
+    });
   });
   return { answers, unknownCategories: unknownCategoriesOf(pinResults, labels) };
 }
@@ -238,9 +248,12 @@ function answerPair(
   { pins, unmatched }: PinResult,
   request: RowRequest,
 ): PairAnswer {
-  const { labels, latestOnly, open, start = -Infinity, end = Infinity, where } = request;
+  const { labels, open, where, years } = request;
   const gap = (known: Gap): PairAnswer => ({ ...pair, gap: known, kind: 'gap' });
-  const isInWindow = ({ year }: Observation): boolean => year >= start && year <= end;
+  const isAskedFor = ({ year }: Observation): boolean =>
+    years.kind === 'exact'
+      ? years.years.includes(year)
+      : year >= (years.start ?? -Infinity) && year <= (years.end ?? Infinity);
 
   const published = rows.filter(hasValue);
   if (published.length === 0) return gap({ reason: 'no_data', ...sourceNoteOf(rows) });
@@ -267,23 +280,23 @@ function answerPair(
   const lines = groupLines(selected)
     .toSorted((a, b) => compareCategories(a.categories, b.categories, labels))
     .flatMap(({ categories, rows: line }): AnswerLine[] => {
-      const window = line.filter(isInWindow);
-      const values = window.filter(hasValue);
-      const figures = latestOnly ? values.slice(-1) : values;
+      const values = line.filter((row) => hasValue(row) && isAskedFor(row));
+      const figures = years.kind === 'span' && years.latestOnly ? values.slice(-1) : values;
       const [first] = figures;
       const last = figures.at(-1);
       if (!first || !last) return [];
       const breakdown = breakdownOf(categories, labels);
       const isHeadline = headline.every(([id, category]) => categories.get(id) === category);
-      return [{ ...pair, breakdown, categories, figures, first, isHeadline, last, window }];
+      const span = line.slice(line.indexOf(first), line.indexOf(last) + 1);
+      return [{ ...pair, breakdown, categories, figures, first, isHeadline, last, span }];
     });
   if (lines.length > 0) return { ...pair, decision, kind: 'figures', lines };
 
-  const years = reachOf(selected);
+  const reach = reachOf(selected);
   return gap({
     reason: 'no_value_in_years',
-    ...(years && { years }),
-    ...sourceNoteOf(selected.filter(isInWindow)),
+    ...(reach && { years: reach }),
+    ...sourceNoteOf(selected.filter(isAskedFor)),
   });
 }
 
@@ -305,8 +318,6 @@ function availableBreakdowns(
     .sort((a, b) => compareCategories(a.categories, b.categories, labels))
     .map(({ categories, lastYear }) => ({ breakdown: breakdownOf(categories, labels), lastYear }));
 }
-
-const byLabel = new Intl.Collator('en', { numeric: true }).compare;
 
 /** The same order for every place, which the order of the source's rows is not. A total comes before its parts. */
 function compareCategories(a: Line['categories'], b: Line['categories'], labels: Labels): number {

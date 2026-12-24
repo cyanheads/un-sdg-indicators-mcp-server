@@ -1,42 +1,60 @@
 /**
- * @fileoverview Regions and groups that the M49 columns do not spell out, written by hand.
+ * @fileoverview Regions and groups that the M49 columns do not spell out, written by hand, and the
+ * lists that membership follows. The least developed, landlocked and small island groups are flags on
+ * the M49 rows.
  *
- * The combined regions follow https://unstats.un.org/sdgs/indicators/regional-groups/, retrieved
- * 2026-12-23. The least developed, landlocked and small island groups are flags on the M49 rows.
+ * Whoever changes rows of a list that is read by hand sets its date in `GROUP_SOURCES` too.
  *
  * @module data/area-groups
  */
 
-import type { AreaGroupRow } from './types.js';
+import { M49_RETRIEVED } from './m49.generated.js';
+import type { AreaGroupRow, GroupSourceRow } from './types.js';
+
+export const GROUP_SOURCES = {
+  m49: {
+    name: 'the UNSD M49 table',
+    retrieved: M49_RETRIEVED,
+    url: 'https://unstats.un.org/unsd/methodology/m49/overview/',
+  },
+  sdg: {
+    name: 'the SDG regional groupings',
+    retrieved: '2026-12-23',
+    url: 'https://unstats.un.org/sdgs/indicators/regional-groups/',
+  },
+  eu: {
+    name: "the EU's list of its countries",
+    retrieved: '2026-12-23',
+    url: 'https://european-union.europa.eu/principles-countries-history/eu-countries_en',
+  },
+} as const satisfies Record<string, GroupSourceRow>;
 
 export const AREA_GROUPS: readonly AreaGroupRow[] = [
   // Regions that the SDG reports combine from M49 ones.
-  { m49: '62', kind: 'region', members: { of: ['143', '34'] } },
-  { m49: '513', kind: 'region', members: { of: ['150', '21'] } },
-  { m49: '543', kind: 'region', members: { of: ['54', '57', '61'] } },
-  { m49: '747', kind: 'region', members: { of: ['15', '145'] } },
-  { m49: '753', kind: 'region', members: { of: ['30', '35'] } },
+  { m49: '62', kind: 'region', source: 'sdg', members: { of: ['143', '34'] } },
+  { m49: '513', kind: 'region', source: 'sdg', members: { of: ['150', '21'] } },
+  { m49: '543', kind: 'region', source: 'sdg', members: { of: ['54', '57', '61'] } },
+  { m49: '747', kind: 'region', source: 'sdg', members: { of: ['15', '145'] } },
+  { m49: '753', kind: 'region', source: 'sdg', members: { of: ['30', '35'] } },
 
   // An M49 region with or without the countries its own label names.
-  { m49: '127', kind: 'region', members: { of: ['34'], except: ['356'] } },
-  { m49: '223', kind: 'region', members: { of: ['30'], except: ['156', '392'] } },
+  { m49: '127', kind: 'region', source: 'm49', members: { of: ['34'], except: ['356'] } },
+  { m49: '223', kind: 'region', source: 'm49', members: { of: ['30'], except: ['156', '392'] } },
   {
     m49: '485',
     kind: 'region',
+    source: 'm49',
     members: { of: ['145'], except: ['31', '51', '196', '268', '376'] },
   },
-  { m49: '518', kind: 'region', members: { of: ['30'], except: ['392'] } },
-  { m49: '738', kind: 'region', members: { of: ['202', '729'] } },
-  { m49: '746', kind: 'region', members: { of: ['15'], except: ['729'] } },
+  { m49: '518', kind: 'region', source: 'm49', members: { of: ['30'], except: ['392'] } },
+  { m49: '738', kind: 'region', source: 'm49', members: { of: ['202', '729'] } },
+  { m49: '746', kind: 'region', source: 'm49', members: { of: ['15'], except: ['729'] } },
 
-  /**
-   * The European Union, from
-   * https://european-union.europa.eu/principles-countries-history/eu-countries_en, retrieved
-   * 2026-12-23.
-   */
+  // The European Union.
   {
     m49: '97',
     kind: 'group',
+    source: 'eu',
     members: {
       of: [
         '40', // Austria

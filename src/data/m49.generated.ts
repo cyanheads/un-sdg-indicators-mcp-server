@@ -2,14 +2,18 @@
  * @fileoverview Countries and areas of the M49 standard, and the source's label of every area that
  * holds data.
  *
- * Written by `scripts/build-reference-data.ts`, retrieved 2026-12-23. `COUNTRIES` is from
- * https://unstats.un.org/unsd/methodology/m49/overview/. `SOURCE_AREAS` is the area code list of the
- * UNdata structure IAEG-SDGs:SDG, cut to the areas that dataflow DF_SDG_GLH has data for.
+ * Written by `scripts/build-reference-data.ts`, from pages read on the day in `M49_RETRIEVED`.
+ * `COUNTRIES` is from https://unstats.un.org/unsd/methodology/m49/overview/.
+ * `SOURCE_AREAS` is the area code list of the UNdata structure IAEG-SDGs:SDG, cut to the areas that
+ * dataflow DF_SDG_GLH has data for.
  *
  * @module data/m49.generated
  */
 
 import type { CountryRow, SourceAreaRow } from './types.js';
+
+/** The day of the read that last changed a row, as YYYY-MM-DD. */
+export const M49_RETRIEVED = '2026-12-23';
 
 export const COUNTRIES: readonly CountryRow[] = [
   {

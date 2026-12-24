@@ -17,18 +17,11 @@
  * @module services/sdg/observations
  */
 
-import type { CallBudget, Clock } from '@/services/call-budget.js';
+import { ANSWER_RESERVE_MS, type CallBudget, type Clock } from '@/services/call-budget.js';
 import { type LoadedEntries, SharedLoad } from '@/services/shared-load.js';
 import { type UpstreamReason, upstreamReasonOf } from '@/services/upstream-error.js';
 import { CATALOG_TTL_MS, type CatalogService } from './catalog.js';
-import {
-  categoriesInUse,
-  coveredCategories,
-  decideCategories,
-  resolvePins,
-  selectRows,
-  type UnmatchedCategory,
-} from './headline.js';
+import { categoriesInUse, coveredCategories, decideCategories, selectRows } from './headline.js';
 import { formatKey, type SdmxClient, type SdmxKey } from './sdmx-client.js';
 import type { Where } from './shapes.js';
 import {
@@ -43,6 +36,7 @@ import {
   type Pins,
   TOTAL,
 } from './types.js';
+import { resolvePins, type UnmatchedCategory } from './where.js';
 
 /** What the figures are built from. */
 export interface ObservationDeps {
@@ -125,9 +119,6 @@ const MAX_KEPT_COVERAGES = 2_000;
 
 /** One of the two largest series for 50 places is about half of what an attempt has time for. */
 const MAX_PAIRS_PER_REQUEST = 50;
-
-/** What `readPairs` leaves of the call's time. */
-const ANSWER_RESERVE_MS = 5_000;
 
 const NO_ROWS: RowsByKey = new Map();
 

@@ -8,8 +8,9 @@ import { tool, z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { escapeMarkdownInline } from '@cyanheads/mcp-ts-core/utils';
 import { createCallBudget } from '@/services/call-budget.js';
+import { WORLD_M49 } from '@/services/sdg/areas.js';
 import { describeEmptySeries, getCatalogService } from '@/services/sdg/catalog.js';
-import { breakdownOf, hasValue, notesOf, toFigure, unitFields } from '@/services/sdg/figures.js';
+import { breakdownOf, hasValue, unitFields } from '@/services/sdg/figures.js';
 import { describeTargets, findIndicator } from '@/services/sdg/framework.js';
 import { getObservationService } from '@/services/sdg/observations.js';
 import {
@@ -17,9 +18,7 @@ import {
   areaRefShape,
   type Breakdown,
   breakdownShape,
-  figureShape,
   resolvedAreaShape,
-  type Text,
   textShape,
   unresolvedAreaShape,
   whereInput,
@@ -32,43 +31,58 @@ import {
   type SeriesInfo,
 } from '@/services/sdg/types.js';
 import { areaListInput, resolveAreaSelection, resolveSingleArea } from '../area-inputs.js';
+import { membershipOfFigures } from '../group-membership.js';
 import { type CountSpec, countInput, serveCount } from '../limit-clamp.js';
 import {
+  namedSchema,
+  notRankedSchema,
+  referenceSchema,
+  renderNotRanked,
+  renderPlaces,
+  rowSchema,
+  toEntries,
+  toNotRanked,
+} from '../rank-countries-entries.js';
+import {
+  aloneNotice,
+  boundNotice,
+  CHANGE_IN_IGNORED,
   categoryNotice,
+  comparabilityNotice,
   natureNotice,
   noCountryNotice,
   notComparableNotice,
   nothingRankedNotice,
+  outsidersNotice,
   seriesChoiceNotice,
+  startsNotice,
   unknownCategoryText,
   unpublishedNotice,
+  withoutTotal,
   yearsNotice,
 } from '../rank-countries-notices.js';
 import {
+  CHANGE_MEASURES,
+  type ChangeOrder,
   type PlaceFigure,
   pickSeries,
   planPlaces,
   RANK_ORDERS,
   type RankedFigure,
   rankPlaces,
-  UNRANKED_REASONS,
-  type UnrankedPlace,
+  type YearWindow,
 } from '../rank-countries-selection.js';
 import {
   buildCitation,
-  createTextList,
   joinNotices,
   renderAreaRef,
   renderAreaResolution,
   renderBreakdown,
-  renderFigureTable,
   renderPdfLinks,
   renderTexts,
   renderTitle,
   renderUnitFacts,
 } from '../render.js';
-
-const WORLD_M49 = '1';
 
 const LIMIT: CountSpec = {
   cap: 250,
@@ -107,68 +121,6 @@ const seriesSchema = z.object({
 });
 type SeriesEntry = z.infer<typeof seriesSchema>;
 
-const placeShape = {
-  area: z.string().describe('Name of the place as the source writes it.'),
-  m49: z.string().describe('M49 code of the place.'),
-};
-
-/** A figure and what the source publishes with it. */
-const citedFigureShape = {
-  ...figureShape,
-  source_id: z
-    .number()
-    .int()
-    .optional()
-    .describe('Entry of sources this figure comes from. Absent when the source names none.'),
-  note_ids: z
-    .array(z.number().int())
-    .describe('Entries of notes published with this figure. Empty when there are none.'),
-};
-
-const rowSchema = z
-  .object({
-    rank: z
-      .number()
-      .int()
-      .describe(
-        'Place in the order. Equal figures share a rank and the next one is skipped. A published bound such as "<2.5" ranks as the number it names.',
-      ),
-    ...placeShape,
-    iso3: z
-      .string()
-      .optional()
-      .describe('ISO 3166-1 alpha-3 code. Absent for a place that has none.'),
-    ...citedFigureShape,
-  })
-  .describe('One country.');
-type RowEntry = z.infer<typeof rowSchema>;
-
-const referenceSchema = z
-  .object({ ...placeShape, ...citedFigureShape })
-  .describe('One place that is not ranked.');
-type ReferenceEntry = z.infer<typeof referenceSchema>;
-
-const notRankedSchema = z
-  .object({
-    ...placeShape,
-    reason: z
-      .enum(UNRANKED_REASONS)
-      .describe(
-        'outside_window: it has figures, but none in the years of the ranking. only_other_categories: the source lists it for this series, but not in the category ranked. no_data: the source does not list it, or lists it without any figure.',
-      ),
-    last_year: z
-      .number()
-      .int()
-      .optional()
-      .describe('Newest year with a figure. Present when reason is outside_window.'),
-    source_note: z
-      .string()
-      .optional()
-      .describe("The source's own words on the missing figure, when it gives any."),
-  })
-  .describe('One place without a figure to rank or compare.');
-type NotRankedEntry = z.infer<typeof notRankedSchema>;
-
 const optionSchema = z
   .object({
     code: z
@@ -194,7 +146,7 @@ const optionSchema = z
       .number()
       .int()
       .optional()
-      .describe('Countries asked for with a figure in this category. Absent when not counted.'),
+      .describe('Countries asked for that this category would rank. Absent when not counted.'),
   })
   .describe('One series, or one category of a dimension.');
 type OptionEntry = z.infer<typeof optionSchema>;
@@ -216,39 +168,9 @@ function toSeries(
   };
 }
 
-/** The figures of a page, with the sources and notes they point at. */
-function toFigures(
-  page: readonly RankedFigure[],
-  compared: readonly PlaceFigure[],
-  labels: Labels,
-): { notes: Text[]; reference: ReferenceEntry[]; rows: RowEntry[]; sources: Text[] } {
-  const notes = createTextList();
-  const sources = createTextList();
-  const toEntry = ({ area, observation }: PlaceFigure): ReferenceEntry => ({
-    area: area.name,
-    m49: area.m49,
-    ...toFigure(observation, labels),
-    ...(observation.source !== undefined && { source_id: sources.idOf(observation.source) }),
-    note_ids: notesOf(observation).map((note) => notes.idOf(note)),
-  });
-  const rows = page.map(({ rank, ...figure }) => ({
-    rank,
-    ...(figure.area.iso3 !== undefined && { iso3: figure.area.iso3 }),
-    ...toEntry(figure),
-  }));
-  const reference = compared.map(toEntry);
-  return { notes: notes.list(), reference, rows, sources: sources.list() };
-}
-
-function toNotRanked({ area, lastYear, reason, sourceNote }: UnrankedPlace): NotRankedEntry {
-  return {
-    area: area.name,
-    m49: area.m49,
-    reason,
-    ...(lastYear !== undefined && { last_year: lastYear }),
-    ...(sourceNote !== undefined && { source_note: sourceNote }),
-  };
-}
+/** The figure of a place, and the one that its change starts from. */
+const figuresOf = ({ observation, since }: PlaceFigure): Observation[] =>
+  since ? [observation, since.baseline] : [observation];
 
 /** First and last year among the ranked figures of every page. */
 function yearsOf(ranked: readonly RankedFigure[]): { newest: number; oldest: number } | undefined {
@@ -259,7 +181,7 @@ function yearsOf(ranked: readonly RankedFigure[]): { newest: number; oldest: num
 
 export const rankCountriesTool = tool('sdg_rank_countries', {
   description:
-    'Order countries by one official SDG measure, highest or lowest first: the whole world, a region or group such as Sub-Saharan Africa or the least developed countries, or a list of countries you name. Shows each country\'s figure, its year and its source, the published World or regional figure for comparison, and the countries left out, with the reason and the last year each has. Use it for questions such as "Where is under-5 mortality highest?" Use sdg_query_data for one country\'s trend or breakdowns.',
+    'Order countries by one official SDG measure, highest or lowest first, or by how much it changed since a year: the whole world, a region or group such as Sub-Saharan Africa or the least developed countries, or a list of countries you name. Shows each country\'s figure, its year and its source, the published World or regional figure for comparison, and the countries left out, with the reason and the last year each has. Use it for questions such as "Where is under-5 mortality highest?", "Who has cut it most since 2015?" or "Where does Kenya rank in the world?" Use sdg_query_data for one country\'s trend or breakdowns.',
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: true },
   input: z.object({
     series: z
@@ -268,13 +190,13 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
         'A series code such as SH_DYN_MORT, or the number of an indicator such as 2.1.1, as sdg_search_indicators returns them. For an indicator with several published series the answer is the list to pick from.',
       ),
     areas: areaListInput(
-      'Rank only these countries. A region or group named here is shown beside the ranking, never ranked: send it in members_of to rank its countries.',
+      'Countries to rank. Alone, only these. Beside members_of they are ranked with the group, and named shows where each stands. A region or group named here is shown for comparison, never ranked: send it in members_of to rank its countries.',
     ),
     members_of: z
       .string()
       .optional()
       .describe(
-        'Rank the countries of this region or group, such as Sub-Saharan Africa. Adds to areas. With neither, every country of the world is ranked.',
+        'Rank the countries of this region or group, such as Sub-Saharan Africa. Adds to areas. With neither, every country of the world is ranked. sdg_list_reference with topic area_groups lists the groups, and with a country in filter those it belongs to.',
       ),
     year: z
       .number()
@@ -288,13 +210,30 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
       .int()
       .optional()
       .describe(
-        "Each country's latest figure in or after this year, such as 2020. Without year and since_year, it starts 5 years before the newest figure among the countries asked for.",
+        "Each country's latest figure in or after this year, such as 2020. Without year and since_year, it starts 5 years before the newest figure that can be ranked among the countries asked for.",
       ),
     where: whereInput,
+    baseline_year: z
+      .number()
+      .int()
+      .min(1960)
+      .optional()
+      .describe(
+        "Order countries by how much the figure changed since then: from each country's first figure in or after this year, such as 2015, to the figure the ranking uses otherwise. Must be before year.",
+      ),
+    // No default, so that a call that sends it without baseline_year can be told that it did nothing.
+    change_in: z
+      .enum(CHANGE_MEASURES)
+      .optional()
+      .describe(
+        'With baseline_year, what the order goes by. absolute (used when left out): the difference, in percentage points for a percentage. percent: the difference relative to the baseline, so from 2% to 3% is 50, and a small baseline gives a large one.',
+      ),
     order: z
       .enum(RANK_ORDERS)
       .default('highest')
-      .describe('Which figure has rank 1. High is not always good: it depends on the measure.'),
+      .describe(
+        'Which figure has rank 1. High is not always good: it depends on the measure. With baseline_year, highest puts the largest rise first and lowest the largest fall.',
+      ),
     limit: countInput(LIMIT),
     offset: z
       .number()
@@ -305,18 +244,33 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
         'Countries, and entries of not_ranked and options, to skip. Send next_offset here.',
       ),
   }),
+  // Not `country` or `area`: one country has rank 1 of 1, and a region named in `areas` is not ranked.
+  inputAliases: {
+    indicator: 'series',
+    countries: 'areas',
+    group: 'members_of',
+    region: 'members_of',
+  },
   output: z.object({
     outcome: z
       .enum(['ok', 'category_needed', 'choose_series', 'not_comparable', 'no_data'])
       .describe(
-        'ok: countries are ranked. category_needed: the measure is ranked by one category at a time, so pick from options and send where. choose_series: the indicator has several series, so pick from options. not_comparable: the figures cannot be put in order. no_data: no country asked for has a figure, and not_ranked or notice says why.',
+        'ok: countries are ranked. category_needed: the measure is ranked by one category at a time, so pick from options and send where. choose_series: the indicator has several series, so pick from options. not_comparable: the figures, or with baseline_year the differences between them, cannot be put in order. no_data: no country asked for has a figure that can be ranked, and not_ranked or notice says why.',
       ),
     series: seriesSchema.optional().describe('The series ranked. Absent for choose_series.'),
     members_of: z
       .object(areaRefShape)
       .optional()
       .describe('The region or group whose countries are ranked. Absent when only areas was sent.'),
-    order: z.enum(RANK_ORDERS).describe('Which figure has rank 1.'),
+    order: z
+      .enum(RANK_ORDERS)
+      .describe('Which figure has rank 1 or, with baseline_year, which change.'),
+    change_in: z
+      .enum(CHANGE_MEASURES)
+      .optional()
+      .describe(
+        'What the changes are ordered by, amount or percentage. Present with baseline_year.',
+      ),
     window: z
       .object({
         year: z.number().int().optional().describe('The one year figures are taken from.'),
@@ -325,8 +279,13 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
           .int()
           .optional()
           .describe("First year figures are taken from. Each country's latest one counts."),
+        baseline_year: z
+          .number()
+          .int()
+          .optional()
+          .describe('Year from which the first figure of each country is its baseline.'),
       })
-      .describe('Years of the ranking. Empty when none were sent and nothing was ranked.'),
+      .describe('Years of the ranking. Empty when none were sent and the answer shows no figure.'),
     breakdown_used: z
       .object(breakdownShape)
       .describe(
@@ -337,6 +296,12 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
       .array(referenceSchema)
       .describe(
         'Published figures to compare with, on every page: World, the region or group ranked, and other places in areas that are not countries. Each is the latest one up to the newest ranked year, or a later one where there is no other. World and the group are left out when they have none in the years of the ranking.',
+      ),
+    named: z
+      .array(namedSchema)
+      .optional()
+      .describe(
+        'The countries of areas beside members_of, in the order asked, on every page: where each stands in the ranking, or why it has no rank. Absent when only one of the two inputs was sent, and when outcome is choose_series, category_needed or not_comparable.',
       ),
     not_ranked: z
       .array(notRankedSchema)
@@ -350,7 +315,9 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
         newest: z.number().int().describe('Newest year of a ranked figure.'),
       })
       .optional()
-      .describe('Years of the ranked figures, on all pages. Absent when nothing is ranked.'),
+      .describe(
+        'Years of the ranked figures, not of baselines, on all pages. Absent when nothing is ranked.',
+      ),
     options: z
       .array(optionSchema)
       .describe(
@@ -395,6 +362,13 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
       recovery: "Send year for one exact year, or since_year for each country's latest figure.",
     },
     {
+      reason: 'baseline_conflict',
+      code: JsonRpcErrorCode.ValidationError,
+      when: 'baseline_year is not before year',
+      recovery:
+        "Send a baseline_year earlier than year, or leave year out for each country's latest figure.",
+    },
+    {
       reason: 'ambiguous_area',
       code: JsonRpcErrorCode.ValidationError,
       when: 'No place could be settled and a name fits more than one',
@@ -427,7 +401,7 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
       code: JsonRpcErrorCode.ValidationError,
       when: 'A category in where that the series does not have',
       recovery:
-        'Use one of the categories listed in the message, or call sdg_describe_indicator with include all_categories for all of them.',
+        'Use one of the categories listed in the message, or call sdg_describe_indicator with include all_categories for all of them. For place, name the country in its areas too.',
     },
     {
       reason: 'upstream_unavailable',
@@ -458,13 +432,23 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
   ],
 
   async handler(input, ctx) {
-    const { offset, order, since_year, year } = input;
+    const { baseline_year, change_in, offset, order, since_year, year } = input;
     if (year !== undefined && since_year !== undefined) {
       throw ctx.fail(
         'year_conflict',
         `year ${year} and since_year ${since_year} ask for two different rankings.`,
       );
     }
+    if (baseline_year !== undefined && year !== undefined && baseline_year >= year) {
+      throw ctx.fail(
+        'baseline_conflict',
+        `baseline_year ${baseline_year} is not before year ${year}.`,
+      );
+    }
+    const change =
+      baseline_year === undefined
+        ? undefined
+        : { baselineYear: baseline_year, measure: change_in ?? 'absolute' };
     if (input.series.trim() === '') throw ctx.fail('unknown_series', 'series is blank.');
     const { area: world } = resolveSingleArea(WORLD_M49, ctx);
     const selection = resolveAreaSelection(input, ctx);
@@ -480,17 +464,30 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
     const notify = (count: number, texts: readonly (string | undefined)[]): void => {
       const pastEnd =
         count > 0 && offset >= count
-          ? `offset ${offset} is past the end: the longest list here has ${count} entries.`
+          ? `offset ${offset} is past the end: the longest list here has ${count} ${count === 1 ? 'entry' : 'entries'}.`
           : undefined;
       const notice = joinNotices(
-        [noCountryNotice(places), ...texts, pastEnd, limit.notice].map(
-          (text) => text && escapeMarkdownInline(text),
-        ),
+        [
+          noCountryNotice(places),
+          ...texts,
+          change_in && !change ? CHANGE_IN_IGNORED : undefined,
+          pastEnd,
+          limit.notice,
+        ].map((text) => text && escapeMarkdownInline(text)),
       );
       if (notice) ctx.enrich.notice(notice);
     };
+    const asked: YearWindow = {
+      ...(year !== undefined && { year }),
+      ...(since_year !== undefined && { since_year }),
+    };
+    const toWindow = (window: YearWindow) => ({
+      ...window,
+      ...(change && { baseline_year: change.baselineYear }),
+    });
     const withoutRanking = {
       ...(group && { members_of: group }),
+      ...(change && { change_in: change.measure }),
       breakdown_used: {},
       not_ranked: [],
       not_ranked_total: 0,
@@ -502,10 +499,7 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
       sources: [],
       total_ranked: 0,
       unresolved_areas: selection?.unresolved_areas ?? [],
-      window: {
-        ...(year !== undefined && { year }),
-        ...(since_year !== undefined && { since_year }),
-      },
+      window: toWindow(asked),
     };
 
     const call = createCallBudget(ctx, ctx.signal);
@@ -550,15 +544,27 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
 
     const read = await getObservationService().readDecided(info.code, input.where, call);
     if (read.unmatched.length > 0) {
-      const texts = read.unmatched.map((miss) => unknownCategoryText(info.code, miss, labels));
-      throw ctx.fail('unknown_breakdown', texts.join(' '));
+      const misses = read.unmatched.map((miss) => withoutTotal(miss, labels));
+      throw ctx.fail(
+        'unknown_breakdown',
+        misses.map((miss) => unknownCategoryText(info.code, miss)).join(' '),
+        misses.some(({ available }) => available.length > 0)
+          ? undefined
+          : {
+              recovery: {
+                hint: 'Leave out of where what the series is not split by. sdg_describe_indicator with the series shows the dimensions and categories it has.',
+              },
+            },
+      );
     }
     const { where } = input;
     const outcome = rankPlaces(places, read, {
+      change,
       labels,
       order,
+      title: info.title,
       where,
-      window: withoutRanking.window,
+      window: asked,
     });
     const decided = {
       ...withoutRanking,
@@ -569,7 +575,9 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
     if (outcome.kind === 'category_needed') {
       const { choice } = outcome;
       const { options } = choice;
-      notify(options.length, [categoryNotice(info.code, choice, places, read.coverage, where)]);
+      notify(options.length, [
+        categoryNotice(info.code, choice, places, read.coverage, { change, where }),
+      ]);
       return {
         ...decided,
         ...more(options.length),
@@ -581,7 +589,7 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
       };
     }
     if (outcome.kind === 'not_comparable') {
-      notify(0, [notComparableNotice(info.code, outcome.isNational)]);
+      notify(0, [notComparableNotice(info.code, outcome.cause)]);
       return {
         ...decided,
         outcome: 'not_comparable' as const,
@@ -592,24 +600,39 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
       };
     }
 
-    const { ranked, reference, unranked, window } = outcome.ranking;
+    const { named, ranked, reference, unranked, window } = outcome.ranking;
     const page = pageOf(ranked);
     const years = yearsOf(ranked);
     const count = Math.max(ranked.length, unranked.length);
-    const shown = [...ranked, ...reference].map(({ observation }) => observation);
+    const others = [
+      ...reference,
+      ...named.flatMap((place) => ('rank' in place ? place : (place.figure ?? []))),
+    ];
+    const shown = [...ranked, ...others].flatMap(figuresOf);
+    const entries = toEntries(page, outcome.ranking, labels);
     notify(count, [
       nothingRankedNotice(info.code, outcome.ranking, places, read.coverage),
+      aloneNotice(outcome.ranking, places, group),
+      outsidersNotice(outcome.ranking, places, group),
+      boundNotice(outcome.ranking, page),
+      startsNotice(outcome.ranking),
       yearsNotice(outcome.ranking, years),
+      comparabilityNotice(outcome.ranking),
       natureNotice(outcome.ranking, labels),
+      membershipOfFigures(group),
     ]);
     return {
       ...decided,
-      ...toFigures(page, reference, labels),
+      notes: entries.notes,
+      reference: entries.reference,
+      rows: entries.rows,
+      sources: entries.sources,
+      ...(named.length > 0 && { named: entries.named }),
       ...more(count),
       outcome: ranked.length > 0 ? ('ok' as const) : ('no_data' as const),
       citation: buildCitation({
         series: [info],
-        sources: [...page, ...reference].flatMap(({ observation }) => observation.source ?? []),
+        sources: [...page, ...others].flatMap(figuresOf).flatMap(({ source }) => source ?? []),
       }),
       not_ranked: pageOf(unranked).map(toNotRanked),
       not_ranked_total: unranked.length,
@@ -617,21 +640,24 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
       options_total: 0,
       series: toSeries(info, indicator, shown.length > 0 ? shown : published, labels),
       total_ranked: ranked.length,
-      window,
+      window: toWindow(window),
       ...(years && { years_in_ranking: years }),
     };
   },
 
   format(result) {
     const { not_ranked, options, reference, rows, series, total_ranked } = result;
+    // With `year` sent, the figure that a change ends in need not be the latest there is.
+    const end = result.window.year === undefined ? 'latest' : 'end';
     const more =
       result.next_offset === undefined ? '' : ` Next page: offset ${result.next_offset}.`;
     const parts = [
       `Outcome: ${result.outcome}. ${total_ranked === 0 ? 'No country is ranked.' : `${rows.length} of ${total_ranked} ranked countries on this page.`}${more}`,
       ...(series ? [renderSeries(series)] : []),
       renderScope(result),
-      ...renderPlaceTable('Ranking', rows),
-      ...renderPlaceTable('To compare with, not ranked', reference),
+      ...renderPlaces('Ranking', rows, end),
+      ...renderPlaces('Countries named in areas', result.named ?? [], end),
+      ...renderPlaces('To compare with, not ranked', reference, end),
       ...(result.not_ranked_total > 0
         ? [
             `### No rank (${not_ranked.length} of ${result.not_ranked_total} on this page)`,
@@ -670,15 +696,21 @@ function renderSeries(series: SeriesEntry): string {
 /** What the ranking is of: order, places, years and category. */
 function renderScope({
   breakdown_used,
+  change_in,
   members_of,
   order,
   window,
   years_in_ranking,
 }: {
   readonly breakdown_used: Breakdown;
+  readonly change_in?: ChangeOrder['measure'] | undefined;
   readonly members_of?: AreaRef | undefined;
   readonly order: string;
-  readonly window: { readonly since_year?: number | undefined; readonly year?: number | undefined };
+  readonly window: {
+    readonly baseline_year?: number | undefined;
+    readonly since_year?: number | undefined;
+    readonly year?: number | undefined;
+  };
   readonly years_in_ranking?: { readonly newest: number; readonly oldest: number } | undefined;
 }): string {
   const category = renderBreakdown(breakdown_used);
@@ -687,50 +719,16 @@ function renderScope({
     ...(members_of ? [`countries of: ${renderAreaRef(members_of)}`] : []),
     ...(window.year === undefined ? [] : [`year: ${window.year}`]),
     ...(window.since_year === undefined ? [] : [`latest figure since: ${window.since_year}`]),
+    ...(window.baseline_year === undefined
+      ? []
+      : [
+          `change since: ${window.baseline_year}, ${change_in === 'percent' ? 'in percent' : 'absolute'}`,
+        ]),
     ...(years_in_ranking
       ? [`oldest figure: ${years_in_ranking.oldest}`, `newest figure: ${years_in_ranking.newest}`]
       : []),
     ...(category === '' ? [] : [`category used: ${category}`]),
   ].join(' · ');
-}
-
-type PlaceEntry = ReferenceEntry & Partial<Pick<RowEntry, 'iso3' | 'rank'>>;
-
-/** What an entry says besides the figure, by column heading. */
-const LEAD_COLUMNS: readonly (readonly [heading: string, read: (entry: PlaceEntry) => string])[] = [
-  ['Rank', ({ rank }) => String(rank ?? '')],
-  ['Place', ({ area }) => area],
-  ['M49', ({ m49 }) => m49],
-  ['ISO3', ({ iso3 }) => iso3 ?? ''],
-  ['Source id', ({ source_id }) => String(source_id ?? '')],
-  ['Note ids', ({ note_ids }) => note_ids.join(', ')],
-];
-
-/** Heading and table, without the columns that are blank in every row. */
-function renderPlaceTable(heading: string, entries: readonly PlaceEntry[]): string[] {
-  if (entries.length === 0) return [];
-  const columns = LEAD_COLUMNS.filter(([, read]) => entries.some((entry) => read(entry) !== ''));
-  const table = entries.map((entry) => ({
-    figure: entry,
-    lead: new Map(columns.map(([name, read]) => [name, read(entry)])),
-  }));
-  return [`### ${heading}`, renderFigureTable(table)];
-}
-
-/** Entries of one reason: in a row when there is little to say, else one line each. */
-function renderNotRanked(entries: readonly NotRankedEntry[]): string {
-  const [first] = entries;
-  if (!first) return '';
-  const places = entries.map(({ area, last_year, m49, source_note }) =>
-    [
-      escapeMarkdownInline(`${area} (M49 ${m49})`),
-      ...(last_year === undefined ? [] : [`last figure ${last_year}`]),
-      ...(source_note === undefined ? [] : [`source: ${escapeMarkdownInline(source_note)}`]),
-    ].join(', '),
-  );
-  return entries.some(({ source_note }) => source_note !== undefined)
-    ? [`- ${first.reason}:`, ...places.map((place) => `    - ${place}`)].join('\n')
-    : `- ${first.reason}: ${places.join('; ')}`;
 }
 
 function renderOption({ category, code, countries, dimension, title }: OptionEntry): string {
