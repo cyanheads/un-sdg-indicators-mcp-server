@@ -185,9 +185,7 @@ export const listReferenceTool = tool('sdg_list_reference', {
       wantedGroup !== undefined && topic !== 'area_groups'
         ? 'group applies only to topic area_groups and was ignored.'
         : undefined,
-      found.length === 0
-        ? 'No match for the filter. Try one word, or drop the filter to see the whole list.'
-        : undefined,
+      found.length === 0 ? noMatchNotice(all, filter, topic) : undefined,
       found.length > 0 && rows.length === 0
         ? `offset ${offset} is past the last of the ${found.length} entries.`
         : undefined,
@@ -413,40 +411,56 @@ const TOPIC_WORDS: Partial<Record<Topic, string>> = {
   targets: 'sdg goals goal targets target',
 };
 
+/** For a filter that finds nothing: the places of the list it may be a misspelling of, or what to try. */
+function noMatchNotice(rows: readonly ReferenceRow[], filter: string, topic: Topic): string {
+  const place = topic === 'areas' || topic === 'area_groups' ? resolveArea(filter) : undefined;
+  const near = place?.kind === 'unknown' ? place.candidates : [];
+  const listed = near.filter(({ m49 }) => rows.some(({ code }) => code === m49));
+  if (listed.length === 0) {
+    return 'No match for the filter. Try one word, or drop the filter to see the whole list.';
+  }
+  const names = listed.map(({ m49, name }) => `${escapeMarkdownInline(name)} (M49 ${m49})`);
+  return `No match for the filter. Places with a similar name: ${names.join('; ')}.`;
+}
+
 /** Entries the filter names exactly come first, then every other match, each in the order of the list. */
 function filterRows(
   rows: readonly ReferenceRow[],
   filter: string,
   topic: Topic,
 ): readonly ReferenceRow[] {
-  const words = [...new Set(filter.split(/\s+/).map(withoutEdgeMarks))].filter(
-    (word) => word !== '',
-  );
+  const asked = filter.toLowerCase();
+  // Folded here, once, because the list has hundreds of entries.
+  const words = [...new Set(asked.split(/\s+/).map(withoutEdgeMarks))]
+    .filter((word) => word !== '')
+    .map((word) => ({ parts: foldText(word).split(' '), word }));
   // Under any of their names, as the other tools read a place.
   const named =
     topic === 'areas' || topic === 'area_groups' ? areasCalled(filter).map(({ m49 }) => m49) : [];
-  const isExact = ({ code }: ReferenceRow) =>
-    named.includes(code) || code.toLowerCase() === filter.toLowerCase();
+  const isExact = ({ code }: ReferenceRow) => named.includes(code) || code.toLowerCase() === asked;
   const matches = ({ code, kind, label, parent = '' }: ReferenceRow) => {
     const text = foldText([label, kind, TOPIC_WORDS[topic]].join(' ')).split(' ');
-    const isInText = (word: string) =>
-      foldText(word)
-        .split(' ')
-        .every((part) =>
-          // A code such as _T folds to a lone letter, which would start words all over the list.
-          word.includes('_') ? text.includes(part) : text.some((entry) => startsWord(entry, part)),
-        );
     return (
       words.length > 0 &&
-      words.every((word) => startsCode(code, word) || startsCode(parent, word) || isInText(word))
+      words.every(
+        ({ parts, word }) =>
+          startsCode(code, word) ||
+          startsCode(parent, word) ||
+          parts.every((part) =>
+            // A code such as _T folds to a lone letter, which would start words all over the list.
+            word.includes('_')
+              ? text.includes(part)
+              : text.some((entry) => startsWord(entry, part)),
+          ),
+      )
     );
   };
   return [...rows.filter(isExact), ...rows.filter((row) => !isExact(row) && matches(row))];
 }
 
-/** "6" starts 6.1 and 6.a but not 60, and "6.1" does not start 6.10. */
+/** "6" starts 6.1 and 6.a but not 60, and "6.1" does not start 6.10. `word` is in lower case. */
 function startsCode(code: string, word: string): boolean {
-  if (!code.toLowerCase().startsWith(word.toLowerCase())) return false;
+  if (!code.toLowerCase().startsWith(word)) return false;
   return !(/\d$/.test(word) && /^\d/.test(code.slice(word.length)));
 }
 

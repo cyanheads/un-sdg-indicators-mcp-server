@@ -116,6 +116,14 @@ describe('a server with every setting left blank', () => {
     }
   });
 
+  it('serves its guide, and names it in the instructions', async () => {
+    const uri = 'skill://un-sdg-indicators-guide/SKILL.md';
+    const guide = await running.server.readResource(uri);
+    expect(guide).toMatch(/^---\nname: un-sdg-indicators-guide\n/);
+    expect(guide).toContain('## What an empty answer proves');
+    expect((await running.server.introduce()).instructions).toContain(uri);
+  });
+
   it('names no tool that it does not offer', async () => {
     const [{ instructions }, tools] = [
       await running.server.introduce(),

@@ -150,7 +150,7 @@ export function emptySeriesNotice(series: readonly EmptySeries[]): string | unde
 export function unknownCategoryText({ available, name, value }: UnknownCategory): string {
   return available.length === 0
     ? `${name} "${value}" fits nothing, because none of the figures read for these places is split by ${name}.`
-    : `${name} "${value}" fits no category of the figures read for these places. They have: ${available.join('; ')}.`;
+    : `${name} "${value}" fits no category of the figures read for these places. They have: ${available.map((label) => `"${label}"`).join('; ')}.`;
 }
 
 /** Dimensions the caller asked to split by where only totals came back. */
@@ -218,7 +218,7 @@ const figuresBySeries = (answers: readonly PairAnswer[]): Map<string, FiguresAns
 const MAX_NAMED_PLACES = 5;
 
 /**
- * "by location, Urban for Argentina and the total for 41 places". Nothing where the caller split by the
+ * `by location, "Urban" for Argentina and the total for 41 places`. Nothing where the caller split by the
  * dimension, and nothing where no place is settled on one category: each row then names its own.
  */
 function categoryDifference(
@@ -235,7 +235,7 @@ function categoryDifference(
         ? 'several categories without a total'
         : category === TOTAL
           ? 'the total'
-          : categoryLabel(dimension, category, labels);
+          : `"${categoryLabel(dimension, category, labels)}"`;
     return `${label} for ${places.length > MAX_NAMED_PLACES ? `${places.length} places` : listOf(places)}`;
   });
   return [`by ${DIMENSION_NAMES[dimension]}, ${parts.join('; ')}`];

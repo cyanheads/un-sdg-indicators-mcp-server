@@ -66,6 +66,8 @@ export interface StdioServer {
   /** Fails when the process ends before it has answered. */
   introduce(): Promise<Introduction>;
   listTools(): Promise<readonly ListedTool[]>;
+  /** The text of one resource. Fails when the server has none at `uri`. */
+  readResource(uri: string): Promise<string>;
   /** Sends SIGTERM to this process and no other. */
   stop(): Promise<Exit>;
 }
@@ -123,6 +125,14 @@ export function startServer(env: Readonly<Record<string, string>>): StdioServer 
     listTools: async () => {
       await introduce();
       return (await request<{ tools: readonly ListedTool[] }>('tools/list', {})).tools;
+    },
+    readResource: async (uri) => {
+      await introduce();
+      const { contents } = await request<{ contents: readonly { readonly text: string }[] }>(
+        'resources/read',
+        { uri },
+      );
+      return contents.map(({ text }) => text).join('');
     },
     stop: async () => {
       child.kill('SIGTERM');

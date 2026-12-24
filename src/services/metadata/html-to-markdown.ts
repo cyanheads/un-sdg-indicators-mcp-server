@@ -50,7 +50,7 @@ type HtmlNode = HtmlElement | string;
 /** Elements that never have an end tag. */
 const VOID_ELEMENTS: ReadonlySet<string> = new Set(['br', 'col', 'hr', 'img', 'input', 'wbr']);
 
-/** Deepest nesting kept, so that no input can exhaust the stack. Tags below it are dropped and their text kept. */
+/** Deepest nesting kept. Tags below it are dropped and their text kept. */
 const MAX_DEPTH = 256;
 
 /** Reads any input: a `<` that opens no tag is text, and so is everything after a tag that never closes. */
@@ -104,10 +104,7 @@ function parseHtml(html: string): readonly HtmlNode[] {
   return root.children;
 }
 
-/**
- * Finds the `>` that ends a tag, skipping those inside quotes. A quote that never closes would send
- * every later search to the end of the input, so after the first one quotes no longer count.
- */
+/** Finds the `>` that ends a tag, skipping those inside quotes. After the first quote that never closes, quotes no longer count. */
 function createTagEndFinder(html: string): (from: number) => number {
   const delimiter = /["'>]/g;
   let quotesClose = true;

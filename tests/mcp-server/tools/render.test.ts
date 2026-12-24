@@ -441,7 +441,7 @@ describe('places found and not found', () => {
         ],
       ).split('\n'),
     ).toStrictEqual([
-      '### Places listed under another name',
+      '### Places sent as a code or under another name',
       '',
       '- "Nauru" is Naoero (M49 520)',
       '',
@@ -457,12 +457,12 @@ describe('places found and not found', () => {
   it('do not ask for one of these when there is none', () => {
     const text = renderAreaResolution([], [{ input: 'Narnia', reason: 'unknown', candidates: [] }]);
     expect(text).not.toMatch(/one of these|:$/);
-    expect(text).not.toContain('Places listed under another name');
+    expect(text).not.toContain('Places sent as a code or under another name');
   });
 
   it('leave out the heading of an empty list', () => {
     expect(renderAreaResolution([NAURU], [])).toBe(
-      '### Places listed under another name\n\n- "Nauru" is Naoero (M49 520)',
+      '### Places sent as a code or under another name\n\n- "Nauru" is Naoero (M49 520)',
     );
     expect(renderAreaResolution([], [])).toBe('');
   });

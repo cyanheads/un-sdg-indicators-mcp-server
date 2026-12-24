@@ -412,6 +412,14 @@ describe('the id', () => {
     expect(refusal.text).toContain(refusal.recovery);
   });
 
+  it('that is a target is refused with its indicators', async () => {
+    const { message, reason } = await refuse({ id: 'SDG 6.1' });
+    expect([reason, message]).toEqual([
+      'unknown_id',
+      '"SDG 6.1" is a target, and its indicator is 6.1.1.',
+    ]);
+  });
+
   it('is never answered with more than five of them', async () => {
     // Goal 3 has 28 indicators.
     const { message } = await refuse({ id: '3.1.9' });

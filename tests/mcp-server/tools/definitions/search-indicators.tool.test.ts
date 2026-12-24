@@ -371,6 +371,23 @@ describe('a query', () => {
     expect(answer.data).not.toHaveProperty('next_offset');
     expect(answer.text).toContain('0 of 0 indicators.');
     expect(answer.notice).toMatch(/does not use these words.*broader term.*topic goals/);
+    expect(answer.notice).not.toContain('Did you mean');
+  });
+
+  it.each([
+    ['malaira', '"malaria"'],
+    ['unemploymnet', '"unemployment"'],
+    ['maternel mortalty', '"maternal mortality"'],
+  ])('that is misspelt, "%s", asks whether %s was meant', async (query, meant) => {
+    const answer = await search({ query });
+    expect(readMarkdown(answer.notice)).toContain(`Did you mean ${meant}?`);
+  });
+
+  it('that is misspelt in part finds the rest and asks the same', async () => {
+    const answer = await search({ query: 'malaira deaths' });
+    expect(answer.data.total).toBeGreaterThan(0);
+    expect(answer.data.unmatched_words).toEqual(['malaira']);
+    expect(readMarkdown(answer.notice)).toBe('Did you mean "malaria deaths"?');
   });
 
   it.each(['how many of the', '?!', '2030'])(

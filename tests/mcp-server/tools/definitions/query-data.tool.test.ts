@@ -7,6 +7,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { listMoreSeries } from '../../../helpers/listed-series.js';
 import {
   ask,
   labelOf,
@@ -69,6 +70,7 @@ describe('a measure over time', () => {
           ],
           m49: '404',
           series: 'SI_POV_NAHC',
+          years_covered: { first_year: 1992, last_year: 2022 },
           years_without_value: [
             1993, 1995, 1996, 1998, 1999, 2000, 2001, 2002, 2003, 2004, 2006, 2007, 2008, 2009,
             2010, 2011, 2012, 2013, 2014, 2016, 2017, 2018, 2019,
@@ -131,6 +133,24 @@ describe('a measure over time', () => {
     expect(answer.text).toContain('-17.4 percentage points (-30.42%) from 1992 to 2022');
   });
 
+  it('says over which years its gaps were counted, and names what changed between them', async () => {
+    const stopped = await ask({ areas: ['Kenya'], end_year: 2006, series: ['SI_POV_NAHC'] });
+    expect(only(stopped.data.lines).years_covered).toEqual({ first_year: 1992, last_year: 2005 });
+    // The two notes differ, and are listed under a heading.
+    expect(readMarkdown(stopped.text)).toMatch(
+      /change: .* \u{b7} values from 1992 to 2005 \u{b7} years without a value: .*2006\. What changed behind the figures:\n +- \*\*note\*\* 1992: /u,
+    );
+    const one = await ask({
+      areas: ['Kenya'],
+      latest_only: false,
+      series: ['SI_POV_NAHC'],
+      start_year: 2022,
+    });
+    expect(only(one.data.lines).years_covered).toEqual({ first_year: 2022, last_year: 2022 });
+    expect(one.text).toContain('values from 2022 only');
+    expect(one.text).not.toContain('What changed behind the figures');
+  });
+
   it('is cut to the years asked for, and its change with it', async () => {
     const answer = await ask({ ...POVERTY, end_year: 2021, start_year: 2015 });
     expect(valuesOf(answer)).toEqual([
@@ -174,6 +194,7 @@ describe('a measure over time', () => {
         comparability: [],
         m49: '404',
         series: 'SI_POV_NAHC',
+        years_covered: { first_year: 2020, last_year: 2020 },
         years_without_value: [],
       },
     ]);
@@ -519,7 +540,7 @@ describe('places side by side', () => {
       ['Afghanistan', {}, 47.1],
     ]);
     expect(answer.notice).toContain('SI_POV_NAHC is on different categories in different places');
-    expect(answer.notice).toContain('the total for Kenya and Afghanistan; Urban for Argentina.');
+    expect(answer.notice).toContain('the total for Kenya and Afghanistan; "Urban" for Argentina.');
   });
 
   it('are not when only one of them has a figure, or the call splits by the dimension', async () => {
@@ -591,6 +612,28 @@ describe('an answer over other sources', () => {
       [2021, 9_900_000_000],
       [2022, -0.5],
     ]);
+  });
+
+  it('has no change between codes that the title explains', async () => {
+    listMoreSeries(hosts.sources);
+    // Its title ends "(1 = YES; 0 = NO)". A country has a code there, and the world a count.
+    const series = 'SG_STT_NSDSFDDNR';
+    const figure = (area: string, year: number, value: number) =>
+      writeFigure({ area, series, unit: 'NUMBER', value, year });
+    hosts.sources.rows = [
+      figure('404', 2017, 0),
+      figure('404', 2024, 1),
+      figure('1', 2017, 33),
+      figure('1', 2024, 81),
+    ];
+    const answer = await ask({ areas: ['Kenya', 'World'], series: [series] });
+    const [kenya, world] = answer.data.lines;
+    expect(kenya).toMatchObject({
+      m49: '404',
+      years_covered: { first_year: 2017, last_year: 2024 },
+    });
+    expect(kenya).not.toHaveProperty('change');
+    expect(world).toMatchObject({ change: { absolute: 48, percent: 145.45 }, m49: '1' });
   });
 
   it('has a change without a percentage from zero', async () => {
@@ -700,6 +743,6 @@ describe('an answer over other sources', () => {
       writeFigure({ area: '32', dims: { URBANISATION: 'U' }, series: 'SG_XPD_ESSRV' }),
     ];
     const answer = await ask({ areas: [...totals, 'Argentina'], series: ['SG_XPD_ESSRV'] });
-    expect(answer.notice).toContain('the total for 6 places; Urban for Argentina.');
+    expect(answer.notice).toContain('the total for 6 places; "Urban" for Argentina.');
   });
 });

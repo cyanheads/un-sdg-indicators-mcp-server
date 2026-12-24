@@ -56,7 +56,7 @@ export function unknownCategoryText(
   const categories = available.filter((label) => label !== total);
   return categories.length === 0
     ? `${name} "${value}" fits nothing, because ${code} is not split by ${name}.`
-    : `${name} "${value}" fits no category of ${code}. It has: ${categories.join('; ')}.`;
+    : `${name} "${value}" fits no category of ${code}. It has: ${categories.map((label) => `"${label}"`).join('; ')}.`;
 }
 
 /** For a call that names places, but only ones that are never ranked. */

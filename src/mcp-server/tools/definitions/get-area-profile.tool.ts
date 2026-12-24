@@ -6,13 +6,13 @@
 
 import { tool, z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
-import { escapeMarkdownInline, markdownLink } from '@cyanheads/mcp-ts-core/utils';
+import { escapeMarkdownInline } from '@cyanheads/mcp-ts-core/utils';
 import { createCallBudget } from '@/services/call-budget.js';
 import { getCatalogService } from '@/services/sdg/catalog.js';
 import { hasValue, sourceNoteOf } from '@/services/sdg/figures.js';
-import { findIndicator, findTarget } from '@/services/sdg/framework.js';
+import { describeTargets, findIndicator, findTarget } from '@/services/sdg/framework.js';
 import { getObservationService, type RowsByKey } from '@/services/sdg/observations.js';
-import { getSearchIndex, type MatchField } from '@/services/sdg/search-index.js';
+import { getSearchIndex, MATCH_FIELDS } from '@/services/sdg/search-index.js';
 import { areaRefShape } from '@/services/sdg/shapes.js';
 import {
   type Catalog,
@@ -25,6 +25,7 @@ import { resolveSingleArea } from '../area-inputs.js';
 import {
   blankNotice,
   namedNotice,
+  narrowedNotice,
   noMatchNotice,
   partialMatchNotice,
 } from '../area-profile-notices.js';
@@ -40,10 +41,15 @@ import {
   type ReadOptions,
   readSeries,
   renderProfileSeries,
-  renderTitle,
 } from '../area-profile-series.js';
 import { type CountSpec, countInput, serveCount } from '../limit-clamp.js';
-import { buildCitation, joinNotices, renderAreaRef } from '../render.js';
+import {
+  buildCitation,
+  joinNotices,
+  renderAreaRef,
+  renderPdfLinks,
+  renderSeriesName,
+} from '../render.js';
 
 const LIMIT: CountSpec = {
   cap: 200,
@@ -64,14 +70,6 @@ const ROWS_PER_SERIES: CountSpec = {
 const MAX_NEAREST = 3;
 
 const MAX_SIMILAR = 3;
-
-const MATCH_FIELDS = [
-  'series',
-  'indicator',
-  'target',
-  'goal',
-  'synonym',
-] as const satisfies readonly MatchField[];
 
 const indicatorSchema = z
   .object({
@@ -267,7 +265,7 @@ export const getAreaProfileTool = tool('sdg_get_area_profile', {
     resolved_from: z
       .string()
       .optional()
-      .describe('The place as sent, when the source has it under another name.'),
+      .describe('The place as sent, when it was a code or not the name the source uses.'),
     baseline_year: z.number().int().describe('The baseline year applied.'),
     indicators: z
       .array(indicatorSchema)
@@ -280,6 +278,11 @@ export const getAreaProfileTool = tool('sdg_get_area_profile', {
         'Matching series with no published figure for this place, which is not zero. Paged by the same limit and offset.',
       ),
     without_data_total: z.number().int().describe('Entries of without_data, on all pages.'),
+    unmatched_words: z
+      .array(z.string())
+      .describe(
+        'Words of the topic that no indicator listed matches, so the answer is not about them. Empty without a topic.',
+      ),
     total: z.number().int().describe('Series with figures, on all pages.'),
     next_offset: z
       .number()
@@ -399,11 +402,21 @@ export const getAreaProfileTool = tool('sdg_get_area_profile', {
     const { series, unknown, unplaced, unpublished } = selection;
     const isEmpty = series.length + unplaced.length + unpublished.length === 0;
     if (isEmpty && names.length > 0) {
-      const nearest = unknown.flatMap((entry) => index.nearest(entry, MAX_NEAREST));
+      const targets = describeTargets(unknown);
+      const others = unknown.filter((entry) => !findTarget(entry));
+      const nearest = others.flatMap((entry) => index.nearest(entry, MAX_NEAREST));
       const numbers = [...new Set(nearest.map(({ code }) => code))];
       throw ctx.fail(
         'unknown_indicator',
-        `The source lists no indicator or series ${unknown.map((entry) => `"${entry}"`).join(', ')}.${numbers.length > 0 ? ` The nearest are ${numbers.join(', ')}.` : ''}`,
+        [
+          ...(targets.length > 0 ? [...targets, 'Send the target alone in target instead.'] : []),
+          ...(others.length > 0
+            ? [
+                `The source lists no indicator or series ${others.map((entry) => `"${entry}"`).join(', ')}.`,
+              ]
+            : []),
+          ...(numbers.length > 0 ? [`The nearest are ${numbers.join(', ')}.`] : []),
+        ].join(' '),
       );
     }
 
@@ -452,6 +465,7 @@ export const getAreaProfileTool = tool('sdg_get_area_profile', {
         },
         topic !== '' && offset === 0,
       ),
+      narrowedNotice(selection),
       count > 0 && offset >= count
         ? `offset ${offset} is past the end: there are ${shown.length} series with figures and ${blank.length} without.`
         : undefined,
@@ -465,6 +479,7 @@ export const getAreaProfileTool = tool('sdg_get_area_profile', {
       citation: buildCitation({ series: page.map(({ info }) => info), sources }),
       indicators,
       total: shown.length,
+      unmatched_words: [...(selection.unmatchedWords ?? [])],
       without_data,
       without_data_total: blank.length,
       ...(nextOffset < count && { next_offset: nextOffset }),
@@ -472,13 +487,19 @@ export const getAreaProfileTool = tool('sdg_get_area_profile', {
   },
 
   format(result) {
-    const { area, baseline_year, indicators, resolved_from, without_data } = result;
+    const { area, baseline_year, indicators, resolved_from, unmatched_words, without_data } =
+      result;
     const shown = indicators.reduce((sum, { series }) => sum + series.length, 0);
     const more =
       result.next_offset === undefined ? '' : ` Next page: offset ${result.next_offset}.`;
     const parts = [
       `## ${renderAreaRef(area)}`,
       ...(resolved_from === undefined ? [] : [`Sent as: ${escapeMarkdownInline(resolved_from)}`]),
+      ...(unmatched_words.length > 0
+        ? [
+            `Words of the topic that nothing below is about: ${escapeMarkdownInline(unmatched_words.join(', '))}`,
+          ]
+        : []),
       `On this page: ${shown} of ${result.total} series with figures, and ${without_data.length} of ${result.without_data_total} without. Baseline: the first figure in or after ${baseline_year}.${more}`,
       ...indicators.flatMap((entry) => [
         renderIndicator(entry),
@@ -515,18 +536,16 @@ function renderIndicator(entry: Omit<IndicatorEntry, 'series'>): string {
       ? [`also listed as ${escapeMarkdownInline(entry.also_listed_as.join(', '))}`]
       : []),
     ...(entry.matched_on.length > 0 ? [`matched on ${entry.matched_on.join(', ')}`] : []),
-    `definition: ${entry.metadata_urls.map((url) => markdownLink(url.slice(url.lastIndexOf('/') + 1), url)).join(', ')}`,
+    `definition: ${renderPdfLinks(entry.metadata_urls)}`,
   ];
   return `### ${escapeMarkdownInline(`${entry.indicator} ${entry.title}`)}\n\n${facts.join(' · ')}`;
 }
 
 function renderBlankSeries(entry: BlankSeries): string {
-  const name = ({ code, title }: Pick<BlankSeries, 'code' | 'title'>): string =>
-    `**${escapeMarkdownInline(code)}** ${renderTitle(title)}`;
   const number = (indicator: string | null): string =>
     `indicator ${indicator === null ? 'none' : escapeMarkdownInline(indicator)}`;
   return [
-    `- ${name(entry)} · ${number(entry.indicator)} · state ${entry.state}`,
+    `- ${renderSeriesName(entry)} · ${number(entry.indicator)} · state ${entry.state}`,
     ...(entry.source_note === undefined
       ? []
       : [`    - The source says: ${escapeMarkdownInline(entry.source_note)}`]),
@@ -534,7 +553,7 @@ function renderBlankSeries(entry: BlankSeries): string {
       ? [
           '    - Similar wording, with figures here:',
           ...entry.similar_with_data.map(
-            (other) => `        - ${name(other)} · ${number(other.indicator)}`,
+            (other) => `        - ${renderSeriesName(other)} · ${number(other.indicator)}`,
           ),
         ]
       : []),

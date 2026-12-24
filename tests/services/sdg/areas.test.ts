@@ -339,8 +339,35 @@ describe('a name that no place has', () => {
   });
 
   it.each([
+    ['Kenia', ['404']],
+    ['Keny', ['404']],
+    ['Hondruas', ['340']],
+    // "Central Africa", as many know Middle Africa, is three letters off.
+    ['Central Amerca', ['13', '17']],
+    ['C\u{F4}te d\u{2019}Ivore', ['384']],
+    ['cote divore', ['384']],
+    ['Phillipines', ['608']],
+    ['Sub Saharan Afrca', ['202']],
+    // French Guiana has the word in Spanish, and Guyana is a letter off.
+    ['Guayana', ['254', '328']],
+    // A letter off its name in Spanish.
+    ['Alemana', ['276']],
+  ])(
+    'and is a letter or two from one comes with it, and is not taken for it: %s',
+    (input, codes) => {
+      expect(candidatesOf(input)).toStrictEqual(codes);
+    },
+  );
+
+  it('comes with every place it is as close to, closest first', () => {
+    // One letter from "Iran" and from "Iraq".
+    expect(candidatesOf('Irat').toSorted()).toStrictEqual(['364', '368']);
+    // Two letters from Austria, one from Australia.
+    expect(candidatesOf('Austrlia')[0]).toBe('36');
+  });
+
+  it.each([
     'Narnia',
-    'Keny',
     'Kenya Narnia',
     '',
     '   ',
@@ -350,6 +377,9 @@ describe('a name that no place has', () => {
     '4.04',
     '__proto__',
     'constructor',
+    // Too short to tell a slip from another name.
+    'KEM',
+    'UKK',
   ])('has no candidates for %j', (input) => {
     expect(candidatesOf(input)).toStrictEqual([]);
   });

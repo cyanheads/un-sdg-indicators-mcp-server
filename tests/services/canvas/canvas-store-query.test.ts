@@ -156,8 +156,9 @@ describe('a query', () => {
 
   it('gives values that JSON can hold, and none of them turns into null there', async () => {
     const { rows } = await query(
-      `SELECT value / 0 AS infinite, 0.0 / 0 AS undefined, updated::DATE AS day, is_headline AS flag,
-              [year, 1] AS list, {'a': year} AS struct, 12345678901234567890 AS long
+      `SELECT max(value) / 0 AS infinite, 0.0 / 0 AS undefined, max(updated::DATE) AS day,
+              bool_and(is_headline) AS flag, list(year) AS list, histogram(year) AS map,
+              12345678901234567890 AS long
        FROM POVERTY WHERE year = 2021`,
     );
     expect(JSON.parse(JSON.stringify(rows))).toEqual([
@@ -166,8 +167,8 @@ describe('a query', () => {
         undefined: 'NaN',
         day: '2026-04-09',
         flag: true,
-        list: [2021, 1],
-        struct: { a: 2021 },
+        list: [2021],
+        map: [{ key: 2021, value: '1' }],
         long: '12345678901234567890',
       },
     ]);
@@ -283,6 +284,23 @@ describe('the 20 MB of one result', () => {
     expect(read.cutBySize).toBe(true);
   });
 
+  it('count what is written for each row besides its texts', async () => {
+    const name = 'n'.repeat(4_000);
+    const read = await query(`SELECT 1 AS "${name}" FROM range(6000)`, 5_000);
+    expect(read.cutBySize).toBe(true);
+    expect(read.rows.length).toBeGreaterThan(4_900);
+  });
+
+  it('hold what texts built from the longest staged ones take, and those have a bound', async () => {
+    const count = (notes: number) =>
+      queryNotes(
+        ['x'.repeat(5_000), 'x'],
+        `SELECT max(length(concat(${Array.from({ length: notes }, () => 'note').join(', ')}))) AS n FROM NOTES`,
+      );
+    expect((await count(8)).rows).toEqual([{ n: '40000' }]);
+    expect((await failureOf(count(9))).message).toContain('more than 40000 characters');
+  });
+
   it('refuse a first row that is larger, and say what helps', async () => {
     const failure = await failureOf(queryNotes(['x'.repeat(20_000_001)], 'SELECT note FROM NOTES'));
     expect(failure.code).toBe(JsonRpcErrorCode.ValidationError);
@@ -318,11 +336,11 @@ describe('a refused statement', () => {
     [
       'an unknown function',
       'SELECT foo(value) FROM POVERTY',
-      'invalid_sql',
-      /foo does not exist/,
-      /function.*sdg_dataframe_describe/,
+      'denied_function',
+      /^The function foo is refused/,
+      /Use aggregates/,
     ],
-    ['an unknown type', 'SELECT 1::money', 'invalid_sql', /money/, /type/],
+    ['an unknown type', 'SELECT 1::money', 'denied_function', /money/, /Cast to a number/],
     [
       'an unknown schema',
       'SELECT * FROM other.POVERTY',
@@ -388,25 +406,18 @@ describe('a refused statement', () => {
       undefined,
     ],
     [
-      'an unknown time zone',
-      "SELECT now() AT TIME ZONE 'Nairobi'",
+      'a part of a date that no date has',
+      'SELECT date_part(area, updated::DATE) FROM POVERTY',
       'sql_execution_error',
-      /Unknown TimeZone 'Nairobi'/,
-      undefined,
+      /"Kenya" not recognized/,
+      /\S/,
     ],
     [
-      'a time zone that no row has',
-      'SELECT timezone(area, now()) FROM POVERTY',
+      'a date that does not exist',
+      'SELECT make_date(year, 13, 1) FROM POVERTY',
       'sql_execution_error',
-      /Unknown TimeZone 'Kenya'/,
-      undefined,
-    ],
-    [
-      'a period of no length',
-      'SELECT time_bucket(INTERVAL 0 DAY, updated::DATE) FROM POVERTY',
-      'sql_execution_error',
-      /Period must be greater than 0/,
-      undefined,
+      /Date out of range/,
+      /\S/,
     ],
     ['DROP', 'DROP TABLE POVERTY', 'non_select_statement', /must be SELECT/, /read-only/],
     ['DELETE', 'DELETE FROM POVERTY', 'non_select_statement', /must be SELECT/, /read-only/],
@@ -482,35 +493,35 @@ describe('a refused statement', () => {
       `SELECT * FROM read_csv('/etc/hosts')`,
       'denied_function',
       /read_csv/,
-      /Remove the function/,
+      /sdg_dataframe_describe/,
     ],
     [
       'a quoted file reader',
       `SELECT * FROM "read_text"('/etc/hosts')`,
       'denied_function',
       /read_text/,
-      /Remove the function/,
+      /sdg_dataframe_describe/,
     ],
     [
       'a directory listing',
       `SELECT * FROM glob('/*')`,
       'denied_function',
       /glob/,
-      /Remove the function/,
+      /sdg_dataframe_describe/,
     ],
     [
       'a setting',
       `SELECT current_setting('temp_' || 'directory')`,
       'denied_function',
       /current_setting/,
-      /Remove the function/,
+      /Use aggregates/,
     ],
     [
       'a table named in a text',
       `SELECT * FROM query_table('POVERTY')`,
       'denied_function',
       /query_table/,
-      /Remove the function/,
+      /sdg_dataframe_describe/,
     ],
     [
       'a file as a table',
@@ -536,7 +547,7 @@ describe('a refused statement', () => {
     [
       'the catalogue of the engine',
       'SELECT * FROM duckdb_tables()',
-      'system_catalog_access',
+      'denied_function',
       /duckdb_tables/,
       /sdg_dataframe_describe/,
     ],
@@ -612,7 +623,7 @@ describe('a refused statement', () => {
 
   it('quotes no more than a thousand characters of a long value', async () => {
     const failure = await refusalOf(
-      `SELECT (area || (SELECT string_agg('y', '') FROM range(100000)))::INTEGER FROM POVERTY`,
+      `SELECT concat(area, '${'y'.repeat(3_000)}')::INTEGER FROM POVERTY`,
     );
     expect(failure.data?.reason).toBe('sql_execution_error');
     expect(failure.message).toMatch(/^Conversion Error: Could not convert string 'Kenyay/);

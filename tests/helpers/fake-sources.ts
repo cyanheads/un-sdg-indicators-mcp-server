@@ -113,8 +113,16 @@ export function startServices(rows: readonly string[] = []): TestServices {
   ]);
   http.install();
 
-  const undata = createUpstream({ attemptTimeoutMs: 45_000, name: 'UNdata' });
-  const metadataApi = createUpstream({ attemptTimeoutMs: 20_000, name: "UNSD's metadata API" });
+  const undata = createUpstream({
+    attemptTimeoutMs: 45_000,
+    maxBodyBytes: 100_000_000,
+    name: 'UNdata',
+  });
+  const metadataApi = createUpstream({
+    attemptTimeoutMs: 20_000,
+    maxBodyBytes: 20_000_000,
+    name: "UNSD's metadata API",
+  });
   const sdmx = createSdmxClient({ baseUrl: SDMX_URL, upstream: undata });
   const metadata = createMetadataClient({ baseUrl: METADATA_URL, upstream: metadataApi });
   const catalog = createCatalogService({ metadata, sdmx });

@@ -13,7 +13,7 @@
 import { INDICATORS } from '@/data/framework.generated.js';
 import type { IndicatorRow } from '@/data/types.js';
 import { lookUpSeries, seriesOfIndicator } from '@/services/sdg/catalog.js';
-import { findIndicator } from '@/services/sdg/framework.js';
+import { bundledIndicator } from '@/services/sdg/framework.js';
 import { getSearchIndex, type MatchField } from '@/services/sdg/search-index.js';
 import type { Catalog, SeriesInfo } from '@/services/sdg/types.js';
 
@@ -33,18 +33,24 @@ export interface PartialMatch {
   readonly matched: readonly string[];
   /** Words that only other indicators match. */
   readonly matchedElsewhere: readonly string[];
+  /** The topic with its misspelt words put right, when one of them is close to a word that is found. */
+  readonly respelled?: string | undefined;
   /** Words that no indicator matches. */
   readonly unmatched: readonly string[];
 }
 
 /** What a call asks for. */
 export interface ProfileSelection {
+  /** Indicators that a topic meets in the titles of some series only, whose other series are left out. */
+  readonly narrowed?: readonly string[];
   /** Absent when some indicator matches the whole topic, and when none matches any of it. */
   readonly partialMatch?: PartialMatch;
   /** In the order of the answer: by indicator, then as the source lists them. */
   readonly series: readonly PlacedSeries[];
   /** Entries that are neither an indicator number nor a series code, as sent. */
   readonly unknown: readonly string[];
+  /** Words of a topic that no indicator of the answer matches. */
+  readonly unmatchedWords?: readonly string[];
   /** Published, but tied to no indicator, because the source's list leaves them out and their report could not be read. */
   readonly unplaced: readonly SeriesInfo[];
   /** Series the caller named that have no figure for any place. */
@@ -74,9 +80,14 @@ export function selectByFramework(
   };
 }
 
-/** The indicators that match all of the topic, or else those that match the most of its words, best first. */
+/**
+ * The indicators that match all of the topic, or else those that match the most of its words, best
+ * first. One that matches by a series title alone comes with the matching series only: school computers
+ * share an indicator with drinking water in schools.
+ */
 export function selectByTopic(catalog: Catalog, topic: string): ProfileSelection {
-  const { form, matches, unmatchedWords, words } = getSearchIndex(catalog).search(topic);
+  const index = getSearchIndex(catalog);
+  const { form, matches, unmatchedWords, words } = index.search(topic);
   if (form.kind === 'series') {
     const named = selectByName(catalog, [form.value]);
     return { ...named, series: named.series.map((one) => ({ ...one, matchedOn: ['series'] })) };
@@ -84,11 +95,30 @@ export function selectByTopic(catalog: Catalog, topic: string): ProfileSelection
 
   const count = Math.max(0, ...matches.map(({ matchedWords }) => matchedWords.length));
   const best = matches.filter(({ matchedWords }) => matchedWords.length === count);
-  const hits = best.map(({ indicator, matchedOn }) => ({ indicator: rowOf(indicator), matchedOn }));
+  const hits = best.map(({ indicator, matchedOn }) => ({
+    indicator: bundledIndicator(indicator),
+    matchedOn,
+  }));
   const met = new Set(best.flatMap(({ matchedWords }) => matchedWords));
+  const wanted = new Map(
+    best.flatMap(({ indicator, matchedSeries, seriesOnly }) =>
+      seriesOnly ? [[indicator, matchedSeries] as const] : [],
+    ),
+  );
+  const isWanted = ({ indicator }: IndicatorRow, { code }: SeriesInfo): boolean =>
+    wanted.get(indicator)?.has(code) ?? true;
+  const series = place(hits, catalog, isWanted);
+  const isCutShort = (row: IndicatorRow): boolean =>
+    seriesOfIndicator(catalog, row.indicator).some(
+      (info) => isPublished(info) && !isWanted(row, info),
+    );
   return {
-    series: place(hits, catalog),
+    narrowed: [...new Set(series.map(({ indicator }) => indicator))]
+      .filter(isCutShort)
+      .map(({ indicator }) => indicator),
+    series,
     unknown: [],
+    unmatchedWords: words.filter((word) => !met.has(word)),
     unplaced: [],
     unpublished: [],
     ...(count > 0 &&
@@ -99,6 +129,7 @@ export function selectByTopic(catalog: Catalog, topic: string): ProfileSelection
           matchedElsewhere: words.filter(
             (word) => !(met.has(word) || unmatchedWords.includes(word)),
           ),
+          respelled: index.respell(topic),
           unmatched: unmatchedWords,
         },
       }),
@@ -167,10 +198,4 @@ function place(
       return [{ indicator, info, matchedOn }];
     }),
   );
-}
-
-function rowOf(indicator: string): IndicatorRow {
-  const row = findIndicator(indicator);
-  if (!row) throw new Error(`Indicator ${indicator} is not in the bundled framework.`);
-  return row;
 }

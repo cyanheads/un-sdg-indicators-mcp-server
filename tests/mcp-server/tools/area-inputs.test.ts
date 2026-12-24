@@ -105,10 +105,15 @@ describe('one place', () => {
     });
   });
 
-  it('that fits none is refused with those that share its words', () => {
+  it('that fits none is refused with those of a similar name', () => {
+    expect(refusalOf(() => one('Hondruas'))).toEqual({
+      message:
+        '"Hondruas" matches no place that has data. Places with a similar name: Honduras (M49 340).',
+      reason: 'unknown_area',
+    });
     expect(refusalOf(() => one('England'))).toEqual({
       message:
-        '"England" matches no place that has data. Places that share its words: United Kingdom (England and Wales) (M49 827).',
+        '"England" matches no place that has data. Places with a similar name: United Kingdom (England and Wales) (M49 827).',
       reason: 'unknown_area',
     });
   });
@@ -176,7 +181,7 @@ describe('places to read figures for', () => {
   it('are refused when no name is known, each with its own sentence', () => {
     expect(refusalOf(() => select({ areas: ['Atlantis', '', 'England'] }))).toEqual({
       message:
-        '"Atlantis" matches no place that has data. "England" matches no place that has data. Places that share its words: United Kingdom (England and Wales) (M49 827).',
+        '"Atlantis" matches no place that has data. "England" matches no place that has data. Places with a similar name: United Kingdom (England and Wales) (M49 827).',
       reason: 'unknown_area',
     });
   });

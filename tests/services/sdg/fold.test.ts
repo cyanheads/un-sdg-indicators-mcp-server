@@ -4,7 +4,28 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { foldText } from '@/services/sdg/fold.js';
+import { foldText, withoutEdgeMarks } from '@/services/sdg/fold.js';
+
+describe('withoutEdgeMarks', () => {
+  it.each([
+    ['(6.1)', '6.1'],
+    ['6.1:', '6.1'],
+    ['\u{201C}6.1\u{201D}', '6.1'],
+    ['  SP_ACS_BSRVH2O.\r\n', 'SP_ACS_BSRVH2O'],
+    ['_a_', '_a_'],
+    ['\u{1D7E6}.\u{1D7E3}!', '\u{1D7E6}.\u{1D7E3}'],
+    ['6.1', '6.1'],
+    ['?!', ''],
+    ['', ''],
+  ])('reads %j as %j', (text, inside) => {
+    expect(withoutEdgeMarks(text)).toBe(inside);
+  });
+
+  it('reads a text with a long run of marks inside it', () => {
+    const text = `a${'!'.repeat(300_000)}b`;
+    expect(withoutEdgeMarks(`${text}!`)).toBe(text);
+  });
+});
 
 describe('foldText', () => {
   it.each([

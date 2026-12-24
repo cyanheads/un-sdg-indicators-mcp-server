@@ -97,13 +97,21 @@ export function readRegistrationConfig(): RegistrationConfig {
   };
 }
 
+/** The framework leaves staging off, and otherwise allows 500 canvases that each last a day. */
+const CANVAS_DEFAULTS: readonly (readonly [variable: string, value: string])[] = [
+  [CANVAS_PROVIDER_VARIABLE, 'duckdb'],
+  ['CANVAS_MAX_CANVASES_PER_TENANT', '100'],
+  // Two hours.
+  ['CANVAS_TTL_MS', '7200000'],
+];
+
 /**
- * Turns SQL staging on unless the operator chose a provider, because the framework's own default is
- * off. Called before `createApp()`, which reads the variable.
+ * Sets the framework's canvas variables that the operator left out. Called before `createApp()`,
+ * which reads them.
  */
-export function seedCanvasProvider(): void {
-  const { provider } = parseEnvConfig(z.object({ provider: z.string().optional() }), {
-    provider: CANVAS_PROVIDER_VARIABLE,
-  });
-  if (provider === undefined) process.env[CANVAS_PROVIDER_VARIABLE] = 'duckdb';
+export function seedCanvasDefaults(): void {
+  for (const [variable, value] of CANVAS_DEFAULTS) {
+    const { set } = parseEnvConfig(z.object({ set: z.string().optional() }), { set: variable });
+    if (set === undefined) process.env[variable] = value;
+  }
 }

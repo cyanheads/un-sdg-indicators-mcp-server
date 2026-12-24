@@ -214,12 +214,12 @@ describe('where', () => {
     expect(refusal).toMatchObject({
       code: JsonRpcErrorCode.ValidationError,
       message:
-        'sex "women" fits no category of the figures read for these places. They have: Female; Male.',
+        'sex "women" fits no category of the figures read for these places. They have: "Female"; "Male".',
       reason: 'unknown_breakdown',
       recovery:
         'Use one of the categories listed in the message, or call sdg_describe_indicator with include all_categories for all of them.',
     });
-    expect(refusal.text).toContain('Female; Male');
+    expect(refusal.text).toContain('"Female"; "Male"');
     expect(refusal.text).toContain('Use one of the categories listed in the message');
   });
 
@@ -321,6 +321,17 @@ describe('the series asked for', () => {
       unknown_series: ['SH_STA_MORTT', '6.1.9'],
     });
     expect(readMarkdown(answer.text)).toContain('SH_STA_MORTT, 6.1.9');
+  });
+
+  it('that are targets are named with their indicators', async () => {
+    const sentence = '"6.2" is a target, and its indicator is 6.2.1.';
+    const { message, reason } = await refuse({ areas: ['Kenya'], series: ['6.2'] });
+    expect([reason, message]).toEqual(['unknown_series', sentence]);
+    const answer = await ask({ areas: ['Kenya'], latest_only: true, series: ['3.1.1', '6.2'] });
+    expect(answer.data.unknown_series).toEqual(['6.2']);
+    expect(readMarkdown(answer.notice)).toContain(sentence);
+    const both = await refuse({ areas: ['Kenya'], series: ['6.2', 'NO_SUCH'] });
+    expect(both.message).toBe(`${sentence} The source lists no series or indicator "NO_SUCH".`);
   });
 
   it('that nobody has a figure for are an answer, and nothing is asked of the source', async () => {

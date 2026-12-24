@@ -90,6 +90,19 @@ export function unitOf(row: Observation, labels: Labels): string {
   return `${multiplier.replace(/s of /g, ' ').replace(/s$/, '')} ${unitInPhrase}`;
 }
 
+/** Every unit and base period these rows have, each once. A field is left out when there is none. */
+export function unitFields(
+  rows: readonly Observation[],
+  labels: Labels,
+): { base_period?: string; unit?: string } {
+  const units = new Set(rows.map((row) => unitOf(row, labels)));
+  const basePeriods = new Set(rows.flatMap(({ basePeriod }) => basePeriod ?? []));
+  return {
+    ...(units.size > 0 && { unit: [...units].join('; ') }),
+    ...(basePeriods.size > 0 && { base_period: [...basePeriods].join('; ') }),
+  };
+}
+
 /** Undefined where the source does not say. */
 export function natureOf(row: Observation, labels: Labels): string | undefined {
   return row.nature === NATURE_NOT_AVAILABLE

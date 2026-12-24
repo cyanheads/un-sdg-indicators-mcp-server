@@ -6,11 +6,11 @@
 
 import { tool, z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
-import { escapeMarkdownInline, markdownLink } from '@cyanheads/mcp-ts-core/utils';
+import { escapeMarkdownInline } from '@cyanheads/mcp-ts-core/utils';
 import { createCallBudget } from '@/services/call-budget.js';
 import { describeEmptySeries, getCatalogService } from '@/services/sdg/catalog.js';
-import { breakdownOf, hasValue, notesOf, toFigure, unitOf } from '@/services/sdg/figures.js';
-import { findIndicator } from '@/services/sdg/framework.js';
+import { breakdownOf, hasValue, notesOf, toFigure, unitFields } from '@/services/sdg/figures.js';
+import { describeTargets, findIndicator } from '@/services/sdg/framework.js';
 import { getObservationService } from '@/services/sdg/observations.js';
 import {
   type AreaRef,
@@ -62,7 +62,10 @@ import {
   renderAreaResolution,
   renderBreakdown,
   renderFigureTable,
+  renderPdfLinks,
   renderTexts,
+  renderTitle,
+  renderUnitFacts,
 } from '../render.js';
 
 const WORLD_M49 = '1';
@@ -203,15 +206,12 @@ function toSeries(
   rows: readonly Observation[],
   labels: Labels,
 ): SeriesEntry {
-  const units = new Set(rows.map((row) => unitOf(row, labels)));
-  const basePeriods = new Set(rows.flatMap(({ basePeriod }) => basePeriod ?? []));
   return {
     code: info.code,
     title: info.title,
     indicator,
     state: info.state,
-    ...(units.size > 0 && { unit: [...units].join('; ') }),
-    ...(basePeriods.size > 0 && { base_period: [...basePeriods].join('; ') }),
+    ...unitFields(rows, labels),
     metadata_urls: indicator === null ? [] : [...(findIndicator(indicator)?.metadataUrls ?? [])],
   };
 }
@@ -367,7 +367,7 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
       ),
     resolved_areas: z
       .array(z.object(resolvedAreaShape).describe('One place.'))
-      .describe('Places listed under another name than the one sent.'),
+      .describe('Places sent as a code or under another name, with the name the source uses.'),
     unresolved_areas: z
       .array(z.object(unresolvedAreaShape).describe('One input.'))
       .describe('Places that could not be settled. They are not in the ranking.'),
@@ -513,9 +513,10 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
     const { labels } = catalog;
     const pick = pickSeries(catalog, input.series);
     if (pick.kind === 'unknown') {
+      const [target] = describeTargets([input.series]);
       throw ctx.fail(
         'unknown_series',
-        `The source lists no series or indicator "${input.series}".`,
+        target ?? `The source lists no series or indicator "${input.series}".`,
       );
     }
     if (pick.kind === 'several') {
@@ -655,21 +656,13 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
   },
 });
 
-const renderTitle = (title: string | null): string =>
-  title === null ? '(no title published)' : escapeMarkdownInline(title);
-
 function renderSeries(series: SeriesEntry): string {
-  const { base_period, indicator, metadata_urls, state, unit } = series;
+  const { indicator, metadata_urls, state } = series;
   const facts = [
     `Indicator: ${indicator === null ? 'none' : escapeMarkdownInline(indicator)}`,
     `state: ${state}`,
-    ...(unit === undefined ? [] : [`unit: ${escapeMarkdownInline(unit)}`]),
-    ...(base_period === undefined ? [] : [`base period: ${escapeMarkdownInline(base_period)}`]),
-    ...(metadata_urls.length > 0
-      ? [
-          `definition: ${metadata_urls.map((url) => markdownLink(url.slice(url.lastIndexOf('/') + 1), url)).join(', ')}`,
-        ]
-      : []),
+    ...renderUnitFacts(series),
+    ...(metadata_urls.length > 0 ? [`definition: ${renderPdfLinks(metadata_urls)}`] : []),
   ];
   return `### ${escapeMarkdownInline(series.code)} ${renderTitle(series.title)}\n\n${facts.join(' · ')}`;
 }

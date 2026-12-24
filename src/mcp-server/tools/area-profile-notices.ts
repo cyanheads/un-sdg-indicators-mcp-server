@@ -9,6 +9,7 @@
 
 import { escapeMarkdownInline } from '@cyanheads/mcp-ts-core/utils';
 import { describeEmptySeries } from '@/services/sdg/catalog.js';
+import { describeTargets, findTarget } from '@/services/sdg/framework.js';
 import type { SearchIndex } from '@/services/sdg/search-index.js';
 import type { Catalog } from '@/services/sdg/types.js';
 import type { PlacedSeries, ProfileSelection } from './area-profile-selection.js';
@@ -36,7 +37,7 @@ export function noMatchNotice(topic: string, index: SearchIndex): string {
 /** Which words of the topic the answer leaves out. */
 export function partialMatchNotice({ partialMatch }: ProfileSelection): string | undefined {
   if (!partialMatch) return;
-  const { count, matched, matchedElsewhere, unmatched } = partialMatch;
+  const { count, matched, matchedElsewhere, respelled, unmatched } = partialMatch;
   const words = matched.length + matchedElsewhere.length + unmatched.length;
   // Different indicators can match different words, so `matched` can hold more than `count`.
   const whichWords = matched.length > count ? ' each, from' : ':';
@@ -48,7 +49,15 @@ export function partialMatchNotice({ partialMatch }: ProfileSelection): string |
         ]
       : []),
     ...(unmatched.length > 0 ? [`No indicator matches ${quotedList(unmatched)}.`] : []),
+    ...(respelled === undefined ? [] : [`Did you mean ${quotedList([respelled])}?`]),
   ].join(' ');
+}
+
+/** Series that a topic leaves out under an indicator it shows. */
+export function narrowedNotice({ narrowed = [] }: ProfileSelection): string | undefined {
+  if (narrowed.length === 0) return;
+  const [number, whose] = narrowed.length === 1 ? ['number', 'its'] : ['numbers', 'their'];
+  return `Of ${listOf(narrowed)}, only the series with the topic in their own titles are here. Send the ${number} in indicators for all of ${whose} series.`;
 }
 
 /** What was asked for by name and is not under `indicators`. */
@@ -56,9 +65,11 @@ export function namedNotice(
   { unknown, unplaced, unpublished }: ProfileSelection,
   catalog: Catalog,
 ): string | undefined {
+  const others = unknown.filter((entry) => !findTarget(entry));
   return joinNotices([
-    unknown.length > 0
-      ? `Not an indicator number or series code of the source: ${quotedList(unknown)}. Call sdg_search_indicators with plain words to find the right one.`
+    ...describeTargets(unknown).map((text) => escapeMarkdownInline(text)),
+    others.length > 0
+      ? `Not an indicator number or series code of the source: ${quotedList(others)}. Call sdg_search_indicators with plain words to find the right one.`
       : undefined,
     unplaced.length > 0
       ? `Left out of this answer: ${listOf(unplaced.map(({ code }) => code))}, because it could not be read which indicator each belongs to. Call sdg_query_data with this place and these codes.`

@@ -90,6 +90,7 @@ function surfacesOf({ data, text }: QueryAnswer): { data: Surface; text: Surface
       leftOut: [],
       lines: data.lines.map((line) => ({
         breakdown: labelOf(line.breakdown),
+        covered: [line.years_covered.first_year, line.years_covered.last_year],
         leftOut: [],
         m49: line.m49,
         series: line.series,
@@ -178,8 +179,16 @@ function shownLines(section: string) {
       const [head = ''] = bullet.split('\n');
       const [, m49 = '', breakdown = ''] =
         /\(M49 (\d+)\)\*\*, (.*?) · /.exec(readMarkdown(head)) ?? [];
-      const [, years = ''] = /years without a value: (.*)$/.exec(head) ?? [];
-      return { breakdown, bullet, m49, years: readYears(years) };
+      const [, first, last = first] = /values from (\d+) (?:to (\d+)|only)/.exec(head) ?? [];
+      const [, years = ''] =
+        /years without a value: (.*?)(?:\. What changed behind the figures:)?$/.exec(head) ?? [];
+      return {
+        breakdown,
+        bullet,
+        covered: [Number(first), Number(last)],
+        m49,
+        years: readYears(years),
+      };
     });
 }
 

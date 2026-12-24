@@ -129,6 +129,7 @@ describe('exact forms', () => {
           matchedOn: ['indicator'],
           matchedSeries: new Set(),
           matchedWords: ['6.1.1'],
+          seriesOnly: false,
         },
       ],
       unmatchedWords: [],
@@ -495,6 +496,25 @@ describe('the order of the matches', () => {
     );
     expect(matchOf('malaria', '3.3.1').matchedSeries).toEqual(new Set());
   });
+
+  it.each([
+    // One of its series has the word, and neither its own title nor that of its target or goal.
+    ['handwashing', '4.a.1', true],
+    ['schools with handwashing', '4.a.1', true],
+    ['school computers', '4.a.1', true],
+    ['schools', '4.a.1', false],
+    ['maternal mortality', '3.1.1', false],
+    ['electricity', '7.1.1', false],
+    ['poverty', '1.1.1', false],
+    // Only the title of its target has the word.
+    ['malaria', '3.3.1', false],
+    ['4.a.1', '4.a.1', false],
+  ])(
+    'knows whether "%s" is about %s or only about some of its series',
+    (query, indicator, only) => {
+      expect(matchOf(query, indicator).seriesOnly).toBe(only);
+    },
+  );
 
   it('finds a series that the code list leaves out by the title in its report', () => {
     expect(matchOf('UNCLOS ratification', '14.c.1').matchedSeries).toEqual(

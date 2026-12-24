@@ -10,7 +10,7 @@
  * @module mcp-server/tools/render
  */
 
-import { escapeMarkdownInline } from '@cyanheads/mcp-ts-core/utils';
+import { escapeMarkdownInline, markdownLink } from '@cyanheads/mcp-ts-core/utils';
 import type {
   AreaRef,
   Breakdown,
@@ -149,6 +149,30 @@ export function renderBreakdown(breakdown: Breakdown): string {
   return escapeMarkdownInline(breakdownText(breakdown));
 }
 
+/** A series title, or the words that stand where the source publishes none. */
+export function renderTitle(title: string | null): string {
+  return title === null ? '(no title published)' : escapeMarkdownInline(title);
+}
+
+/** The unit and base period as entries of a line of facts, each only where there is one. */
+export function renderUnitFacts({
+  base_period,
+  unit,
+}: {
+  readonly base_period?: string | undefined;
+  readonly unit?: string | undefined;
+}): string[] {
+  return [
+    ...(unit === undefined ? [] : [`unit: ${escapeMarkdownInline(unit)}`]),
+    ...(base_period === undefined ? [] : [`base period: ${escapeMarkdownInline(base_period)}`]),
+  ];
+}
+
+/** Links to the official PDFs, each named by its file. */
+export function renderPdfLinks(urls: readonly string[]): string {
+  return urls.map((url) => markdownLink(url.slice(url.lastIndexOf('/') + 1), url)).join(', ');
+}
+
 /** "Kenya (country, M49 404, ISO KE, KEN)". */
 export function renderAreaRef(area: AreaRef): string {
   const iso = [area.iso2, area.iso3].filter((code) => code !== undefined).join(', ');
@@ -202,22 +226,23 @@ export function renderEmptySeries(series: readonly EmptySeries[]): string {
   );
 }
 
-const renderSeriesName = ({ code, title }: Pick<EmptySeries, 'code' | 'title'>): string =>
-  `**${escapeMarkdownInline(code)}** ${title === null ? '(no title published)' : escapeMarkdownInline(title)}`;
+/** "**code** title", as a list of series names them. */
+export const renderSeriesName = ({ code, title }: Pick<EmptySeries, 'code' | 'title'>): string =>
+  `**${escapeMarkdownInline(code)}** ${renderTitle(title)}`;
 
 const REASONS = {
   ambiguous: 'ambiguous, it fits several places',
   unknown: 'unknown, it fits no place',
 } as const satisfies Record<UnresolvedArea['reason'], string>;
 
-/** Places found under another name, and places not found with their candidates. Under headings of its own. */
+/** Places sent as a code or under another name, and places not found with their candidates. Under headings of its own. */
 export function renderAreaResolution(
   resolved: readonly ResolvedArea[],
   unresolved: readonly UnresolvedArea[],
 ): string {
   return [
     renderSection(
-      'Places listed under another name',
+      'Places sent as a code or under another name',
       resolved.map(
         ({ input, m49, name }) => `- ${escapeMarkdownInline(`"${input}" is ${name} (M49 ${m49})`)}`,
       ),

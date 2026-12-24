@@ -114,9 +114,15 @@ describe('sdg_dataframe_query', () => {
       ['a line break', "'one' || chr(10) || 'two'", 'one\ntwo', 'one&#10;two'],
       ['a table row in a text', "chr(10) || '| 1 |'", '\n| 1 |', '&#10;\\| 1 \\|'],
       ['markup', "'<b>`x`</b>'", '<b>`x`</b>', '\\<b>\\`x\\`\\</b>'],
-      ['a list', '[2021, NULL, 3]', [2021, null, 3], '\\[2021,null,3\\]'],
-      ['a list of texts', "['a|b', 'c']", ['a|b', 'c'], '\\["a\\|b","c"\\]'],
-      ['a struct', "{'a': 1, 'b': [true]}", { a: 1, b: [true] }, '{"a":1,"b":\\[true\\]}'],
+      ['a list', 'quantile_disc(2021, [0, 1])', [2021, 2021], '\\[2021,2021\\]'],
+      ['a list with a gap', 'list(NULL::INTEGER)', [null], '\\[null\\]'],
+      ['a list of texts', "list('a|b')", ['a|b'], '\\["a\\|b"\\]'],
+      [
+        'a count of values',
+        "histogram('a')",
+        [{ key: 'a', value: '1' }],
+        '\\[{"key":"a","value":"1"}\\]',
+      ],
       ['a truth value', 'false', false, 'false'],
       ['a zero', '0', 0, '0'],
       ['a small number', '9e-9::DOUBLE', 9e-9, '9e-9'],
@@ -352,8 +358,8 @@ describe('sdg_dataframe_query', () => {
         'denied_function',
         'a result as long as an argument says',
         "SELECT repeat('a', 1000000000)",
-        /^The function repeat is refused, because a result has to stay in proportion to the tables\.$/,
-        /^Leave it out\.$/,
+        /^The function repeat is refused, because only those that keep a result in proportion to the tables are run\.$/,
+        /^Use aggregates, window functions, arithmetic, and text functions such as concat, lower and substring\.$/,
       ],
       [
         'denied_function',
@@ -367,7 +373,7 @@ describe('sdg_dataframe_query', () => {
         'a file reader',
         "SELECT * FROM read_csv('/etc/hosts')",
         /read_csv/,
-        /Remove the function/,
+        /^Read the staged tables, which sdg_dataframe_describe lists/,
       ],
       [
         'sql_read_only',
@@ -495,7 +501,7 @@ describe('sdg_dataframe_query', () => {
       dataframeQueryTool,
       {
         canvas_id: canvasId,
-        // Takes the engine hours.
+        // Runs until it is stopped.
         sql: 'SELECT count(*) AS n FROM range(1000000000) a, range(1000000) b WHERE a.range % 7 = b.range % 5',
       },
       { engine: true, signal: controller.signal },

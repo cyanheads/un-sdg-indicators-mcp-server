@@ -11,6 +11,7 @@
 import { AMBIGUOUS_NAMES, AREA_ALIASES, EXTRA_COUNTRIES } from '@/data/area-aliases.js';
 import { AREA_GROUPS } from '@/data/area-groups.js';
 import { COUNTRIES, SOURCE_AREAS } from '@/data/m49.generated.js';
+import { closest, editsAllowed } from './closest.js';
 import { foldText } from './fold.js';
 import type { ResolvedArea, UnresolvedArea } from './shapes.js';
 import type { Area, AreaKind, AreaResolution } from './types.js';
@@ -113,8 +114,10 @@ const areasByLabel = new Map<string, Area>([
   ...allAreas.map((area) => [foldText(area.name), area] as const),
 ]);
 
+const allNames = [...areasByLabel, ...areasByAlias];
+
 /** Every name an area goes by, as words. The shortest come first, so the closest fit is met first. */
-const wordsOfNames = [...areasByLabel, ...areasByAlias]
+const wordsOfNames = allNames
   .map(([name, area]) => ({ area, words: new Set(name.split(' ')) }))
   .sort((a, b) => a.words.size - b.words.size || byName(a.area.name, b.area.name));
 
@@ -125,6 +128,13 @@ function candidatesFor(folded: string): readonly Area[] {
   const found = wordsOfNames.filter(({ words }) => wanted.isSubsetOf(words));
   return [...new Set(found.map(({ area }) => area))];
 }
+
+/** Areas with a name a letter or two from the input, closest first. */
+const misspeltAs = (folded: string): readonly Area[] => [
+  ...new Set(
+    closest(folded, allNames, ([name]) => name, editsAllowed(folded)).map(([, area]) => area),
+  ),
+];
 
 /** "the US" is `US`, and "Philippines (the)", as ISO 3166 writes it, is `Philippines`. */
 const withoutArticle = (name: string): string =>
@@ -154,9 +164,9 @@ export function resolveArea(input: string): AreaResolution {
     (/^[a-z]{2,3}$/i.test(name) ? areasByIso.get(name.toUpperCase()) : undefined) ??
     areasByAlias.get(folded) ??
     areasByLabel.get(folded);
-  return area
-    ? resolved(area)
-    : { kind: 'unknown', candidates: candidatesFor(folded).slice(0, MAX_CANDIDATES) };
+  if (area) return resolved(area);
+  const candidates = new Set([...candidatesFor(folded), ...misspeltAs(folded)]);
+  return { kind: 'unknown', candidates: [...candidates].slice(0, MAX_CANDIDATES) };
 }
 
 /** The place an input settles on, or else every place it could mean, closest first. For a list, which has room for all. */

@@ -146,7 +146,7 @@ export function describeMiss({ candidates, input, reason }: Miss): string {
   const names = candidates.map(nameOf).join('; ');
   if (reason === 'ambiguous') return `"${input}" fits several places: ${names}.`;
   const miss = `"${input}" matches no place that has data.`;
-  return names === '' ? miss : `${miss} Places that share its words: ${names}.`;
+  return names === '' ? miss : `${miss} Places with a similar name: ${names}.`;
 }
 
 const nameOf = ({ m49, name }: Pick<Area, 'm49' | 'name'>): string => `${name} (M49 ${m49})`;

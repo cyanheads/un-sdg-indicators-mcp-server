@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { getAreaProfileTool } from '@/mcp-server/tools/definitions/get-area-profile.tool.js';
 import type { Reply } from '../../../helpers/fake-host.js';
 import { readLines } from '../../../helpers/fake-sources.js';
+import { listMoreSeries } from '../../../helpers/listed-series.js';
 import { figureCells, missingFrom, readMarkdown, tablesOf } from '../../../helpers/surfaces.js';
 import {
   answerOf,
@@ -389,7 +390,7 @@ describe('a measure without a figure for the place', () => {
 
   it('is named with similar ones that have figures, and never passed over', async () => {
     const answer = await profile({ area: 'Kenya', topic: 'clean water' });
-    expect(codesOf(answer)).toEqual(['SP_ACS_BSRVSAN', 'SP_ACS_BSRVH2O']);
+    expect(codesOf(answer)).toEqual(['SP_ACS_BSRVH2O']);
     expect(answer.data.without_data).toEqual([
       {
         code: 'SH_H2O_SAFE',
@@ -411,9 +412,15 @@ describe('a measure without a figure for the place', () => {
       },
     ]);
     expect(answer.notice).toBe(
-      'The closest match has no figure for Kenya: 6.1.1 Proportion of population using safely managed drinking water services. See without_data. Its similar_with_data names series with similar wording that do have figures here; they measure something else.',
+      'The closest match has no figure for Kenya: 6.1.1 Proportion of population using safely managed drinking water services. See without_data. Its similar_with_data names series with similar wording that do have figures here; they measure something else. Of 1.4.1, only the series with the topic in their own titles are here. Send the number in indicators for all of its series.',
     );
     expect(answer.text).toContain('Not zero, only unpublished.');
+    expect(readMarkdown(answer.text)).toContain(
+      `- **SH_H2O_SAFE** Proportion of population using safely managed drinking water services · indicator 6.1.1 · state published
+    - Similar wording, with figures here:
+        - **SP_ACS_BSRVH2O** Proportion of population using basic drinking water services · indicator 1.4.1
+        - **SP_ACS_BSRVSAN** Proportion of population using basic sanitation services · indicator 1.4.1`,
+    );
   });
 
   it('has the words of the source on why', async () => {
@@ -492,8 +499,19 @@ describe('a topic', () => {
     ['a question mark', 'clean water?'],
   ])('is read the same with %s', async (_, topic) => {
     const answer = await profile({ area: 'Kenya', topic });
-    expect(codesOf(answer)).toEqual(['SP_ACS_BSRVSAN', 'SP_ACS_BSRVH2O']);
+    expect(codesOf(answer)).toEqual(['SP_ACS_BSRVH2O']);
     expect(blanksOf(answer)).toEqual(['SH_H2O_SAFE']);
+  });
+
+  it('leaves out series about something else under an indicator that has one about it', async () => {
+    // Indicator 1.4.1 is on basic services: one series is on water, the others are not.
+    const water = await profile({ area: 'Kenya', topic: 'clean water' });
+    expect(readMarkdown(water.notice)).toContain(
+      'Of 1.4.1, only the series with the topic in their own titles are here. Send the number in indicators for all of its series.',
+    );
+    const services = await profile({ area: 'Kenya', topic: 'basic services' });
+    expect(codesOf(services)).toEqual(expect.arrayContaining(['SP_ACS_BSRVSAN', 'SP_ACS_BSRVH2O']));
+    expect(services.notice).not.toContain('only the series');
   });
 
   it.each([
@@ -505,6 +523,25 @@ describe('a topic', () => {
     const plain = await profile({ area: 'Kenya', topic: 'womens deaths' });
     expect(codesOf(plain)).not.toEqual([]);
     expect(codesOf(answer)).toEqual(codesOf(plain));
+  });
+
+  it('names at the top the words that nothing in the answer has', async () => {
+    const answer = await profile({ area: 'Kenya', topic: 'malaria zxqv deaths in children' });
+    expect(answer.data.unmatched_words).toEqual(['malaria', 'zxqv']);
+    const [, top = ''] = /\n\n(.*?)\n\n### /s.exec(answer.text) ?? [];
+    expect(top).toContain('Words of the topic that nothing below is about: malaria, zxqv');
+    const whole = await profile({ area: 'Kenya', topic: 'maternal mortality' });
+    expect(whole.data.unmatched_words).toEqual([]);
+    expect(whole.text).not.toContain('Words of the topic');
+    const none = await profile({ area: 'Kenya', topic: 'clown shoes' });
+    expect(none.data.unmatched_words).toEqual(['clown', 'shoes']);
+  });
+
+  it('that is misspelt in part asks what was meant', async () => {
+    const answer = await profile({ area: 'Kenya', topic: 'malaira deaths' });
+    expect(readMarkdown(answer.notice)).toContain(
+      'No indicator matches "malaira". Did you mean "malaria deaths"?',
+    );
   });
 
   it('that is misspelt names the nearest titles', async () => {
@@ -664,6 +701,20 @@ describe('a call that cannot be answered', () => {
       reason: 'unknown_target',
       recovery: 'Call sdg_list_reference with topic targets to see the valid target numbers.',
     });
+  });
+
+  it.each([
+    ['6.1', '"6.1" is a target, and its indicator is 6.1.1.'],
+    [
+      'SDG 3.3',
+      '"SDG 3.3" is a target, and its indicators are 3.3.1, 3.3.2, 3.3.3, 3.3.4, and 3.3.5.',
+    ],
+  ])('for the target %s in indicators names its indicators', async (entry, sentence) => {
+    const { message } = await refuse({ area: 'Kenya', indicators: [entry] });
+    expect(message).toBe(`${sentence} Send the target alone in target instead.`);
+    const answer = await profile({ area: 'Kenya', indicators: [entry, '3.1.1'] });
+    expect(codesOf(answer)).toEqual(['SH_STA_MORT']);
+    expect(readMarkdown(answer.notice)).toContain(sentence);
   });
 
   it('for unknown indicators only names the nearest numbers', async () => {
@@ -863,6 +914,28 @@ describe('an answer over other sources', () => {
       years_available: { first_year: 2021, last_year: 2021 },
     });
     expect(answer.data.without_data).toEqual([]);
+  });
+
+  it('never counts from no to yes, only from one number of countries to another', async () => {
+    listMoreSeries(hosts.sources);
+    // Its title ends "(1 = YES; 0 = NO)". A country has a code there, and the world a count.
+    const series = 'SG_STT_NSDSFDDNR';
+    const figure = (area: string, year: number, value: number) =>
+      writeFigure({ area, series, unit: 'NUMBER', value, year });
+    hosts.sources.rows = [
+      figure('404', 2017, 0),
+      figure('404', 2024, 1),
+      figure('1', 2017, 33),
+      figure('1', 2024, 81),
+    ];
+    const kenya = await profile({ area: 'Kenya', indicators: [series] });
+    expect(onlySeries(kenya)).toMatchObject({ baseline: { value: 0 }, latest: { value: 1 } });
+    expect(onlySeries(kenya)).not.toHaveProperty('change');
+    expect(kenya.text).toContain(
+      'Change: none, because the numbers are codes that the title explains.',
+    );
+    const world = await profile({ area: 'World', indicators: [series] });
+    expect(onlySeries(world).change).toMatchObject({ absolute: 48, percent: 145.45 });
   });
 
   it('is every series of an indicator that nobody has figures for', async () => {

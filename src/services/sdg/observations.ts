@@ -23,6 +23,7 @@ import { type UpstreamReason, upstreamReasonOf } from '@/services/upstream-error
 import { CATALOG_TTL_MS, type CatalogService } from './catalog.js';
 import {
   categoriesInUse,
+  coveredCategories,
   decideCategories,
   resolvePins,
   selectRows,
@@ -251,7 +252,6 @@ export function createObservationService(deps: ObservationDeps): ObservationServ
   /**
    * For a `where` that names a city, site or partner country, which only the label on a row
    * identifies. The rule has to see the rows of that place alone, so it runs on the rows themselves.
-   * The largest series with such places, `ER_MTN_GRNCOV`, has 87,000 rows and took 24 s to read.
    */
   const readNamedPlace = async (
     series: string,
@@ -280,7 +280,7 @@ export function createObservationService(deps: ObservationDeps): ObservationServ
       if (!isPublished(catalog, series)) return NOTHING;
 
       const coverage = await readCoverage({ series: [series] }, call);
-      const inUse = inUseOf(coverage);
+      const inUse = coveredCategories(coverage);
       // Of the place codes only the total has one meaning, so it is all that `where` can match here.
       const placeCodes = coverage.codes.get('CUST_BREAKDOWN') ?? [];
       const placeTotal = placeCodes.filter((code) => code === TOTAL);
@@ -302,7 +302,7 @@ export function createObservationService(deps: ObservationDeps): ObservationServ
           ? coverage
           : await readCoverage({ dims: codesOf(pins), series: [series] }, call);
       if (beside.observations === 0) return { ...NOTHING, choices: inUse, coverage };
-      const choices = inUseOf(beside);
+      const choices = coveredCategories(beside);
       const decision = decideCategories(choices, { pins });
       const dims = codesOf(pins);
       for (const [dimension, category] of decision.used) dims.set(dimension, [category]);
@@ -428,9 +428,6 @@ function entryOf<V>(entries: ReadonlyMap<string, V>, ...keys: readonly string[])
 
 const isPublished = (catalog: Catalog, series: string): boolean =>
   catalog.series.get(series.toUpperCase())?.state === 'published';
-
-const inUseOf = (coverage: Coverage): CategoriesInUse =>
-  new Map(Array.from(coverage.codes, ([dimension, codes]) => [dimension, new Set(codes)]));
 
 const codesOf = (pins: Pins): Map<DimensionId, readonly string[]> =>
   new Map(Array.from(pins, ([dimension, codes]) => [dimension, [...codes]]));

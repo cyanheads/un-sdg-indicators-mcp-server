@@ -4,9 +4,9 @@
  * Module contract:
  * - The caller holds the canvas id, and it is the only access control. Nothing here lists canvases.
  * - What a table holds (series, years, creation time) is kept in this process, as the canvases are.
- * - The framework bounds the number of canvases and the rows of a result. This module bounds the size
- *   of a canvas, the length of a statement, and the columns and bytes of a result. `sql-guard` refuses
- *   functions whose result is out of proportion.
+ * - The framework bounds the number of canvases and the rows of a result. This module bounds the rows
+ *   of a canvas and of all of them together, the length of a statement, and the columns and bytes of a
+ *   result. `sql-guard` refuses statements whose result or cost is out of proportion to the tables.
  * - Failures carry the `data.reason` the dataframe tools declare, with no hint that names a framework
  *   method or a generic tool. An engine that cannot be loaded is `canvas_unavailable`. Running out of
  *   time is a `Timeout` without a reason, and a caller's cancellation is rethrown as it is.
@@ -44,11 +44,17 @@ export const MAX_SQL_CHARS = 10_000;
 const MAX_TABLES_PER_CANVAS = 20;
 /** About half of the memory one canvas has by default. */
 const MAX_ROWS_PER_CANVAS = 1_000_000;
+/** On all canvases together, whoever staged them. */
+const MAX_ROWS = 2_000_000;
 /** Fourteen staged tables side by side have 462. */
 const MAX_COLUMNS = 500;
+/** In the names of the columns of one result, which every row repeats. */
+const MAX_NAME_CHARS = 20_000;
+/** Setting this on an object does nothing, so a row would come back without the column. */
+const LOST_NAME = '__proto__';
 /** Largest result of one query. More than twice what the widest 5,000 rows of a staged table take. */
 export const MAX_RESULT_BYTES = 20_000_000;
-/** An engine message can quote a whole cell. */
+/** Longest engine message passed on to the caller. */
 const MAX_MESSAGE_CHARS = 1_000;
 
 /** Rows appended between two turns of the event loop, so that a cancellation can arrive and other calls go on. */
@@ -306,6 +312,9 @@ const STAGED_COLUMNS: readonly StagedColumn[] = COLUMN_NAMES.map((name) => ({
   type: COLUMN_SPECS[name].type,
 }));
 
+/** Longer than any call can keep a canvas past the time its ledger has. */
+const EXPIRY_GRACE_MS = 60_000;
+
 const NAME_CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 
 const randomGroup = (length: number): string =>
@@ -316,8 +325,10 @@ const randomGroup = (length: number): string =>
  * are, and because the engine records no creation time.
  */
 interface CanvasLedger {
-  /** Epoch milliseconds. */
-  readonly openedAt: number;
+  /** Epoch milliseconds. The registry moves it on while a call runs, so it can be a little early. */
+  expiresAt: number;
+  /** Characters in the longest text that was staged in each column. */
+  readonly longest: Map<string, number>;
   /** In order of creation. */
   readonly tables: Map<string, Omit<CanvasTable, 'name'>>;
 }
@@ -325,22 +336,41 @@ interface CanvasLedger {
 export function createCanvasStore(canvas: DataCanvas): CanvasStore {
   const ledgers = new Map<string, CanvasLedger>();
 
-  /** No canvas outlives the absolute cap, so older ledgers describe nothing. */
-  const forgetExpired = (): void => {
-    const oldestAlive = Date.now() - config.canvas.absoluteCapMs;
-    for (const [canvasId, { openedAt }] of ledgers) {
-      if (openedAt >= oldestAlive) return;
-      ledgers.delete(canvasId);
-    }
+  /** The canvas, whose time starts again, with its ledger. Without an id, a new one. */
+  const acquire = async (
+    canvasId: string | undefined,
+    ctx: Context,
+    signal: AbortSignal,
+  ): Promise<{ readonly instance: CanvasInstance; readonly ledger: CanvasLedger }> => {
+    const instance = await canvas.acquire(canvasId, ctx, { signal });
+    const expiresAt = Date.parse(instance.expiresAt);
+    const ledger = ledgers.get(instance.canvasId) ?? {
+      expiresAt,
+      longest: new Map(COLUMN_NAMES.map((name) => [name, 0])),
+      tables: new Map(),
+    };
+    ledger.expiresAt = expiresAt;
+    ledgers.set(instance.canvasId, ledger);
+    return { instance, ledger };
   };
 
-  const ledgerOf = (canvasId: string): CanvasLedger => {
-    const known = ledgers.get(canvasId);
-    if (known) return known;
-    forgetExpired();
-    const ledger: CanvasLedger = { openedAt: Date.now(), tables: new Map() };
-    ledgers.set(canvasId, ledger);
-    return ledger;
+  const assertRoomOnServer = (rowCount: number): void => {
+    const longGone = Date.now() - EXPIRY_GRACE_MS;
+    let held = 0;
+    for (const [canvasId, { expiresAt, tables }] of ledgers) {
+      if (expiresAt < longGone) ledgers.delete(canvasId);
+      else held += rowsIn(tables);
+    }
+    if (held + rowCount <= MAX_ROWS) return;
+    throw rateLimited(
+      `This server holds at most ${MAX_ROWS} staged rows, and has no room for ${rowCount} more.`,
+      {
+        reason: 'canvas_capacity_exhausted',
+        recovery: {
+          hint: 'Send the call without stage and page through rows with offset, or stage again later.',
+        },
+      },
+    );
   };
 
   /** Leaves nothing of a stage that failed. A canvas made for it goes too, since no one knows its id. */
@@ -369,17 +399,17 @@ export function createCanvasStore(canvas: DataCanvas): CanvasStore {
   return {
     async assertCanvas(canvasId, ctx, call) {
       const { run, signal } = guardCanvas(call, 'Send the same call again.');
-      await run(canvas.acquire(canvasId, ctx, { signal }));
+      await run(acquire(canvasId, ctx, signal));
     },
 
     async describe(canvasId, ctx, call) {
       const { run, signal } = guardCanvas(call, 'Send the same call again.');
-      const instance = await run(canvas.acquire(canvasId, ctx, { signal }));
+      const { instance, ledger } = await run(acquire(canvasId, ctx, signal));
       const staged = await run(instance.describe({ kind: 'table', signal }));
       const inEngine = new Set(staged.map(({ name }) => name));
 
       // A table that is not in the engine yet is still being staged.
-      const tables = Array.from(ledgerOf(canvasId).tables, ([name, table]) => ({
+      const tables = Array.from(ledger.tables, ([name, table]) => ({
         name,
         ...table,
       })).filter(({ name }) => inEngine.has(name));
@@ -388,9 +418,9 @@ export function createCanvasStore(canvas: DataCanvas): CanvasStore {
 
     async drop(canvasId, table, ctx, call) {
       const { run, signal } = guardCanvas(call, 'Send the same call again.');
-      const instance = await run(canvas.acquire(canvasId, ctx, { signal }));
-      const tables = ledgers.get(canvasId)?.tables;
-      if (!tables?.has(table)) return false;
+      const { instance, ledger } = await run(acquire(canvasId, ctx, signal));
+      const { tables } = ledger;
+      if (!tables.has(table)) return false;
       const dropped = await run(
         instance.drop(table).catch((error: unknown) => {
           // Another call that arrived with this one dropped it.
@@ -405,21 +435,22 @@ export function createCanvasStore(canvas: DataCanvas): CanvasStore {
     async query({ canvasId, limit, sql }, ctx, call) {
       if (sql.length > MAX_SQL_CHARS) throw statementTooLong(sql.length);
       const { run, signal } = guardCanvas(call, LIGHTER_QUERY_HINT);
-      const instance = await run(canvas.acquire(canvasId, ctx, { signal }));
+      const { instance, ledger } = await run(acquire(canvasId, ctx, signal));
       // A view puts the statement through the SQL gate as it was sent, and gives its columns names of their own.
       const view = `sql_${randomGroup(10)}`;
       try {
-        await run(checkSql(instance, { sql, tableColumns: COLUMN_NAMES }, signal));
+        const stagedTables = new Set(ledger.tables.keys().map((name) => name.toLowerCase()));
+        await run(checkSql(instance, { sql, stagedTables, tableColumns: ledger.longest }, signal));
         const { columns } = await run(
           instance
             .registerView(view, sql, { denySystemCatalogs: true, signal })
             .catch(rethrowStatementFault),
         );
-        if (columns.length > MAX_COLUMNS) throw tooManyColumns(columns.length);
+        assertColumns(columns);
         const rowLimit = Math.min(limit, config.canvas.defaultRowLimit);
         const { rows, truncated = false } = await run(
           instance
-            .query(readWithinBytes(view, rowLimit), { rowLimit, signal })
+            .query(readWithinBytes(view, columns, rowLimit), { rowLimit, signal })
             .catch(rethrowStatementFault),
         );
         const kept = rows.map(({ result }) => result).filter(isRow);
@@ -442,15 +473,17 @@ export function createCanvasStore(canvas: DataCanvas): CanvasStore {
         call,
         'Send the same call again, because the figures already read are kept. If that ends the same way, ask for fewer series or places, or leave out stage.',
       );
-      const instance = await run(canvas.acquire(canvasId || undefined, ctx, { signal }));
-      const ledger = ledgerOf(instance.canvasId);
+      const { instance, ledger } = await run(acquire(canvasId || undefined, ctx, signal));
       const table = `df_${randomGroup(5)}_${randomGroup(5)}`;
       try {
         // Checked and entered without a wait between the two, so calls that arrive together count each other.
         assertRoom(ledger, rows.length);
+        assertRoomOnServer(rows.length);
         ledger.tables.set(table, { createdAt: new Date().toISOString(), ...contentsOf(rows) });
 
-        await run(instance.registerTable(table, inTurns(rows), { schema: TABLE_SCHEMA, signal }));
+        await run(
+          instance.registerTable(table, inTurns(rows, ledger), { schema: TABLE_SCHEMA, signal }),
+        );
         call.signal.throwIfAborted();
         return {
           canvasId: instance.canvasId,
@@ -492,8 +525,11 @@ function guardCanvas(
   };
 }
 
+const rowsIn = (tables: CanvasLedger['tables']): number =>
+  tables.values().reduce((sum, table) => sum + table.rowCount, 0);
+
 function assertRoom({ tables }: CanvasLedger, rowCount: number): void {
-  const held = tables.values().reduce((sum, table) => sum + table.rowCount, 0);
+  const held = rowsIn(tables);
   if (tables.size < MAX_TABLES_PER_CANVAS && held + rowCount <= MAX_ROWS_PER_CANVAS) return;
   throw rateLimited(
     `One canvas holds at most ${MAX_TABLES_PER_CANVAS} tables and ${MAX_ROWS_PER_CANVAS} rows in all. This one has ${tables.size} tables with ${held} rows, and the call would add ${rowCount}.`,
@@ -507,10 +543,17 @@ function assertRoom({ tables }: CanvasLedger, rowCount: number): void {
   );
 }
 
-async function* inTurns(rows: readonly StagedRow[]): AsyncGenerator<StagedRow> {
+async function* inTurns(
+  rows: readonly StagedRow[],
+  { longest }: CanvasLedger,
+): AsyncGenerator<StagedRow> {
   for (const [index, row] of rows.entries()) {
     if (index % ROWS_PER_TURN === 0) await nextTurn();
     yield row;
+    for (const [name, value] of Object.entries(row)) {
+      if (typeof value !== 'string' || value.length <= (longest.get(name) ?? 0)) continue;
+      longest.set(name, value.length);
+    }
   }
 }
 
@@ -537,9 +580,13 @@ function contentsOf(
  * Reads the first `limit` rows of a view and one more. Each row comes back as one struct, NULL from
  * the row on that takes the result past its size, so the bound holds before anything leaves the
  * engine. The struct is addressed by the view's random name, which no column of the caller's can hide.
+ * Columns are measured one by one, which makes no copy of the row.
  */
-const readWithinBytes = (view: string, limit: number): string =>
-  `SELECT CASE WHEN sum(strlen(${view}::VARCHAR)) OVER (ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) <= ${MAX_RESULT_BYTES} THEN ${view} END AS result FROM (SELECT * FROM ${view} LIMIT ${limit + 1}) AS ${view}`;
+function readWithinBytes(view: string, columns: readonly string[], limit: number): string {
+  const sizes = columns.map((name) => `strlen(${view}."${name.replaceAll('"', '""')}"::VARCHAR)`);
+  const rowBytes = `list_sum([${Buffer.byteLength(JSON.stringify(columns))}, ${sizes.join(', ')}])`;
+  return `SELECT CASE WHEN sum(${rowBytes}) OVER (ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) <= ${MAX_RESULT_BYTES} THEN ${view} END AS result FROM (SELECT * FROM ${view} LIMIT ${limit + 1}) AS ${view}`;
+}
 
 const isRow = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null;
@@ -553,14 +600,30 @@ const statementTooLong = (length: number): McpError =>
     },
   );
 
-const tooManyColumns = (count: number): McpError =>
-  validationError(
-    `The query returns ${count} columns. The most one result may have is ${MAX_COLUMNS}.`,
-    {
-      reason: SQL_GATE_REASONS.invalidSql,
-      recovery: { hint: 'Name the columns you need instead of selecting all of them.' },
-    },
-  );
+function assertColumns(names: readonly string[]): void {
+  const refuse = (message: string, hint: string): McpError =>
+    validationError(message, { reason: SQL_GATE_REASONS.invalidSql, recovery: { hint } });
+
+  if (names.length > MAX_COLUMNS) {
+    throw refuse(
+      `The query returns ${names.length} columns. The most one result may have is ${MAX_COLUMNS}.`,
+      'Name the columns you need instead of selecting all of them.',
+    );
+  }
+  const length = names.reduce((sum, name) => sum + name.length, 0);
+  if (length > MAX_NAME_CHARS) {
+    throw refuse(
+      `The names of the columns take ${length} characters. The most one result may have is ${MAX_NAME_CHARS}.`,
+      'Give the columns shorter names with AS.',
+    );
+  }
+  if (names.includes(LOST_NAME)) {
+    throw refuse(
+      `A column of the result cannot be called ${LOST_NAME}.`,
+      'Give it another name with AS.',
+    );
+  }
+}
 
 const rowTooLarge = (): McpError =>
   validationError(

@@ -23,12 +23,16 @@ import { stemmer } from 'stemmer';
 import { GOALS, INDICATORS, TARGETS } from '@/data/framework.generated.js';
 import { SYNONYMS } from '@/data/search-synonyms.js';
 import type { IndicatorRow } from '@/data/types.js';
+import { closest, editsAllowed } from './closest.js';
 import { foldText } from './fold.js';
 import { findGoal, findIndicator, findTarget } from './framework.js';
 import type { Catalog, SeriesInfo } from './types.js';
 
+/** Every `MatchField`, in the order the tools list them. */
+export const MATCH_FIELDS = ['series', 'indicator', 'target', 'goal', 'synonym'] as const;
+
 /** Where a query met an indicator. `synonym`: a title there has the source's wording for a word, not the word. */
-export type MatchField = 'goal' | 'indicator' | 'series' | 'synonym' | 'target';
+export type MatchField = (typeof MATCH_FIELDS)[number];
 
 /** One indicator that matches. */
 export interface IndicatorMatch {
@@ -38,6 +42,8 @@ export interface IndicatorMatch {
   readonly matchedSeries: ReadonlySet<string>;
   /** The caller's words it matches, as typed, synonyms counted. All of them for an exact form. */
   readonly matchedWords: readonly string[];
+  /** The query is about `matchedSeries` and not about the indicator's other series: no title of the indicator, its target or its goal holds as many of the words. */
+  readonly seriesOnly: boolean;
 }
 
 /** What the query was taken for. `found` is false for a number that does not exist. */
@@ -69,6 +75,8 @@ export interface SearchIndex {
     input: string,
     limit: number,
   ): readonly { readonly code: string; readonly title: string | null }[];
+  /** The query with each word that finds nothing replaced by the closest one that does, filler words left out. Undefined when no word has one. */
+  respell(query: string): string | undefined;
   search(query: string): SearchResult;
   /** Series among `candidates` with the most similar title, words weighted by rarity. Never the series itself. */
   similarTo(series: string, candidates: ReadonlySet<string>, limit: number): readonly SeriesInfo[];
@@ -343,7 +351,7 @@ function buildSearchIndex(catalog: Catalog): SearchIndex {
   /** Undefined when none of the words is there. */
   function matchEntry({ places, row }: Entry, terms: readonly Term[]) {
     const fields = new Set<MatchField>();
-    const wordsPerSeries = new Map<string, number>();
+    const wordsPerPlace = new Map<Place, number>();
     const matched: Term[] = [];
     let bySynonym = false;
     let inOwnTitles = 0;
@@ -352,7 +360,8 @@ function buildSearchIndex(catalog: Catalog): SearchIndex {
       /** Best score per field, so that an indicator with 24 series gains nothing from their count. */
       const scores = new Map<Field, number>();
       let inOwnTitle = false;
-      for (const { field, series, title } of places) {
+      for (const place of places) {
+        const { field, title } = place;
         const literal = title.stems.has(term.stem);
         const wordings = term.means.filter((stems) => stems.isSubsetOf(title.stems));
         if (!literal && wordings.length === 0) continue;
@@ -361,7 +370,7 @@ function buildSearchIndex(catalog: Catalog): SearchIndex {
         if (field === 'series' || field === 'indicator') {
           inOwnTitle ||= term.wording.isSubsetOf(title.stems);
         }
-        if (series !== undefined) wordsPerSeries.set(series, (wordsPerSeries.get(series) ?? 0) + 1);
+        wordsPerPlace.set(place, (wordsPerPlace.get(place) ?? 0) + 1);
         const value = Math.max(literal ? rarity(term.stem) : 0, ...wordings.map(meanRarity));
         const placed = (WEIGHTS[field] * value) / (1 + LENGTH_COSTS[field] * title.length);
         scores.set(field, Math.max(scores.get(field) ?? 0, placed));
@@ -374,14 +383,19 @@ function buildSearchIndex(catalog: Catalog): SearchIndex {
       if (inOwnTitle) inOwnTitles += 1;
     }
     if (matched.length === 0) return;
-    const mostWords = Math.max(0, ...wordsPerSeries.values());
+    const mostWords = (isWanted: (field: Field) => boolean): number =>
+      Math.max(0, ...[...wordsPerPlace].map(([{ field }, count]) => (isWanted(field) ? count : 0)));
+    const inSeries = mostWords((field) => field === 'series');
     const match: IndicatorMatch = {
       indicator: row.indicator,
       matchedOn: [...fields, ...(bySynonym ? (['synonym'] as const) : [])],
       matchedSeries: new Set(
-        [...wordsPerSeries].flatMap(([code, count]) => (count === mostWords ? [code] : [])),
+        [...wordsPerPlace].flatMap(([{ series }, count]) =>
+          series !== undefined && count === inSeries ? [series] : [],
+        ),
       ),
       matchedWords: matched.map(({ typed }) => typed),
+      seriesOnly: inSeries > mostWords((field) => field !== 'series'),
     };
     return { inOwnTitles, match, matched, score: (score * matched.length) / terms.length };
   }
@@ -422,6 +436,7 @@ function buildSearchIndex(catalog: Catalog): SearchIndex {
           matchedOn: [...new Set(by.map(({ kind }) => kind))],
           matchedSeries: new Set(),
           matchedWords: by.map(({ piece }) => piece),
+          seriesOnly: false,
         };
       }),
       unmatchedWords: numbers.flatMap((number) => (number.rows.length === 0 ? number.piece : [])),
@@ -449,6 +464,7 @@ function buildSearchIndex(catalog: Catalog): SearchIndex {
           matchedOn: ['series'],
           matchedSeries,
           matchedWords: [subject],
+          seriesOnly: isPublished,
         })),
         unmatchedWords: [],
         unpublished: isPublished ? [] : [series],
@@ -477,6 +493,7 @@ function buildSearchIndex(catalog: Catalog): SearchIndex {
         matchedOn: [kind],
         matchedSeries: new Set(),
         matchedWords: [subject],
+        seriesOnly: false,
       })),
       unmatchedWords: found ? [] : [subject],
       unpublished: [],
@@ -529,18 +546,19 @@ function buildSearchIndex(catalog: Catalog): SearchIndex {
     ),
   ];
 
-  /** Each word that finds nothing gives way to the one closest to it, if one is close. */
-  function respell(text: string): string {
-    const unmatched = new Set(searchWords(text).unmatchedWords);
-    return readTerms(text)
-      .map(({ typed }) => {
-        const word = foldText(typed);
-        const [known = word] = unmatched.has(typed)
-          ? closest(word, vocabulary, (item) => item, word.length / 4)
-          : [];
-        return known;
-      })
-      .join(' ');
+  function respell(query: string): string | undefined {
+    const asked = query.trim().slice(0, MAX_QUERY_LENGTH);
+    const unmatched = new Set(searchWords(asked).unmatchedWords);
+    let isChanged = false;
+    const words = readTerms(asked).map(({ typed }) => {
+      const word = foldText(typed);
+      const [known] = unmatched.has(typed)
+        ? closest(word, vocabulary, (item) => item, editsAllowed(word))
+        : [];
+      isChanged ||= known !== undefined;
+      return known ?? word;
+    });
+    return isChanged ? words.join(' ') : undefined;
   }
 
   function nearest(input: string, limit: number) {
@@ -559,7 +577,7 @@ function buildSearchIndex(catalog: Catalog): SearchIndex {
     let rows: readonly IndicatorRow[];
     if (goal === undefined) {
       const { matches } = searchWords(asked);
-      const { matches: best } = matches.length > 0 ? { matches } : searchWords(respell(asked));
+      const best = matches.length > 0 ? matches : searchWords(respell(asked) ?? '').matches;
       rows = best.flatMap(({ indicator }) => findIndicator(indicator) ?? []);
     } else {
       const target = `${goal}.${part?.toLowerCase()}`;
@@ -577,7 +595,7 @@ function buildSearchIndex(catalog: Catalog): SearchIndex {
       .map(({ indicator, title }) => ({ code: indicator, title }));
   }
 
-  return { nearest, search, similarTo };
+  return { nearest, respell, search, similarTo };
 }
 
 /** What is left of a query without filler and carrier words: `6.1.1` of "SDG indicator 6.1.1?". */
@@ -630,44 +648,4 @@ function readNumber(
   }
   const row = findIndicator(`${number}.${last}`);
   return { kind: 'indicator', rows: row ? [row] : [], value: `${number}.${last}` };
-}
-
-/** The items whose text takes at most `maxEdits` to become `wanted`, closest first. */
-function closest<T>(
-  wanted: string,
-  items: readonly T[],
-  textOf: (item: T) => string,
-  maxEdits: number,
-): readonly T[] {
-  return items
-    .filter((item) => Math.abs(textOf(item).length - wanted.length) <= maxEdits)
-    .map((item) => ({ edits: countEdits(wanted, textOf(item)), item }))
-    .filter(({ edits }) => edits <= maxEdits)
-    .sort((a, b) => a.edits - b.edits)
-    .map(({ item }) => item);
-}
-
-/** Letters to add, drop, replace, or swap with their neighbour. */
-function countEdits(from: string, to: string): number {
-  let beforeLast: readonly number[] = [];
-  let last: readonly number[] = Array.from({ length: to.length + 1 }, (_, column) => column);
-  const at = (row: readonly number[], column: number): number =>
-    row[column] ?? Number.POSITIVE_INFINITY;
-  for (let i = 1; i <= from.length; i += 1) {
-    const row = [i];
-    for (let j = 1; j <= to.length; j += 1) {
-      const isSwap = from[i - 1] === to[j - 2] && from[i - 2] === to[j - 1];
-      row.push(
-        Math.min(
-          at(last, j) + 1,
-          at(row, j - 1) + 1,
-          at(last, j - 1) + (from[i - 1] === to[j - 1] ? 0 : 1),
-          isSwap ? at(beforeLast, j - 2) + 1 : Number.POSITIVE_INFINITY,
-        ),
-      );
-    }
-    beforeLast = last;
-    last = row;
-  }
-  return at(last, to.length);
 }

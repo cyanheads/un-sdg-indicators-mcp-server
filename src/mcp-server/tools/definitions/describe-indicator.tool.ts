@@ -6,7 +6,7 @@
 
 import { tool, z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
-import { escapeMarkdownInline, markdown, markdownLink } from '@cyanheads/mcp-ts-core/utils';
+import { escapeMarkdownInline, markdown } from '@cyanheads/mcp-ts-core/utils';
 import { createCallBudget } from '@/services/call-budget.js';
 import {
   type Definition,
@@ -26,9 +26,9 @@ import {
   categoryLabel,
   hasValue,
   sourceNoteOf,
-  unitOf,
+  unitFields,
 } from '@/services/sdg/figures.js';
-import { findGoal, findIndicator, findTarget } from '@/services/sdg/framework.js';
+import { describeTargets, findGoal, findIndicator, findTarget } from '@/services/sdg/framework.js';
 import { categoriesInUse, reachOf } from '@/services/sdg/headline.js';
 import type { DecidedRead } from '@/services/sdg/observations.js';
 import { getSearchIndex } from '@/services/sdg/search-index.js';
@@ -73,6 +73,10 @@ import {
   renderAreaRef,
   renderAreaResolution,
   renderBreakdown,
+  renderPdfLinks,
+  renderSeriesName,
+  renderTitle,
+  renderUnitFacts,
 } from '../render.js';
 
 const LIMIT: CountSpec = {
@@ -352,8 +356,6 @@ function toFigureFacts(
   const reach = reachOf(values);
   const places = [...new Set(values.map(({ area }) => area))].map((m49) => areaOf(m49, catalog));
   const countries = places.filter(({ kind }) => kind === 'country').length;
-  const units = new Set(values.map((row) => unitOf(row, labels)));
-  const basePeriods = new Set(values.flatMap(({ basePeriod }) => basePeriod ?? []));
   const newest = values.filter(({ year }) => year === reach?.last_year);
   const updated = [...new Set(values.map((row) => row.updated))].sort().at(-1);
   const overall: OverallEntry = {
@@ -364,8 +366,7 @@ function toFigureFacts(
     other_places: places.length - countries,
   };
   return {
-    ...(units.size > 0 && { unit: [...units].join('; ') }),
-    ...(basePeriods.size > 0 && { base_period: [...basePeriods].join('; ') }),
+    ...unitFields(values, labels),
     ...(updated !== undefined && { updated }),
     observations: coverage.observations,
     places_listed: coverage.areas.size,
@@ -477,7 +478,7 @@ export const describeIndicatorTool = tool('sdg_describe_indicator', {
       ),
     resolved_areas: z
       .array(z.object(resolvedAreaShape).describe('One place.'))
-      .describe('Places listed under another name than the one sent.'),
+      .describe('Places sent as a code or under another name, with the name the source uses.'),
     unresolved_areas: z
       .array(z.object(unresolvedAreaShape).describe('One input.'))
       .describe('Places that could not be settled. Nothing was read for them.'),
@@ -540,6 +541,8 @@ export const describeIndicatorTool = tool('sdg_describe_indicator', {
     const catalog = await getCatalogService().get(call);
     const subject = findSubject(catalog, id);
     if (!subject) {
+      const [target] = describeTargets([id]);
+      if (target !== undefined) throw ctx.fail('unknown_id', target);
       const near = getSearchIndex(catalog)
         .nearest(id, MAX_SUGGESTIONS)
         .map(({ code, title }) => (title === null ? code : `${code} (${title})`));
@@ -646,9 +649,7 @@ export const describeIndicatorTool = tool('sdg_describe_indicator', {
         ? [`Also listed as: ${escapeMarkdownInline(result.also_listed_as.join(', '))}`]
         : []),
       ...(result.metadata_urls.length > 0
-        ? [
-            `Official definition: ${result.metadata_urls.map((url) => markdownLink(url.slice(url.lastIndexOf('/') + 1), url)).join(', ')}`,
-          ]
+        ? [`Official definition: ${renderPdfLinks(result.metadata_urls)}`]
         : []),
       `Series on this page: ${series.length} of ${result.total_series}.${next_offset === undefined ? '' : ` Next page: offset ${next_offset}.`}`,
     ];
@@ -665,7 +666,7 @@ export const describeIndicatorTool = tool('sdg_describe_indicator', {
             unpublished_series
               .map(
                 (entry) =>
-                  `- **${escapeMarkdownInline(entry.code)}** ${renderTitle(entry.title)} · ${entry.state}${renderReason(entry.source_note)}`,
+                  `- ${renderSeriesName(entry)} · ${entry.state}${renderReason(entry.source_note)}`,
               )
               .join('\n'),
           ]
@@ -676,9 +677,6 @@ export const describeIndicatorTool = tool('sdg_describe_indicator', {
     return [{ type: 'text', text: parts.filter((part) => part !== '').join('\n\n') }];
   },
 });
-
-const renderTitle = (title: string | null): string =>
-  title === null ? '(no title published)' : escapeMarkdownInline(title);
 
 const renderReason = (note: string | undefined): string =>
   note === undefined ? '' : ` · reason given by the source: ${escapeMarkdownInline(note)}`;
@@ -727,10 +725,7 @@ function renderSeries(entry: SeriesEntry): string {
   const facts = [
     `State: ${entry.state}${entry.state === 'published' ? '' : ', no figure for any place'}${renderReason(entry.source_note)}`,
     `coverage: ${entry.coverage}`,
-    ...(entry.unit === undefined ? [] : [`unit: ${escapeMarkdownInline(entry.unit)}`]),
-    ...(entry.base_period === undefined
-      ? []
-      : [`base period: ${escapeMarkdownInline(entry.base_period)}`]),
+    ...renderUnitFacts(entry),
     ...(entry.updated === undefined ? [] : [`updated: ${escapeMarkdownInline(entry.updated)}`]),
   ];
   const lines = [

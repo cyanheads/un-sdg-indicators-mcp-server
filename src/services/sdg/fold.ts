@@ -6,9 +6,19 @@
 /** Every character people type or paste for an apostrophe, accents and primes included. */
 const APOSTROPHES = /['`\u{B4}\u{2B9}\u{2BB}\u{2BC}\u{2018}\u{2019}\u{201B}\u{2032}\u{FF07}]/gu;
 
-/** The marks pasted around a number, a code or a name: "(6.1)", "6.1:" and "“6.1”" are all 6.1. */
-export const withoutEdgeMarks = (text: string): string =>
-  text.replace(/^[^\p{L}\p{N}_]+|[^\p{L}\p{N}_]+$/gu, '');
+const isNoMark = (character: string): boolean => /[\p{L}\p{N}_]/u.test(character);
+
+/**
+ * Drops the marks pasted around a number, a code or a name: "(6.1)", "6.1:" and "“6.1”" are all 6.1.
+ * It looks from both ends inwards, and at no character twice.
+ */
+export function withoutEdgeMarks(text: string): string {
+  const characters = Array.from(text);
+  const first = characters.findIndex(isNoMark);
+  return first === -1
+    ? ''
+    : characters.slice(first, characters.findLastIndex(isNoMark) + 1).join('');
+}
 
 /**
  * Lower case without accents, apostrophes or other punctuation, single-spaced: "Côte d'Ivoire" is

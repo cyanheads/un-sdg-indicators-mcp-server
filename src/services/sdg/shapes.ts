@@ -142,7 +142,7 @@ export const emptySeriesShape = {
 };
 export type EmptySeries = TypeOf<typeof emptySeriesShape>;
 
-/** An input that led to a place under another name. */
+/** An input that is a code or not the name the source uses. */
 export const resolvedAreaShape = {
   input: z.string().describe('The place as sent.'),
   name: z.string().describe('Name of the place as the source writes it.'),

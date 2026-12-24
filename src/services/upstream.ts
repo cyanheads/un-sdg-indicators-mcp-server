@@ -37,6 +37,8 @@ import {
 export interface UpstreamOptions {
   /** Longest single attempt. An attempt also never outlasts the call it is made for. */
   readonly attemptTimeoutMs: number;
+  /** Largest body that is read, once it is unpacked. A larger one ends the request. */
+  readonly maxBodyBytes: number;
   /** Name for logs and messages, such as `UNdata`. Never a URL. */
   readonly name: string;
 }
@@ -93,7 +95,11 @@ const LONGEST_WAIT_MS = 30_000;
 /** The longest a named pause is kept without asking again, so that one wrong header cannot stop the server for good. */
 const LONGEST_PAUSE_MS = 3_600_000;
 
-export function createUpstream({ attemptTimeoutMs, name }: UpstreamOptions): Upstream {
+export function createUpstream({
+  attemptTimeoutMs,
+  maxBodyBytes,
+  name,
+}: UpstreamOptions): Upstream {
   /**
    * `baseMs` is 0 because every 429 that reaches the pacer carries the length of its pause. With a
    * base of its own the pacer would stretch a short `Retry-After` to that base, and the same
@@ -134,6 +140,31 @@ export function createUpstream({ attemptTimeoutMs, name }: UpstreamOptions): Ups
     });
   };
 
+  /** The text of a 2xx reply, from the host that was asked and of a size this server can hold. */
+  const readBody = async (response: Response, askedUrl: string): Promise<string> => {
+    // The data service answers with a redirect to another path of its own.
+    if (response.redirected && URL.parse(response.url)?.origin !== URL.parse(askedUrl)?.origin) {
+      await response.body?.cancel();
+      throw upstreamUnavailable(`${name} sent the request on to another address.`, {
+        retryable: false,
+      });
+    }
+    const decoder = new TextDecoder();
+    let text = '';
+    let bytes = 0;
+    for await (const chunk of response.body ?? []) {
+      bytes += chunk.byteLength;
+      // Leaving the loop closes the connection.
+      if (bytes > maxBodyBytes) {
+        throw upstreamUnavailable(`${name} sent more than this server can read.`, {
+          retryable: false,
+        });
+      }
+      text += decoder.decode(chunk, { stream: true });
+    }
+    return text + decoder.decode();
+  };
+
   const attempt = async <T>(
     { expectedStatuses = [], judge, parse, url }: UpstreamRequest<T>,
     call: CallBudget,
@@ -148,7 +179,7 @@ export function createUpstream({ attemptTimeoutMs, name }: UpstreamOptions): Ups
         headers: REQUEST_HEADERS,
         signal,
       });
-      body = await response.text();
+      body = await readBody(response, url);
     } catch (error) {
       const status = error instanceof McpError ? error.data?.status : undefined;
       if (!(error instanceof McpError) || typeof status !== 'number') throw error;

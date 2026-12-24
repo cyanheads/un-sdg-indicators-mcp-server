@@ -5,6 +5,7 @@
  */
 
 import { setImmediate as nextTurn } from 'node:timers/promises';
+import { config } from '@cyanheads/mcp-ts-core/config';
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CanvasStore, StagedRow } from '@/services/canvas/canvas-store.js';
@@ -12,7 +13,7 @@ import { failureOf, openCanvas, type TestCanvas, type ToolCall } from '../../hel
 import { watch } from '../../helpers/fake-host.js';
 import { makeStagedRow, makeStagedRows } from '../../helpers/staged-rows.js';
 
-/** Takes the engine hours. */
+/** Runs until it is stopped. */
 const ENDLESS_SQL =
   'SELECT count(*) AS n FROM range(1000000000) a, range(1000000) b WHERE a.range % 7 = b.range % 5';
 
@@ -44,6 +45,16 @@ const tablesOn = async (canvasId: string) =>
 
 /** One row, many times over, which takes no more memory than one. */
 const repeatRow = (count: number): StagedRow[] => new Array<StagedRow>(count).fill(makeStagedRow());
+
+/** One row that is counted as many, so that a canvas is full at once. */
+const countAs = (count: number): readonly StagedRow[] => {
+  const rows = makeStagedRows(1);
+  return {
+    entries: () => rows.entries(),
+    length: count,
+    [Symbol.iterator]: () => rows.values(),
+  } as unknown as readonly StagedRow[];
+};
 
 /** A row that calls `onRead` as the engine takes it. */
 const makeTripwire = (onRead: () => void): StagedRow =>
@@ -160,6 +171,48 @@ describe('one canvas', () => {
     const failure = await failureOf(stage(repeatRow(1_000_001)));
     expect(failure.data).toMatchObject({ reason: 'canvas_capacity_exhausted', retryable: false });
     expect(server.count()).toBe(0);
+  });
+});
+
+describe('all canvases together', () => {
+  const FULL = 'This server holds at most 2000000 staged rows, and has no room for 1 more.';
+
+  it('hold two million rows, whoever staged them', async () => {
+    const first = await stage(countAs(1_000_000));
+    await stage(countAs(999_999), undefined, server.startCall({ tenantId: 'someone-else' }));
+    await stage(makeStagedRows(1));
+
+    const failure = await failureOf(stage(makeStagedRows(1)));
+    expect(failure.code).toBe(JsonRpcErrorCode.RateLimited);
+    expect(failure.message).toBe(FULL);
+    // A canvas the caller already has is no way out here.
+    expect(failure.data).toEqual({
+      reason: 'canvas_capacity_exhausted',
+      recovery: {
+        hint: 'Send the call without stage and page through rows with offset, or stage again later.',
+      },
+    });
+    // The canvas that was made for the refused rows has gone.
+    expect(server.count()).toBe(3);
+
+    await store.drop(first.canvasId, first.table, ...server.startCall().args);
+    await expect(stage(countAs(1_000_000))).resolves.toMatchObject({ rowCount: 1_000_000 });
+  });
+
+  it('have room again once one has expired, and not while it is in use', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { ttlMs } = config.canvas;
+    const unused = await stage(countAs(1_000_000));
+    const used = await stage(countAs(1_000_000));
+    vi.advanceTimersByTime(ttlMs - 1);
+    expect(await tablesOn(used.canvasId)).toHaveLength(1);
+    expect((await failureOf(stage(makeStagedRows(1)))).message).toBe(FULL);
+
+    vi.advanceTimersByTime(60_002);
+    await failureOf(tablesOn(unused.canvasId));
+    await expect(stage(countAs(1_000_000))).resolves.toBeDefined();
+    expect((await failureOf(stage(makeStagedRows(1)))).message).toBe(FULL);
+    expect(await tablesOn(used.canvasId)).toHaveLength(1);
   });
 });
 

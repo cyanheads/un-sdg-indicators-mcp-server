@@ -84,8 +84,16 @@ function startTools(rows: readonly string[]): StartedTools {
   );
 
   const { metadataBaseUrl, sdmxBaseUrl } = getServerConfig();
-  const undata = createUpstream({ attemptTimeoutMs: 45_000, name: 'UNdata' });
-  const metadataApi = createUpstream({ attemptTimeoutMs: 20_000, name: "UNSD's metadata API" });
+  const undata = createUpstream({
+    attemptTimeoutMs: 45_000,
+    maxBodyBytes: 100_000_000,
+    name: 'UNdata',
+  });
+  const metadataApi = createUpstream({
+    attemptTimeoutMs: 20_000,
+    maxBodyBytes: 20_000_000,
+    name: "UNSD's metadata API",
+  });
   const sdmx = createSdmxClient({ baseUrl: sdmxBaseUrl, upstream: undata });
   const metadata = initMetadataClient({ baseUrl: metadataBaseUrl, upstream: metadataApi });
   const catalog = initCatalogService({ metadata, sdmx });

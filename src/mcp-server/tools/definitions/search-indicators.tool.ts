@@ -6,7 +6,7 @@
 
 import { tool, z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
-import { escapeMarkdownInline, markdownLink } from '@cyanheads/mcp-ts-core/utils';
+import { escapeMarkdownInline } from '@cyanheads/mcp-ts-core/utils';
 import { INDICATORS, TARGETS } from '@/data/framework.generated.js';
 import type { IndicatorRow } from '@/data/types.js';
 import { createCallBudget } from '@/services/call-budget.js';
@@ -15,16 +15,17 @@ import {
   getCatalogService,
   seriesOfIndicator,
 } from '@/services/sdg/catalog.js';
-import { findIndicator, findTarget } from '@/services/sdg/framework.js';
+import { bundledIndicator, findIndicator, findTarget } from '@/services/sdg/framework.js';
 import {
   getSearchIndex,
+  MATCH_FIELDS,
   type MatchField,
   type QueryForm,
   type SearchResult,
 } from '@/services/sdg/search-index.js';
 import { type Catalog, SERIES_STATES, type SeriesInfo } from '@/services/sdg/types.js';
 import { type CountSpec, countInput, serveCount } from '../limit-clamp.js';
-import { joinNotices } from '../render.js';
+import { joinNotices, renderPdfLinks, renderSeriesName } from '../render.js';
 
 const LIMIT: CountSpec = {
   cap: 251,
@@ -32,14 +33,6 @@ const LIMIT: CountSpec = {
   description: 'Indicators to return.',
   name: 'limit',
 };
-
-const MATCH_FIELDS = [
-  'series',
-  'indicator',
-  'target',
-  'goal',
-  'synonym',
-] as const satisfies readonly MatchField[];
 
 const seriesSchema = z
   .object({
@@ -191,6 +184,8 @@ export const searchIndicatorsTool = tool('sdg_search_indicators', {
 
     const catalog = await getCatalogService().get(createCallBudget(ctx, ctx.signal));
     const search = query === '' ? undefined : getSearchIndex(catalog).search(query);
+    const isMisspelt = search?.form.kind === 'words' && search.unpublished.length === 0;
+    const respelled = isMisspelt ? getSearchIndex(catalog).respell(query) : undefined;
     const hits = search ? hitsOf(search) : INDICATORS.map((row): Hit => ({ row }));
     const inScope = hits.filter(
       ({ row }) =>
@@ -207,8 +202,8 @@ export const searchIndicatorsTool = tool('sdg_search_indicators', {
       search?.form.kind === 'words' && hits.length === 0 && unpublished.length === 0
         ? search.words.length === 0
           ? 'The query has no word to search for. Name a subject, such as clean water, or call sdg_list_reference with topic goals.'
-          : 'The source does not use these words. Try a broader term, or call sdg_list_reference with topic goals.'
-        : undefined,
+          : `The source does not use these words. ${respelled === undefined ? 'Try a broader term, or call' : `Did you mean "${escapeMarkdownInline(respelled)}"? Otherwise call`} sdg_list_reference with topic goals.`
+        : respelled && `Did you mean "${escapeMarkdownInline(respelled)}"?`,
       hits.length > 0 && inScope.length === 0
         ? `No indicator of ${target ? `target ${target.target}` : `goal ${goal}`} matches. Without that filter there are matches in ${goalsOf(hits)}.`
         : undefined,
@@ -243,11 +238,11 @@ export const searchIndicatorsTool = tool('sdg_search_indicators', {
         escapeMarkdownInline(facts.join(' · ')),
         entry.series
           .map(
-            ({ code, matched, state, title }) =>
-              `- **${escapeMarkdownInline(code)}** ${escapeMarkdownInline(title ?? '(no title published)')} · ${state}${matched ? ' · matched' : ''}`,
+            (series) =>
+              `- ${renderSeriesName(series)} · ${series.state}${series.matched ? ' · matched' : ''}`,
           )
           .join('\n'),
-        `Official definition: ${entry.metadata_urls.map((url) => markdownLink(url.slice(url.lastIndexOf('/') + 1), url)).join(', ')}`,
+        `Official definition: ${renderPdfLinks(entry.metadata_urls)}`,
       ]
         .filter((part) => part !== '')
         .join('\n\n');
@@ -276,21 +271,18 @@ function hitsOf({ matches, unpublished }: SearchResult): readonly Hit[] {
     ({ indicator, matchedOn, matchedSeries }): Hit => ({
       matchedOn,
       matchedSeries,
-      row: rowOf(indicator),
+      row: bundledIndicator(indicator),
     }),
   );
   const known = new Set(matches.map(({ indicator }) => indicator));
   const others = new Set(unpublished.flatMap(({ indicators }) => indicators)).difference(known);
   return [
     ...found,
-    ...Array.from(others, (indicator): Hit => ({ matchedOn: ['series'], row: rowOf(indicator) })),
+    ...Array.from(
+      others,
+      (indicator): Hit => ({ matchedOn: ['series'], row: bundledIndicator(indicator) }),
+    ),
   ];
-}
-
-function rowOf(indicator: string): IndicatorRow {
-  const row = findIndicator(indicator);
-  if (!row) throw new Error(`Indicator ${indicator} is not in the bundled framework.`);
-  return row;
 }
 
 function toEntry(

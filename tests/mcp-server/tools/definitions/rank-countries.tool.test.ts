@@ -1106,6 +1106,11 @@ describe('a call that cannot be answered', () => {
       'under-5 mortality',
       'The source lists no series or indicator "under-5 mortality".',
     ],
+    [
+      'the number of a target',
+      'Target 6.1',
+      '"Target 6.1" is a target, and its indicator is 6.1.1.',
+    ],
   ])('for %s in series leads to the search', async (_, series, message) => {
     expect(await refuse({ series })).toMatchObject({
       code: JsonRpcErrorCode.NotFound,
@@ -1194,9 +1199,9 @@ describe('a call that cannot be answered', () => {
     const [, listed = ''] =
       /age "90\+" fits no category of SL_TLF_UEM\. It has: ([^.]+)\./.exec(refusal.message) ?? [];
     expect(listed.split('; ').toSorted()).toEqual([
-      '15 to 24 years old',
-      '15 years old and over',
-      '25 years old and over',
+      '"15 to 24 years old"',
+      '"15 years old and over"',
+      '"25 years old and over"',
     ]);
   });
 
@@ -1204,7 +1209,7 @@ describe('a call that cannot be answered', () => {
     const city = await refuse({ series: 'SP_TRN_PUBL', where: { place: 'Atlantis' } });
     expect(city).toMatchObject(UNKNOWN_BREAKDOWN);
     expect(city.message).toMatch(/^place "Atlantis" fits no category of SP_TRN_PUBL\. It has: /);
-    expect(city.message).toContain('; Nairobi; ');
+    expect(city.message).toContain('; "Nairobi"; ');
     expect(city.message).not.toMatch(/No breakdown|\bC\d\d\b/);
     const none = await refuse({ series: HUNGER, where: { place: 'Nairobi' } });
     expect(none).toMatchObject({

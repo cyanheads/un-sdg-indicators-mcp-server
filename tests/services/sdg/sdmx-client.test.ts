@@ -51,7 +51,11 @@ beforeAll(async () => {
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date('2026-12-23T12:00:00Z') });
   vi.spyOn(Math, 'random').mockReturnValue(0.5);
-  upstream = createUpstream({ attemptTimeoutMs: 45_000, name: 'UNdata' });
+  upstream = createUpstream({
+    attemptTimeoutMs: 45_000,
+    maxBodyBytes: 100_000_000,
+    name: 'UNdata',
+  });
   client = createSdmxClient({ baseUrl: BASE_URL, upstream });
 });
 

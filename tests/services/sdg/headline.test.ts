@@ -627,13 +627,18 @@ describe('the reach', () => {
 
 describe('the change', () => {
   const between = (first: Partial<Observation>, last: Partial<Observation>) =>
-    changeBetween(makeRow({ year: 2010, ...first }), makeRow({ year: 2020, ...last }), LABELS);
+    changeBetween(
+      makeRow({ year: 2010, ...first }),
+      makeRow({ year: 2020, ...last }),
+      LABELS,
+      null,
+    );
 
   it('of a percentage is in percentage points', async () => {
     const rows = await readRows('kenya.csv', 'SI_POV_NAHC');
     const [first = makeRow(), last = makeRow()] = [rows[0], rows.at(-1)];
     // From 57.2 to 39.8.
-    expect(changeBetween(first, last, LABELS)).toEqual({
+    expect(changeBetween(first, last, LABELS, null)).toEqual({
       absolute: -17.4,
       first_year: 1992,
       last_year: 2022,
@@ -651,7 +656,7 @@ describe('the change', () => {
     ['SH_STA_MORT', -0.30498, -0.0724, 'Per 100,000 live births'],
   ])('of %s has the unit of its values', async (series, absolute, percent, unit) => {
     const [first = makeRow(), last = makeRow()] = await readRows('kenya.csv', series);
-    expect(changeBetween(first, last, LABELS)).toMatchObject({ absolute, percent, unit });
+    expect(changeBetween(first, last, LABELS, null)).toMatchObject({ absolute, percent, unit });
     expect(unitOf(last, LABELS)).toBe(unit);
   });
 
@@ -662,7 +667,10 @@ describe('the change', () => {
       '4',
     );
     // From -0.03 to -0.57.
-    expect(changeBetween(first, last, LABELS)).toMatchObject({ absolute: -0.54, percent: -1800 });
+    expect(changeBetween(first, last, LABELS, null)).toMatchObject({
+      absolute: -0.54,
+      percent: -1800,
+    });
     expect(between({ value: numberValue(-2) }, { value: numberValue(1) })).toMatchObject({
       absolute: 3,
       percent: 150,
@@ -703,6 +711,54 @@ describe('the change', () => {
   ])('is withheld when %s', (_name, first, last) => {
     expect(between({}, {})).toBeDefined();
     expect(between(first, last)).toBeUndefined();
+  });
+
+  const YES_NO = 'Countries that are parties to the Nagoya Protocol (1 = YES; 0 = NO)';
+  const LEVELS =
+    'Progress by countries in the degree of implementation of international instruments aiming to combat illegal, unreported and unregulated fishing (level of implementation: 1 lowest to 5 highest)';
+  const GUARANTEES =
+    'Degree to which the legal framework (including customary law) guarantees women\u{2019}s equal rights to land ownership and/or control (1=No evidence to 6=Highest levels of guarantees)';
+  const underTitle = (title: string | null, first: number, last: number) =>
+    changeBetween(
+      makeRow({ value: numberValue(first), year: 2010 }),
+      makeRow({ value: numberValue(last), year: 2020 }),
+      LABELS,
+      title,
+    );
+
+  it.each([
+    [YES_NO, 0, 1],
+    [YES_NO, 1, 1],
+    [LEVELS, 3, 5],
+    // The title names the ends only.
+    [GUARANTEES, 2, 4],
+    [
+      'Countries with procedures in law or policy for participation by service users/communities in planning program in rural drinking-water supply, by level of definition in procedures (10 = Clearly defined; 5 = Not clearly defined ; 0 = NA)',
+      10,
+      5,
+    ],
+    [
+      "Countries with systems to track and make public allocations for gender equality and women's empowerment (0 = does not meet the requirement; 1 = approached the requirement; 2  =  Fully meets requirement)",
+      0,
+      2,
+    ],
+  ])('is withheld between codes: %s, %d to %d', (title, first, last) => {
+    expect(underTitle(null, first, last)).toBeDefined();
+    expect(underTitle(title, first, last)).toBeUndefined();
+  });
+
+  it.each([
+    // The parties of the world in 2015 and in 2025.
+    [YES_NO, 69, 141],
+    [YES_NO, 0, 7],
+    [YES_NO, 0.4, 0.9],
+    [LEVELS, 3.2, 3.9],
+    // Numbers that explain nothing.
+    ['Countries with birth registration data that are at least 90 percent complete', 80, 90],
+    ['Proportion of youth in parliament (age 45 or below)', 12, 30],
+  ])('is given between counts and averages: %s, %d to %d', (title, first, last) => {
+    expect(underTitle(title, first, last)).toEqual(underTitle(null, first, last));
+    expect(underTitle(title, first, last)).toBeDefined();
   });
 });
 

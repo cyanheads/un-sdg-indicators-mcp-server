@@ -8,7 +8,7 @@ import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { describe, expect, it, vi } from 'vitest';
 import { listReferenceTool } from '@/mcp-server/tools/definitions/list-reference.tool.js';
 import type { Reply } from '../../../helpers/fake-host.js';
-import { missingFrom } from '../../../helpers/surfaces.js';
+import { missingFrom, readMarkdown } from '../../../helpers/surfaces.js';
 import {
   type Answer,
   answerOf,
@@ -209,6 +209,13 @@ describe('a topic', () => {
 });
 
 describe('a filter', () => {
+  it.each([
+    ['one long word', '\u{FDFA}'.repeat(100_000)],
+    ['many words', 'SI_POV_NAHC, '.repeat(50_000)],
+  ])('of %s is read once, not once for each entry', async (_, filter) => {
+    expect((await list({ filter, topic: 'areas' })).data.total).toBe(0);
+  });
+
   shareTools([]);
 
   it.each([
@@ -325,6 +332,23 @@ describe('a filter', () => {
     expect(answer.data).toEqual({ notice: NO_MATCH, rows: [], topic, total: 0 });
     expect(answer.text).toContain(`**${topic}**: 0 of 0 entries.`);
     expect(answer.text).toContain(NO_MATCH);
+  });
+
+  it.each([
+    ['areas', 'Hondruas', 'Honduras (M49 340)'],
+    ['areas', 'C\u{F4}te d\u{2019}Ivore', "C\u{F4}te d'Ivoire (M49 384)"],
+    ['area_groups', 'Central Amerca', 'Central America (M49 13); Middle Africa (M49 17)'],
+  ] as const)('that misspells a place of %s, "%s", names it', async (topic, filter, place) => {
+    const answer = await list({ filter, topic });
+    expect(answer.data).toMatchObject({ rows: [], total: 0 });
+    expect(readMarkdown(answer.notice)).toBe(
+      `No match for the filter. Places with a similar name: ${place}.`,
+    );
+  });
+
+  it('names no place that the topic does not list', async () => {
+    const answer = await list({ filter: 'Hondruas', topic: 'area_groups' });
+    expect(answer.notice).toBe(NO_MATCH);
   });
 
   it('that is blank, like a blank group, is none', async () => {

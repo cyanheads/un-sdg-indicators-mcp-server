@@ -90,7 +90,11 @@ beforeEach(() => {
   ]);
   http.install();
   restoreFetch = () => http.restore();
-  upstream = createUpstream({ attemptTimeoutMs: 20_000, name: "UNSD's metadata API" });
+  upstream = createUpstream({
+    attemptTimeoutMs: 20_000,
+    maxBodyBytes: 20_000_000,
+    name: "UNSD's metadata API",
+  });
   client = createMetadataClient({ baseUrl: BASE_URL, upstream });
 });
 

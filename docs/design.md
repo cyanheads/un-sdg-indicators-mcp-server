@@ -128,6 +128,8 @@ Naming a `no_data` or `retired` series is answered with a result, never an error
 
 `change` has `absolute` (percentage points when the unit is percent), `percent` (null when the first value is 0) and the two years it runs between. It is present only when both values are plain numbers in one unit, multiplier and base period.
 
+It is also withheld between codes. 57 series titles give their numbers a meaning, such as "(1 = YES; 0 = NO)" or "(level of implementation: 1 lowest to 5 highest)", and from 0 to 1 there is no amount. The codes are read from the title, and two whole numbers between the lowest and the highest of them are taken for codes. The same series hold a count of countries for the world and most regions (`ER_CBD_NAGOYA`: 69 in 2015, 141 in 2025), which lies beyond the codes and keeps its `change`.
+
 `comparability[]` lists what differs between the two rows, or breaks between them: `{kind: source | nature | status | note | series_break, detail}`. A `series_break` is `OBS_STATUS` = `B`, **or** a comment matching `/break in series/i`: ILO rows state breaks only in the comment, under a normal status. Of 515 two-point lines for Kenya since 2015, the source text differs on 62, the note on 62, the nature on 12, the status on 8.
 
 ### Places
@@ -142,7 +144,7 @@ The resolver covers the 406 areas that hold data. Order, first hit wins:
 
 Normalising: NFKD, drop combining marks, lower-case, remove apostrophes and the characters typed for them (straight, curly, accents, primes), `&` → `and`, other punctuation → space, `St`/`St.` → `saint`, drop a leading `the`, and for places a trailing `(the)`, which ISO 3166 writes. Parenthetical labels ("Bolivia (Plurinational State of)", "Micronesia (Federated States of)") are aliased in the bundled table in their short form and with the bracket moved to the front ("Federated States of Micronesia"), except where the short form is ambiguous. That is not a runtime rule: stripping brackets turns "United Kingdom" into Scotland.
 
-A miss is never guessed. Up to 10 candidates sharing every word of the input are named and none is chosen, not even a single one: "England" shares its word only with the statistical area "United Kingdom (England and Wales)".
+A miss is never guessed. Up to 10 candidates are named and none is chosen, not even a single one: "England" shares its word only with the statistical area "United Kingdom (England and Wales)". First come the places with every word of the input in one of their names, then those with a name that is at most one letter in four away (added, dropped, replaced, or swapped with its neighbour), closest first: "Hondruas" names Honduras. Of 776 names with one random slip, 748 had the right place first; the rest were names of four letters that lost one.
 
 | Input fits | `area` (profile) and `members_of` | An `areas` list |
 |:--|:--|:--|
@@ -235,6 +237,8 @@ A narrower `goal` or `topic` does not shorten a profile call, since the place is
 
 At most one of `topic`, `goal`, `target`, `indicators`; none means every goal. A topic selects indicators that match all its words, synonyms counted. If none do, it takes those matching the most words and says so.
 
+An indicator whose series are on different subjects comes with the matching series only. That is the case when one of its series titles holds more of the words than the title of the indicator, its target or its goal does: "clean water" meets 4.a.1 by drinking water in schools, not by school computers. `notice` names such indicators and how to get all their series. Over 2,110 topics this applied to 589, and nothing on the subject was dropped from those read.
+
 | Output | Type | Notes |
 |:--|:--|:--|
 | `area` | AreaRef | |
@@ -261,12 +265,13 @@ At most one of `topic`, `goal`, `target`, `indicators`; none means every goal. A
 | ·· `source`, `notes`, `updated` | string?, string[], string | Of the latest row. `updated` is a date |
 | `without_data[]` | `{code, title, indicator, state, source_note?, similar_with_data[]}` | `indicator` is null for a series the source ties to none. Series matching the request with no value here: every `published` one, and a `no_data` or `retired` one only when `indicators` names its code, or the number of an indicator without any published series. `similar_with_data` holds up to 3 `{code, title, indicator}` ordered by shared title words weighted by rarity: similar wording, not a substitute |
 | `without_data_total` | int | |
+| `unmatched_words` | string[] | Words of the topic that no indicator listed matches. Stands at the top of the text, since the answer is not about them. Empty without a topic |
 | `total`, `next_offset` | int, int? | `total` counts the series in `indicators[]` |
 | `citation` | string | |
 
 For a goal, a target or no filter, `without_data` lists codes and titles, and `similar_with_data` is empty.
 
-Enrichment: `notice?`, `applied_limit?`. Notice fragments: nothing matched the topic (the nearest indicator titles, "call sdg_search_indicators"); only some words matched (names them, and those that only other indicators match); everything matched has no data here ("see without_data"); the closest matches have none, although later ones do; a named entry is unknown; a named series is published for no place (names the published series of its indicator); a published series whose indicator could not be read; an offset past the end; a clamp.
+Enrichment: `notice?`, `applied_limit?`. Notice fragments: nothing matched the topic (the nearest indicator titles, "call sdg_search_indicators"); only some words matched (names them, those that only other indicators match, and the topic respelt when a word is a slip away from one that is found); an indicator is shown with its matching series only; everything matched has no data here ("see without_data"); the closest matches have none, although later ones do; a named entry is unknown, or is a target (names its indicators); a named series is published for no place (names the published series of its indicator); a published series whose indicator could not be read; an offset past the end; a clamp.
 
 | reason | code | when | recovery |
 |:--|:--|:--|:--|
@@ -301,7 +306,7 @@ Upstream: one request, the place's complete slice (`...{area}...........`), and 
 | `series[]` | `{code, title, indicator, unit?, base_period?, no_total_for[], updated?, metadata_urls[]}` | Every series read. `unit` and `updated` are absent when it gave no row |
 | `rows[]` | `{series, area, m49, breakdown, source_id?: int, note_ids: int[]} & Figure` | By series, place (request order), breakdown, year |
 | `sources[]`, `notes[]` | Text | The sources and source comments the rows on this page use. One line can mix sources: an international estimate one year, a national office the next |
-| `lines[]` | `{series, m49, breakdown, years_without_value: int[], change?, comparability[]}` | One per series, place and breakdown, on the page where its first row is. `years_without_value`: years from `start_year` (or the line's first value) to `end_year` (or its last) with no published value. `change`: first to last value in the window. Empty with `latest_only`. Never beyond the years the catalogue covers |
+| `lines[]` | `{series, m49, breakdown, years_covered: Reach, years_without_value: int[], change?, comparability[]}` | One per series, place and breakdown, on the page where its first row is. `years_without_value`: years from `start_year` (or the line's first value) to `end_year` (or its last) with no published value. Without `end_year` it says nothing of later years, so `years_covered` gives the first and last year with a value. `change`: first to last value in the window. Empty with `latest_only`. Never beyond the years the catalogue covers |
 | `missing[]` | `{series, area, m49, reason, years_available?, available_breakdowns?, source_note?}` | `reason`: `no_data`, `no_value_in_years`, `no_headline_row` (also a headline that holds only placeholders), `no_such_category` |
 | `missing_total` | int | |
 | `series_without_data[]` | EmptySeries | Requested series the source lists and publishes nothing for. Not repeated in `missing` |
@@ -314,7 +319,7 @@ Upstream: one request, the place's complete slice (`...{area}...........`), and 
 | `staged` | `{canvas_id, table, row_count, expires_at}?` | |
 | `citation` | string | |
 
-Enrichment: `notice?`, `applied_limit?`. Fragments: staged ("call sdg_dataframe_describe with this canvas_id, then sdg_dataframe_query"); places compared on different categories (names them); figures in national currencies; a place with no value ("call sdg_get_area_profile with this place and the topic to see related measures that do have data"); a listed series with no data; deferred series, and why (the count, the time limit, or no answer from UNdata); a split that gave only totals; what to send after `no_headline_row`; no rows; an offset past the end; a clamp.
+Enrichment: `notice?`, `applied_limit?`. Fragments: staged ("call sdg_dataframe_describe with this canvas_id, then sdg_dataframe_query"); places compared on different categories (names them); figures in national currencies; a place with no value ("call sdg_get_area_profile with this place and the topic to see related measures that do have data"); a listed series with no data; an entry that is a target (names its indicators); deferred series, and why (the count, the time limit, or no answer from UNdata); a split that gave only totals; what to send after `no_headline_row`; no rows; an offset past the end; a clamp.
 
 | reason | code | when | recovery |
 |:--|:--|:--|:--|
@@ -326,7 +331,7 @@ Enrichment: `notice?`, `applied_limit?`. Fragments: staged ("call sdg_dataframe_
 | `invalid_years` | ValidationError | `start_year` after `end_year` | Swap start_year and end_year, or drop one. |
 | `canvas_unavailable` | ServiceUnavailable | `stage` when the SQL engine failed to load | Send the call without stage and page through rows with offset. |
 | `canvas_not_found` | NotFound, service | Unknown or expired `canvas_id` | Send the call without canvas_id to start a new canvas. |
-| `canvas_capacity_exhausted` | RateLimited, retryable, service | The deployment holds as many canvases as it allows. Also a canvas that has no room for the table, then with `retryable: false` and its own recovery | Pass a canvas_id you already hold, or send the call without stage and page through rows with offset. |
+| `canvas_capacity_exhausted` | RateLimited, retryable, service | The deployment holds as many canvases as it allows. Also when all its canvases together have no room for the rows, with its own recovery, and when the canvas named has no room for the table, then with `retryable: false` and its own recovery | Pass a canvas_id you already hold, or send the call without stage and page through rows with offset. |
 
 `outcome` is `no_data` when there are no rows and nothing to choose: every place is in `missing`, or every series in `series_without_data`. When no requested series could be read at all, the call fails with the matching `upstream_*` error.
 
@@ -396,7 +401,7 @@ Inputs: `query` string?, `goal` int? 1-17, `target` string?, `limit`, `offset`. 
 
 `series[]` holds the published series of the indicator, plus a `no_data` or `retired` one when the query is its code or its title holds every query word. Unpublished series take no part in the score.
 
-Enrichment: `notice?`, `applied_limit?`. Zero hits is a success. Fragments: a match on a series with no data (names it and the published ones beside it); no word matched ("the source does not use these words; try a broader term, or call sdg_list_reference with topic goals"); filters excluded every match (names the goal that has some); a number that does not exist (its target's indicators); a published series whose indicator could not be read (names it, and `sdg_query_data` for its figures); a clamp.
+Enrichment: `notice?`, `applied_limit?`. Zero hits is a success. Fragments: a match on a series with no data (names it and the published ones beside it); no word matched ("the source does not use these words; try a broader term, or call sdg_list_reference with topic goals"); a word a slip away from one that is found ("Did you mean …?"); filters excluded every match (names the goal that has some); a number that does not exist (its target's indicators); a published series whose indicator could not be read (names it, and `sdg_query_data` for its figures); a clamp.
 
 A number or code is read without the marks pasted around it and without a leading "SDG", "Target" or "Indicator", here and in every other input that takes one: `(6.1)`, `6.1:` and `SDG target 6.1` are 6.1.
 
@@ -445,7 +450,7 @@ Enrichment: `notice?`, `applied_limit?`. Fragments: definition unavailable (poin
 
 | reason | code | when | recovery |
 |:--|:--|:--|:--|
-| `unknown_id` | NotFound | Not an indicator number or series code (the message names up to 5 close matches) | Call sdg_search_indicators with plain words to find the right indicator number or series code. |
+| `unknown_id` | NotFound | Not an indicator number or series code (the message names up to 5 close matches, or the indicators of a target) | Call sdg_search_indicators with plain words to find the right indicator number or series code. |
 
 Upstream per page: the two requests of `sdg_rank_countries` for each published series, one report request per distinct report, and with `areas` the figures of those places, as `sdg_query_data` reads them. The two hosts are read side by side and stop 5 s before the call's end, so that a slow one costs its own part only. The call fails with an `upstream_*` error only when nothing arrived.
 
@@ -457,7 +462,7 @@ Inputs: `topic` (`goals` \| `targets` \| `areas` \| `area_groups` \| `breakdowns
 
 Output: `topic`, `rows[] {code, label, kind?, parent?, notes?}`, `total`, `next_offset?`. For `about`, each row is one fact: coverage (observations, series, places, years), structure version and when it was read, where a figure's own update date is shown, terms, how to cite, what is not covered. No request returns one update date for the whole database, so none is given.
 
-Enrichment: `notice?`, `applied_limit?`. Zero hits: "No match for the filter. Try one word, or drop the filter to see the whole list."
+Enrichment: `notice?`, `applied_limit?`. Zero hits: "No match for the filter. Try one word, or drop the filter to see the whole list." With `areas` and `area_groups`, the places of the list with a similar name instead.
 
 Errors: `unknown_group` (NotFound, "Call sdg_list_reference with topic area_groups and no group to see the groups."). `goals`, `targets`, `areas`, `area_groups` are answered from bundled data; `breakdowns`, `codes`, `about` read the catalogue. `breakdowns` lists the source's whole code list, used or not; `sdg_describe_indicator` gives the categories in use for a series. `codes` explains a nature label only where the source's SDMX guidelines do.
 
@@ -509,11 +514,12 @@ Inputs: `canvas_id`, `table`. Output: `table`, `dropped` (false when it was not 
 | `src/services/sdg/observations.ts` | The two ways of reading figures (by place, and by decided category), request splitting, series coverage |
 | `src/services/sdg/headline.ts` | The rule, change, comparability. Pure |
 | `src/services/sdg/areas.ts` | Resolver, kinds, member lists. Pure over bundled data |
+| `src/services/sdg/closest.ts` | The nearest texts by edits, for misspelt words, codes and names. Pure |
 | `src/services/sdg/search-index.ts` | Tokeniser, stemming, synonyms, ranking, similar titles. Pure |
 | `src/services/metadata/metadata-client.ts` | HTTP to the metadata API, section parsing, report grouping |
 | `src/services/metadata/html-to-markdown.ts` | Converter. Pure |
 | `src/services/canvas/canvas-store.ts` | Staging, describe, query, drop |
-| `src/services/canvas/sql-guard.ts`, `sql-size.ts` | What a caller's SQL may call, and how large it may be written out |
+| `src/services/canvas/sql-guard.ts`, `sql-functions.ts`, `sql-size.ts` | What a caller's SQL may call, the functions and types it has, and how large it may be written out |
 | `src/mcp-server/tools/limit-clamp.ts` | Count inputs |
 | `src/mcp-server/tools/area-inputs.ts` | `area`, `areas` and `members_of` as places, and their errors |
 | `src/mcp-server/tools/render.ts` | Shared markdown for figures, notes, breakdowns |
@@ -558,7 +564,7 @@ type AreaResolution =
 
 ### Requests
 
-Base URL `https://data.un.org/WS/rest`, which answers 302 to `/legacy/ws/rest`. `fetchWithTimeout` follows it.
+Base URL `https://data.un.org/WS/rest`, which answers 302 to `/legacy/ws/rest`. `fetchWithTimeout` follows it. A redirect to another origin is refused without reading its answer. A body may have at most 100 MB from UNdata and 20 MB from the metadata API.
 
 | Need | Request |
 |:--|:--|
@@ -686,17 +692,25 @@ In memory: 251 indicators, 713 published series; the 149 others are matched only
 - **Exact forms first**: `6.1.1`, `6.1`, `goal 6`, `SDG-6` and series codes are recognised before word search, and so is a list of target and indicator numbers (`6.1.1 and 6.2.1`). An unknown code is searched as words and comes back unmatched.
 - **Bounds**: the first 500 characters and 40 words of a query are read.
 
-Trials, the expected indicator in the top three: 80 of 80 queries the table was tuned on, and 28 of 40 written afterwards and scored once. The misses use words the source never uses, or a common word outweighs the subject ("smoking rates in men" puts 3.a.1 fourth). Hence `unmatched_words` and the zero-hit notice are part of the design, not an edge case.
+Trials, the expected indicator in the top three: 80 of 80 queries the table was tuned on, and 28 of 40 that it was not. The misses use words the source never uses, or a common word outweighs the subject ("smoking rates in men" puts 3.a.1 fourth). Hence `unmatched_words` and the zero-hit notice are part of the design, not an edge case.
 
 ### Canvas
 
 The caller holds the canvas: `canvas.acquire(input.canvas_id || undefined, ctx, { signal: ctx.signal })` mints one or resolves the id, and throws `canvas_not_found` for an unknown one. The id is the only access control when every caller shares one tenant, so no tool lists canvases, and describe covers only the canvas named.
 
-- `registerTable` with the explicit schema and `signal`. What a table holds (series, years, rows, creation time) is kept in the process, as the canvases are, and forgotten once no canvas can be that old (`CANVAS_ABSOLUTE_CAP_MS`).
+- `registerTable` with the explicit schema and `signal`. What a table holds (series, years, rows, creation time) is kept in the process, as the canvases are, and forgotten a minute after its canvas expires.
 - Table names are `df_` and two random five-character groups, made by the store. Hints from the SQL gate are replaced with ones that name `sdg_dataframe_describe`.
-- `query` with `rowLimit`, `denySystemCatalogs: true` and `signal`. Before that, `sql-guard.ts` reads the engine's own parse of the statement (`json_serialize_sql`), so quotes, capitals and comments around a name make no difference. It refuses functions whose result an argument sizes (`repeat`, `lpad`, `format`, `list_resize` and others; `range` and `generate_series` work only in FROM), functions that take SQL or the name of a function from a text, and a column named `__proto__`, which a row object cannot hold. Each refusal names what to use instead.
+- `query` with `rowLimit`, `denySystemCatalogs: true` and `signal`. Before that, `sql-guard.ts` reads the engine's own parse of the statement (`json_serialize_sql`), so quotes, capitals and comments around a name make no difference. `sql-functions.ts` lists what may be called: arithmetic, dates, aggregates, window functions and the text functions whose result is no longer than what they are given. Any other function is refused, so a new one in the engine is refused until it is listed. Four rules go with the list:
+  - A function that collects a column into one value (`string_agg`, `list`, `histogram`, several quantiles at once) runs only as a column of the outermost SELECT.
+  - A list holds constants, and stands inside `unnest`, `histogram`, `list_contains` or a quantile. `(a, b)` works only in a comparison. `range` and `generate_series` work only in FROM.
+  - `replace` and `regexp_replace` take constants, and a new text no longer than the one it replaces.
+  - A table's name is no value, unless its own FROM has a column of that name.
+
+  A refusal names what to use instead. A column of the result cannot be called `__proto__`, which a row object cannot hold.
 - A failed stage fails the call; the caller asked for it.
-- Bounds: 20 tables and 1,000,000 rows on one canvas; 10,000 characters of SQL, 64 groupings, and 10,000 expressions and 256 SELECTs and tables once aliases and common table expressions are written out; 500 columns and 20 MB for one result, the last applied inside the engine. The widest 5,000 staged rows came to about 7 MB, so a page of figures never meets the last one; a result that does is cut between rows and marked `truncated`.
+- Bounds on what is staged: 20 tables and 1,000,000 rows on one canvas, 2,000,000 rows on all canvases together, 100 canvases for each tenant, and two hours without use.
+- Bounds on a statement: 10,000 characters and 64 groupings. Once aliases, subqueries and common table expressions are written out where they are used, 10,000 expressions, 64 SELECTs and tables, 40,000 characters in the texts built from one row, and a limit on expressions inside each other that a sum of 100 columns stays within. `sql-size.ts` measures this on the parse, with the longest text staged in each column.
+- Bounds on one result: 500 columns, 20,000 characters in their names, and 20 MB, applied inside the engine. The widest 5,000 staged rows came to about 7 MB, so a page of figures never meets the last one; a result that does is cut between rows and marked `truncated`.
 
 ## Bundled data
 
@@ -743,8 +757,10 @@ The code list's own parent links are not used for membership: they place the Con
 | `SDG_CLAMP_LIMITS` | no | `true` | `false` rejects a count above its cap |
 | `SDG_DATAFRAME_DROP_ENABLED` | no | `false` | Registers `sdg_dataframe_drop` |
 | `CANVAS_PROVIDER_TYPE` | no | `duckdb` | `none` turns staging off: no dataframe tools, and no `stage` or `canvas_id` input |
+| `CANVAS_MAX_CANVASES_PER_TENANT` | no | `100` | Canvases held at once for each tenant |
+| `CANVAS_TTL_MS` | no | `7200000` | How long a canvas lasts without use |
 
-Booleans use `z.stringbool()`. URLs are validated, `https` only except on loopback, trailing slash removed. Each variable goes in `server.json`, `manifest.json` and `.env.example`. The two flags and `CANVAS_PROVIDER_TYPE` shape registration, so they are read before `createApp()`, each on its own and without throwing: an invalid value leaves the default in place there and is then reported by `parseEnvConfig` in `setup()`. The framework's own default for the canvas is off, so `src/index.ts` sets `CANVAS_PROVIDER_TYPE` to `duckdb` when it is unset or blank.
+Booleans use `z.stringbool()`. URLs are validated, `https` only except on loopback, trailing slash removed. Each variable goes in `.env.example`, and all but the last two in `server.json` and `manifest.json`. The two flags and `CANVAS_PROVIDER_TYPE` shape registration, so they are read before `createApp()`, each on its own and without throwing: an invalid value leaves the default in place there and is then reported by `parseEnvConfig` in `setup()`. The framework has other defaults for the three `CANVAS_` variables (staging off, 500 canvases, one day), so `src/index.ts` sets those that are unset or blank before it calls `createApp()`.
 
 **With staging off**, the three dataframe tools are registered through `disabledTool()` with the hint `CANVAS_PROVIDER_TYPE=duckdb`, `sdg_query_data` is built without `stage`, `canvas_id`, the `staged` output, the three `canvas_*` errors and the last sentence of its description, and the server instructions leave out their SQL sentence. The Claude Desktop bundle ships this way, because it carries no native binaries.
 
@@ -758,7 +774,7 @@ Dependencies: `papaparse` (the peer behind the framework's `csvParser`), `fast-x
 
 ## Published Skill
 
-One, `skills/un-sdg-indicators-guide/SKILL.md`, for what the instructions cannot hold: choosing between series of one indicator, reading a change across a source or method break, what a ranking leaves out, city data beside national data, finding a category with `where`, and SQL recipes over the staged columns (`is_headline`, `value_scaled`, `Total`).
+One, `skills/un-sdg-indicators-guide/SKILL.md`, for what the instructions cannot hold: going from a question to a series, why a series has no headline figure, when two places don't compare, ranking and trending without mixing breakdowns, reading bounds and multipliers, what an empty answer proves, and SQL over the staged columns (`is_headline`, `value_text`, `area_kind`).
 
 ## Workflow Analysis
 
@@ -772,36 +788,6 @@ One, `skills/un-sdg-indicators-guide/SKILL.md`, for what the instructions cannot
 | Describe, 8 series | 8 coverage + 8 figures + 1 or more reports | 0 |
 | Search | 0 beyond the catalogue | 0 |
 
-## Implementation Order
-
-Shared types first. Lanes own disjoint files. Each step has its tests in `tests/`, mirroring `src/`.
-
-**Step 0, one owner.** `types.ts`, `server-config.ts`, `limit-clamp.ts`, `shared-load.ts`, `xml.ts`, the signatures of every service module, the row types and empty exports of every `src/data/` module, dependencies, env vars in the three manifests, and removal of the scaffold's echo tool with its tests.
-
-**Step 1, foundation lanes in parallel.** A lane that calls another lane's module works from its Step 0 signature and a fake.
-
-| Lane | Files | Calls |
-|:--|:--|:--|
-| A. Reference data | `scripts/build-reference-data.ts`, `src/data/*` except `search-synonyms.ts`, `areas.ts` | |
-| B. SDMX transport | `upstream.ts`, `sdmx-client.ts`, `sdmx-parse.ts` | |
-| C. Catalogue and figures | `catalog.ts`, `observations.ts` | B, D (decided categories), F (titles of unlisted series) |
-| D. Rule and rendering | `headline.ts`, `figures.ts`, `render.ts` | |
-| E. Search | `search-index.ts`, `src/data/search-synonyms.ts` | A. The trial queries run once A's framework table is in |
-| F. Definitions | `metadata-client.ts`, `html-to-markdown.ts` | B (`upstream.ts`) |
-| G. Canvas | `canvas-store.ts` | |
-
-The step ends with the fakes gone: one live read of the catalogue, a place, a decided category and a report.
-
-**Step 2, one owner.** `sdg_list_reference`, `sdg_search_indicators`, and `src/index.ts` with `setup`, `teardown` and one array of tools.
-
-**Step 3, in parallel, one file each.** `sdg_get_area_profile`; `sdg_query_data` without `stage`; `sdg_rank_countries`; `sdg_describe_indicator`. None of them edits `src/index.ts`, `render.ts` or a service.
-
-**Step 4, one owner.** `stage` in `sdg_query_data`, the three dataframe tools, and registration of everything since Step 2.
-
-**Step 5.** `lint:mcp`, and a stdio and an HTTP start on Bun and on Node.
-
-Tests that must exist: a listed series with no data through each tool that takes one; `where` applied before the rule; the same rows from a decided-category read and from the rule over the complete series; a query packed into requests, one of which fails or runs out of time; the second list paged with the first; 429 with a short, a long and no `Retry-After`; the two 500s that are not retried; a national-currency series; a report that does not name its series, one that names it in another case; each row of the status table with its real body; each row of the rule's shape table; a lone city never being a headline; the bound, placeholder, multiplier and period cases; a break stated only in a comment; every forced ambiguity and "Republic of the Congo"; `C01` with two labels; two waiters where one cancels; a cut-off CSV and XML; a report shared, not shared, and listing no codes; an embedded image; clamp on and off; zero-row output for every tool.
-
 ## Verified and assumed
 
 **Verified on the live services**: every row of the status table except 429, the other 4xx, HTML pages and cut-off bodies; the CSV columns; a key with decided categories, and coverage beside one category; the series states; the speed of the service; the XML options; uniqueness of rows; the rule's counts; `FREQ` only `A` and `REPORTING_TYPE` only `G`; report grouping for the pairs listed; report sections and tags in 20 reports; the bundled sources' shape and counts; a 248-area key; timings.
@@ -814,7 +800,6 @@ Tests that must exist: a listed series with no data through each tool that takes
 | A lone non-`place` category is safe to present when other places publish a total | 4 cases in 26 series read for 50 or more places: `SEX` for two places, `URBANISATION` for two (one an urban-only poverty rate). The breakdown names it, and a query across places says so in `notice` |
 | 429 is how the service limits, and it carries `Retry-After` | Never seen. The status table gives the behaviour with and without the header |
 | The metadata API answers for every published series | 12 of 12, 20 of 20 and 8 of 8 tried. A miss is `unavailable` |
-| EU membership list | Copy from the EU's site when writing `area-groups.ts` |
 
 ## Decisions Log
 

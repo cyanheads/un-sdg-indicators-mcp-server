@@ -18,6 +18,7 @@ import {
   type BreakdownName,
   type CategoriesInUse,
   type CategoryKey,
+  type Coverage,
   type Decision,
   DIMENSION_IDS,
   DIMENSION_NAMES,
@@ -82,6 +83,11 @@ export function categoriesInUse(rows: readonly Observation[]): CategoriesInUse {
   );
 }
 
+/** The codes of a coverage as categories. Those of `CUST_BREAKDOWN` stay codes, having no rows to label them. */
+export function coveredCategories({ codes }: Coverage): CategoriesInUse {
+  return new Map(Array.from(codes, ([dimension, list]) => [dimension, new Set(list)]));
+}
+
 /** The names in a place label that has some in brackets, as in "Balqash (Balchaš, Balkhash)". */
 function namesIn(label: string): readonly string[] {
   const [, name, others] = /^([^(]+)\(([^()]+)\)/.exec(label) ?? [];
@@ -91,9 +97,9 @@ function namesIn(label: string): readonly string[] {
 
 /**
  * Matches label or code, folded, and "Total" for the total. A name that several categories have matches
- * them all. A place with several names in its label is matched by each of them. A blank entry is unset. `inUse` may span several series. For a coverage leave
- * `place` out of `where`: a coverage has codes there, and a place is only ever matched by the label on
- * its rows.
+ * them all, and a place with several names in its label is matched by each. A blank entry is unset.
+ * `inUse` may span several series. For a coverage leave `place` out of `where`: a coverage has codes
+ * there, and a place is only ever matched by the label on its rows.
  */
 export function resolvePins(
   where: Where | undefined,
@@ -214,15 +220,31 @@ export function reachOf(rows: readonly Observation[]): Reach | undefined {
   return reach;
 }
 
+/** A number that a title gives a meaning to: "(1 = YES; 0 = NO)", "(level of implementation: 1 lowest to 5 highest)". */
+const EXPLAINED_NUMBER = /(\d+)\s*(?:=|(?:lowest|highest)\b)/gi;
+
 /**
- * Undefined unless both are plain numbers of different years in one unit, multiplier and base period.
- * `absolute` has the decimals of the published values. `percent` is relative to the size of the first
+ * Whether every number is a code that the title explains, such as 1 for yes. No difference between
+ * codes is an amount. A region can hold a count of countries under the same title, which lies beyond
+ * the codes, or an average, which is not whole.
+ */
+export function areCodes(title: string | null, values: readonly number[]): boolean {
+  const codes = Array.from((title ?? '').matchAll(EXPLAINED_NUMBER), ([, code]) => Number(code));
+  // A title may name the ends only, as in "1=No evidence to 6=Highest", so all between them are codes.
+  const [low, high] = [Math.min(...codes), Math.max(...codes)];
+  return values.every((value) => Number.isInteger(value) && value >= low && value <= high);
+}
+
+/**
+ * Undefined unless both are plain numbers of different years in one unit, multiplier and base period,
+ * and for codes that the title explains. `absolute` has the decimals of the published values. `percent` is relative to the size of the first
  * value, so its sign is that of `absolute`, and is rounded to 2 decimals, below 1 to 3 digits.
  */
 export function changeBetween(
   first: Observation,
   last: Observation,
   labels: Labels,
+  title: string | null,
 ): Change | undefined {
   if (
     first.value.kind !== 'number' ||
@@ -230,7 +252,8 @@ export function changeBetween(
     first.year === last.year ||
     first.unitCode !== last.unitCode ||
     first.unitMult !== last.unitMult ||
-    first.basePeriod !== last.basePeriod
+    first.basePeriod !== last.basePeriod ||
+    areCodes(title, [first.value.value, last.value.value])
   ) {
     return;
   }

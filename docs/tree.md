@@ -1,6 +1,6 @@
 # un-sdg-indicators-mcp-server - Directory Structure
 
-Generated on: 2026-12-24 08:59:50
+Generated on: 2026-12-24 10:36:12
 
 ```text
 un-sdg-indicators-mcp-server/
@@ -135,6 +135,9 @@ un-sdg-indicators-mcp-server/
 │   ├── prune-musl-packages.ts
 │   ├── release-github.ts
 │   └── tree.ts
+├── skills/
+│   └── un-sdg-indicators-guide/
+│       └── SKILL.md
 ├── src/
 │   ├── config/
 │   │   └── server-config.ts
@@ -174,6 +177,7 @@ un-sdg-indicators-mcp-server/
 │   ├── services/
 │   │   ├── canvas/
 │   │   │   ├── canvas-store.ts
+│   │   │   ├── sql-functions.ts
 │   │   │   ├── sql-guard.ts
 │   │   │   └── sql-size.ts
 │   │   ├── metadata/
@@ -182,6 +186,7 @@ un-sdg-indicators-mcp-server/
 │   │   ├── sdg/
 │   │   │   ├── areas.ts
 │   │   │   ├── catalog.ts
+│   │   │   ├── closest.ts
 │   │   │   ├── figures.ts
 │   │   │   ├── fold.ts
 │   │   │   ├── framework.ts
@@ -306,6 +311,7 @@ un-sdg-indicators-mcp-server/
 │   │       │   └── search-indicators.tool.test.ts
 │   │       ├── area-inputs.test.ts
 │   │       ├── area-profile-notices.test.ts
+│   │       ├── area-profile-selection.test.ts
 │   │       ├── limit-clamp.test.ts
 │   │       ├── render.test.ts
 │   │       └── staging-gate.test.ts
@@ -353,6 +359,7 @@ un-sdg-indicators-mcp-server/
 ├── mcp.json
 ├── package.json
 ├── plugin.json
+├── README.md
 ├── server.json
 ├── tsconfig.build.json
 ├── tsconfig.json

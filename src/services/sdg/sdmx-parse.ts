@@ -111,7 +111,7 @@ export async function parseObservations(csv: string): Promise<readonly Observati
   await csvParser.parse<Row>(csv, {
     delimiter: ',',
     header: true,
-    // Row by row, since the parser would otherwise hold every cell of the body in a list of its own.
+    // Row by row, so that the parser keeps no list of its own.
     step: ({ data, errors }: ParseStepResult<Row>) => {
       const [error] = errors;
       if (error) throw serializationError(`Row ${rows.length + 1} is malformed: ${error.message}.`);
@@ -164,8 +164,8 @@ function createRowReader(): (row: Row) => Observation {
 }
 
 /**
- * One copy of each distinct string. It has to be a real copy: engines implement a substring as a
- * view, so a single cell would keep the whole body in memory for as long as its row is cached.
+ * One copy of each distinct string. It has to be a real copy, because engines implement a substring as
+ * a view of the text it was cut from.
  */
 function createInterner(): (text: string) => string {
   const copies = new Map<string, string>();

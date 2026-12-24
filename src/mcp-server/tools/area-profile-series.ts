@@ -15,6 +15,7 @@ import { z } from '@cyanheads/mcp-ts-core';
 import { escapeMarkdownInline } from '@cyanheads/mcp-ts-core/utils';
 import { breakdownOf, hasValue, notesOf, toFigure, unitOf } from '@/services/sdg/figures.js';
 import {
+  areCodes,
   changeBetween,
   comparabilityOf,
   groupLines,
@@ -46,6 +47,8 @@ import {
   renderChange,
   renderComparability,
   renderFigureTable,
+  renderTitle,
+  renderUnitFacts,
 } from './render.js';
 
 const breakdownSchema = z.object(breakdownShape);
@@ -63,7 +66,7 @@ const lineShape = {
     .object(changeShape)
     .optional()
     .describe(
-      'From baseline to latest. Absent without a baseline, and when the two are not plain numbers in one unit and base period.',
+      'From baseline to latest. Absent without a baseline, when the two are not plain numbers in one unit and base period, and when they are codes that the title explains, such as 1 for yes.',
     ),
 };
 
@@ -195,7 +198,7 @@ export function readSeries(
   const { noTotalFor, rows: selected, used } = selectRows(rows);
   const hasHeadline = selected.some(hasValue);
   const readable = hasHeadline ? selected : rows;
-  const lines = readLines(readable, baselineYear, labels);
+  const lines = readLines(readable, { baselineYear, labels, title });
   const years = reachOf(readable);
   const [newest] = lines;
   if (!newest || !years) throw new Error(`Series ${code} has no figure to read.`);
@@ -251,16 +254,17 @@ export function readSeries(
 
 const distinct = <T>(values: readonly T[]): T[] => [...new Set(values)];
 
+/** What every line of a series is read with. */
+interface LineOptions extends Pick<ReadOptions, 'baselineYear' | 'labels'> {
+  readonly title: string | null;
+}
+
 /** The lines that have a value, newest first, then in the order of their labels. */
-function readLines(
-  rows: readonly Observation[],
-  baselineYear: number,
-  labels: Labels,
-): readonly LineReading[] {
+function readLines(rows: readonly Observation[], options: LineOptions): readonly LineReading[] {
   return groupLines(rows)
     .flatMap(({ categories, rows: line }) => {
-      const reading = readLine(line, baselineYear, labels);
-      return reading ? [{ ...reading, breakdown: breakdownOf(categories, labels) }] : [];
+      const reading = readLine(line, options);
+      return reading ? [{ ...reading, breakdown: breakdownOf(categories, options.labels) }] : [];
     })
     .sort((a, b) => b.latest.year - a.latest.year || compareBreakdowns(a.breakdown, b.breakdown));
 }
@@ -268,15 +272,14 @@ function readLines(
 /** `rows` by year. A bound can be either figure, a placeholder never. */
 function readLine(
   rows: readonly Observation[],
-  baselineYear: number,
-  labels: Labels,
+  { baselineYear, labels, title }: LineOptions,
 ): Omit<LineReading, 'breakdown'> | undefined {
   const published = rows.filter(hasValue);
   const latest = published.at(-1);
   if (!latest) return;
   const baseline = published.find(({ year }) => year >= baselineYear && year < latest.year);
   if (!baseline) return { comparability: [], latest };
-  const change = changeBetween(baseline, latest, labels);
+  const change = changeBetween(baseline, latest, labels, title);
   const between = rows.filter(({ year }) => year >= baseline.year && year <= latest.year);
   return {
     baseline,
@@ -324,10 +327,7 @@ export function renderProfileSeries(series: ProfileSeries, baselineYear: number)
   const facts = [
     `Status: ${series.status}`,
     ...(latest ? [`figure for: ${used || 'overall'}`] : used === '' ? [] : [`all for: ${used}`]),
-    `unit: ${escapeMarkdownInline(series.unit)}`,
-    ...(series.base_period === undefined
-      ? []
-      : [`base period: ${escapeMarkdownInline(series.base_period)}`]),
+    ...renderUnitFacts(series),
     `years with a value: ${renderReach(series.years_available)}`,
     ...(series.other_breakdowns_reach
       ? [`other categories: ${renderReach(series.other_breakdowns_reach)}`]
@@ -341,7 +341,7 @@ export function renderProfileSeries(series: ProfileSeries, baselineYear: number)
     ...(latest
       ? [
           renderFigureTable(toTable(latest, series.baseline)),
-          renderDifference(series, baselineYear),
+          renderDifference({ ...series, latest }, baselineYear, series.title),
           ...(series.comparability.length > 0 ? [renderComparability(series.comparability)] : []),
         ]
       : []),
@@ -352,7 +352,7 @@ export function renderProfileSeries(series: ProfileSeries, baselineYear: number)
               toTable(row.latest, row.baseline, ['Category', breakdownText(row.breakdown)]),
             ),
           ),
-          ...renderCategories(rows, baselineYear),
+          ...renderCategories(rows, baselineYear, series.title),
         ]
       : []),
     ...(available_breakdowns.length > 0
@@ -387,9 +387,6 @@ function renderScope({
   return [`No overall figure, only figures ${kinds}: ${listed} of ${rows_total} listed${more}.`];
 }
 
-export const renderTitle = (title: string | null): string =>
-  title === null ? '(no title published)' : escapeMarkdownInline(title);
-
 const renderReach = ({ first_year, last_year }: Reach): string =>
   first_year === last_year ? String(first_year) : `${first_year} to ${last_year}`;
 
@@ -411,20 +408,28 @@ function renderDifference(
     baseline,
     change,
     comparability,
-  }: Pick<CategoryEntry | ProfileSeries, 'baseline' | 'change' | 'comparability'>,
+    latest,
+  }: Pick<CategoryEntry, 'baseline' | 'change' | 'latest'> &
+    Pick<CategoryEntry | ProfileSeries, 'comparability'>,
   baselineYear: number,
+  title: string | null,
 ): string {
   if (!baseline) {
     return `Change: none, there is no figure from ${baselineYear} on before the latest.`;
   }
+  const values = [baseline.value, latest.value].filter((value) => value !== null);
   const difference = change
     ? renderChange(change)
-    : 'none, because the two are not plain numbers in one unit and base period';
+    : `none, because the ${values.length > 0 && areCodes(title, values) ? 'numbers are codes that the title explains' : 'two are not plain numbers in one unit and base period'}`;
   return `Change: ${difference}. ${comparability.length === 0 ? 'Same source, nature, status and notes.' : 'What changed behind the figures:'}`;
 }
 
 /** What the table of categories leaves unsaid. The absence of a baseline is said once for all. */
-function renderCategories(rows: readonly CategoryEntry[], baselineYear: number): string[] {
+function renderCategories(
+  rows: readonly CategoryEntry[],
+  baselineYear: number,
+  title: string | null,
+): string[] {
   const items = rows.flatMap((row) => {
     const details = [
       ...row.comparability.map((text) => escapeMarkdownInline(text)),
@@ -432,7 +437,7 @@ function renderCategories(rows: readonly CategoryEntry[], baselineYear: number):
     ];
     if (!row.baseline && details.length === 0) return [];
     return [
-      `- **${renderBreakdown(row.breakdown)}**${row.baseline ? ` ${renderDifference(row, baselineYear)}` : ''}`,
+      `- **${renderBreakdown(row.breakdown)}**${row.baseline ? ` ${renderDifference(row, baselineYear, title)}` : ''}`,
       ...details.map((text) => `- ${text}`.replace(/^/gm, '    ')),
     ];
   });

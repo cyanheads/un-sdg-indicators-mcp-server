@@ -17,14 +17,19 @@
 import { listAreas, membersOf } from '@/services/sdg/areas.js';
 import { lookUpSeries } from '@/services/sdg/catalog.js';
 import { categoryLabel, hasValue, sourceNoteOf, timesPowerOfTen } from '@/services/sdg/figures.js';
-import { categoryOf, groupLines, reachOf } from '@/services/sdg/headline.js';
+import {
+  categoryOf,
+  coveredCategories,
+  groupLines,
+  reachOf,
+  TOTAL_WORD,
+} from '@/services/sdg/headline.js';
 import type { DecidedRead, RowsByKey } from '@/services/sdg/observations.js';
 import type { Where } from '@/services/sdg/shapes.js';
 import {
   type Area,
   type BreakdownName,
   type Catalog,
-  type CategoriesInUse,
   type CategoryKey,
   type Coverage,
   DIMENSION_IDS,
@@ -47,9 +52,6 @@ export const UNRANKED_REASONS = ['outside_window', 'only_other_categories', 'no_
 
 /** How far before the newest figure a country's latest one may lie when the caller names no year. */
 const DEFAULT_WINDOW_YEARS = 5;
-
-/** The word `where` takes for the overall figure in every dimension, whose own labels all differ. */
-const TOTAL_WORD = 'Total';
 
 /** What the `series` input comes to. */
 export type SeriesPick =
@@ -372,9 +374,7 @@ function openChoice(
 ): CategoryChoice {
   const isElsewhere = rows.size > 0 && decision.noTotalFor.length === 0;
   // The categories beside a `where` that fits other places say nothing of the ones asked for.
-  const inUse: CategoriesInUse = isElsewhere
-    ? new Map(Array.from(coverage.codes, ([dimension, codes]) => [dimension, new Set(codes)]))
-    : choices;
+  const inUse = isElsewhere ? coveredCategories(coverage) : choices;
   const options = DIMENSION_IDS.flatMap((dimension) => {
     const categories = [...(inUse.get(dimension) ?? [])];
     if (categories.length < 2) return [];

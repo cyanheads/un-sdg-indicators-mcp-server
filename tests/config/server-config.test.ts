@@ -10,7 +10,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import {
   readRegistrationConfig,
   type ServerConfig,
-  seedCanvasProvider,
+  seedCanvasDefaults,
 } from '@/config/server-config.js';
 
 const VARIABLES = [
@@ -243,17 +243,33 @@ describe('the early read', () => {
   });
 });
 
+describe('the canvas limits', () => {
+  it.each(UNSET)('are lower than those of the framework when they are %j', (value) => {
+    vi.stubEnv('CANVAS_MAX_CANVASES_PER_TENANT', value);
+    vi.stubEnv('CANVAS_TTL_MS', value);
+    seedCanvasDefaults();
+    expect(parseConfig().canvas).toMatchObject({ maxCanvasesPerTenant: 100, ttlMs: 7_200_000 });
+  });
+
+  it('are those of the operator when there are any', () => {
+    vi.stubEnv('CANVAS_MAX_CANVASES_PER_TENANT', '7');
+    vi.stubEnv('CANVAS_TTL_MS', '90000');
+    seedCanvasDefaults();
+    expect(parseConfig().canvas).toMatchObject({ maxCanvasesPerTenant: 7, ttlMs: 90_000 });
+  });
+});
+
 describe('the canvas provider', () => {
   it.each(UNSET)('becomes duckdb when it is %j', (value) => {
     vi.stubEnv('CANVAS_PROVIDER_TYPE', value);
-    seedCanvasProvider();
+    seedCanvasDefaults();
     expect(process.env.CANVAS_PROVIDER_TYPE).toBe('duckdb');
     expect(parseConfig().canvas.providerType).toBe('duckdb');
   });
 
   it.each(['none', 'duckdb', 'sqlite'])('stays %s when the operator says so', (value) => {
     vi.stubEnv('CANVAS_PROVIDER_TYPE', value);
-    seedCanvasProvider();
+    seedCanvasDefaults();
     expect(process.env.CANVAS_PROVIDER_TYPE).toBe(value);
   });
 });

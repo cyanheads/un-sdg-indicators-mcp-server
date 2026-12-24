@@ -33,7 +33,7 @@ export const dataframeQueryTool = whileStaging(
         .min(1)
         .max(MAX_SQL_CHARS)
         .describe(
-          "One SELECT in DuckDB SQL, with the table and column names that sdg_dataframe_describe gives. Two measures side by side: SELECT a.area, a.year, a.value AS poverty, b.value AS water FROM df_AAAAA_11111 a JOIN df_BBBBB_22222 b USING (m49, year) WHERE a.is_headline AND b.is_headline AND a.area_kind = 'country'.",
+          "One SELECT in DuckDB SQL, with the table and column names that sdg_dataframe_describe gives. Name the columns you need: SELECT * brings them all, some with long source texts. Joins, common table expressions, aggregates, window functions, arithmetic, dates and common text functions run. Lambdas, JSON and struct functions do not. Two measures side by side: SELECT a.area, a.year, a.value AS poverty, b.value AS water FROM df_AAAAA_11111 a JOIN df_BBBBB_22222 b USING (m49, year) WHERE a.is_headline AND b.is_headline AND a.area_kind = 'country'.",
         ),
       limit: countInput(LIMIT),
     }),
@@ -129,8 +129,9 @@ export const dataframeQueryTool = whileStaging(
       {
         reason: 'denied_function',
         code: JsonRpcErrorCode.ValidationError,
-        when: 'The SQL calls a function that reads files, settings or SQL from a text, or that builds a result out of proportion to the tables',
-        recovery: 'Leave out the function the message names and read only the staged tables.',
+        when: 'The SQL calls a function that is not among those that run here, or uses one in a place where it does not run',
+        recovery:
+          'Use aggregates, window functions, arithmetic or common text functions in place of the function the message names.',
         thrownBy: 'service',
       },
       {

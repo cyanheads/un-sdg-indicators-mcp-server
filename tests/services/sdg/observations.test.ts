@@ -761,10 +761,7 @@ describe('rows', () => {
   });
 });
 
-/**
- * Rows by the hundred thousand, which the parser would take seconds to read. The client is the one
- * thing replaced here.
- */
+/** Rows by the hundred thousand, made without the parser. The client is the one thing replaced here. */
 describe('the bound on kept rows', () => {
   /** Serves so many rows of one series for a place. */
   function startCounting(rowsByArea: Readonly<Record<string, number>>) {

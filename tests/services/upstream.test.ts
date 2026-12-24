@@ -19,6 +19,7 @@ import {
 } from '../helpers/fake-host.js';
 
 const URL_UNDER_TEST = 'https://data.example.test/WS/rest/thing';
+const MAX_BODY_BYTES = 1_000;
 
 const OK = { status: 200, body: 'complete' } as const satisfies Reply;
 const asksForPause = (retryAfter?: string): Exclude<Reply, Error | string> => ({
@@ -40,7 +41,11 @@ beforeEach(() => {
   vi.useFakeTimers({ now: new Date('2026-12-23T12:00:00Z') });
   // The middle of the retry's jitter: waits of exactly 1 s and 2 s.
   vi.spyOn(Math, 'random').mockReturnValue(0.5);
-  upstream = createUpstream({ attemptTimeoutMs: 45_000, name: 'UNdata' });
+  upstream = createUpstream({
+    attemptTimeoutMs: 45_000,
+    maxBodyBytes: MAX_BODY_BYTES,
+    name: 'UNdata',
+  });
 });
 
 afterEach(() => {
@@ -286,7 +291,11 @@ describe('429', () => {
 
   it('does not hold requests to another host', async () => {
     host = installHost([asksForPause('20'), OK]);
-    const other = createUpstream({ attemptTimeoutMs: 20_000, name: 'Metadata' });
+    const other = createUpstream({
+      attemptTimeoutMs: 20_000,
+      maxBodyBytes: MAX_BODY_BYTES,
+      name: 'Metadata',
+    });
     try {
       ask();
       await settle();
@@ -364,6 +373,52 @@ describe('a refusal', () => {
     const outcome = ask();
     await pass(10_000);
     expect(outcome.error).toMatchObject({ data: { reason: 'upstream_unavailable' } });
+  });
+});
+
+describe('a redirect away from the host', () => {
+  it.each([
+    ['to another host', 'https://elsewhere.example.test/WS/rest/thing'],
+    ['to another port', 'https://data.example.test:8443/WS/rest/thing'],
+    ['to a connection without encryption', 'http://data.example.test/WS/rest/thing'],
+  ])('%s is not read, and not tried again', async (_, location) => {
+    host = installHost([{ status: 302, headers: { Location: location } }, OK]);
+    const outcome = ask();
+    await pass(10_000);
+    expect(host.requests).toHaveLength(2);
+    expect(outcome.error).toMatchObject(UNAVAILABLE);
+    expect(visibleText(outcome.error)).not.toContain('example.test');
+  });
+});
+
+describe('the size of a body', () => {
+  const askForLength = () => ask(createCaller(), { parse: (body) => String(body.length) });
+
+  it('may reach the limit of the host', async () => {
+    host = installHost([{ status: 200, body: 'x'.repeat(MAX_BODY_BYTES) }]);
+    const outcome = askForLength();
+    await settle();
+    expect(outcome.value).toBe('1000');
+  });
+
+  it('past the limit ends the request, which is not tried again', async () => {
+    host = installHost([{ status: 200, body: `${'x'.repeat(MAX_BODY_BYTES)}x` }]);
+    const outcome = askForLength();
+    await pass(10_000);
+    expect(host.requests).toHaveLength(1);
+    expect(outcome.error).toMatchObject(UNAVAILABLE);
+  });
+
+  it('is counted in bytes, and letters of several bytes come out whole', async () => {
+    host = installHost([{ status: 200, body: '\u{FEFF}Côte d\u{2019}Ivoire' }]);
+    const outcome = ask(createCaller(), { parse: (body) => body });
+    await settle();
+    expect(outcome.value).toBe('Côte d\u{2019}Ivoire');
+    host.restore();
+    host = installHost([{ status: 200, body: 'é'.repeat(501) }]);
+    const refused = askForLength();
+    await pass(10_000);
+    expect(refused.error).toMatchObject(UNAVAILABLE);
   });
 });
 
@@ -498,7 +553,11 @@ describe('time', () => {
 
   it('counts an attempt from its start, not from its place in the queue', async () => {
     upstream.dispose();
-    upstream = createUpstream({ attemptTimeoutMs: 5_000, name: 'UNdata' });
+    upstream = createUpstream({
+      attemptTimeoutMs: 5_000,
+      maxBodyBytes: MAX_BODY_BYTES,
+      name: 'UNdata',
+    });
     const slow: Reply = { ...OK, delayMs: 4_000 };
     host = installHost([slow, slow, slow]);
     ask();

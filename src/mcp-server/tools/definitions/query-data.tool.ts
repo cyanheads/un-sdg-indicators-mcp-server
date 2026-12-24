@@ -7,14 +7,14 @@
 import { tool, z } from '@cyanheads/mcp-ts-core';
 import { CanvasIdSchema } from '@cyanheads/mcp-ts-core/canvas';
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
-import { escapeMarkdownInline, markdownLink } from '@cyanheads/mcp-ts-core/utils';
+import { escapeMarkdownInline } from '@cyanheads/mcp-ts-core/utils';
 import { readRegistrationConfig } from '@/config/server-config.js';
 import { createCallBudget } from '@/services/call-budget.js';
 import { getCanvasStore } from '@/services/canvas/canvas-store.js';
 import { findArea } from '@/services/sdg/areas.js';
 import { describeEmptySeries, getCatalogService } from '@/services/sdg/catalog.js';
-import { notesOf, toFigure, unitOf } from '@/services/sdg/figures.js';
-import { findIndicator } from '@/services/sdg/framework.js';
+import { notesOf, toFigure, unitFields } from '@/services/sdg/figures.js';
+import { describeTargets, findIndicator, findTarget } from '@/services/sdg/framework.js';
 import { changeBetween, comparabilityOf } from '@/services/sdg/headline.js';
 import { getObservationService } from '@/services/sdg/observations.js';
 import {
@@ -35,7 +35,6 @@ import {
   type Catalog,
   DIMENSION_IDS,
   DIMENSION_NAMES,
-  type DimensionId,
   type Labels,
   type SeriesInfo,
 } from '@/services/sdg/types.js';
@@ -78,7 +77,11 @@ import {
   renderComparability,
   renderEmptySeries,
   renderFigureTable,
+  renderPdfLinks,
+  renderSeriesName,
   renderTexts,
+  renderTitle,
+  renderUnitFacts,
 } from '../render.js';
 
 const LIMIT: CountSpec = {
@@ -152,16 +155,19 @@ const lineSchema = z
     series: z.string().describe('Series code.'),
     m49: z.string().describe('M49 code of the place.'),
     breakdown: breakdownSchema.describe('Categories of the line. Empty for the overall figure.'),
+    years_covered: z
+      .object(reachShape)
+      .describe('First and last year with a value, within the years asked for.'),
     years_without_value: z
       .array(z.number().int())
       .describe(
-        'Years with no published value, from start_year or the first value to end_year or the last value. Not zero, only unpublished.',
+        'Years with no published value, from start_year or the first value to end_year or the last value. Not zero, only unpublished. Without end_year it says nothing of the years after the last value.',
       ),
     change: z
       .object(changeShape)
       .optional()
       .describe(
-        'From the first to the last value. Absent for a single value, when either is a published bound, and when the two differ in unit or base period.',
+        'From the first to the last value. Absent for a single value, when either is a published bound, when the two differ in unit or base period, and when they are codes that the title explains, such as 1 for yes.',
       ),
     comparability: z
       .array(z.object(comparabilityShape).describe('One difference or break.'))
@@ -219,27 +225,22 @@ function toSeries(
   answers: readonly PairAnswer[],
   labels: Labels,
 ): SeriesEntry {
-  const units = new Set<string>();
-  const basePeriods = new Set<string>();
-  const noTotalFor = new Set<DimensionId>();
-  let updated = '';
-  for (const answer of answers) {
-    if (answer.kind === 'gap' || answer.series.info.code !== info.code) continue;
-    for (const dimension of answer.decision.noTotalFor) noTotalFor.add(dimension);
-    for (const row of answer.lines.flatMap(({ figures }) => figures)) {
-      units.add(unitOf(row, labels));
-      if (row.basePeriod !== undefined) basePeriods.add(row.basePeriod);
-      if (row.updated > updated) updated = row.updated;
-    }
-  }
+  const own = answers.flatMap((answer) =>
+    answer.kind === 'figures' && answer.series.info.code === info.code ? [answer] : [],
+  );
+  const rows = own.flatMap(({ lines }) => lines.flatMap(({ figures }) => figures));
+  const noTotalFor = new Set(own.flatMap(({ decision }) => decision.noTotalFor));
+  const updated = rows
+    .map((row) => row.updated)
+    .sort()
+    .at(-1);
   return {
     code: info.code,
     title: info.title,
     indicator,
-    ...(units.size > 0 && { unit: [...units].join('; ') }),
-    ...(basePeriods.size > 0 && { base_period: [...basePeriods].join('; ') }),
+    ...unitFields(rows, labels),
     no_total_for: DIMENSION_IDS.filter((id) => noTotalFor.has(id)).map((id) => DIMENSION_NAMES[id]),
-    ...(updated !== '' && { updated }),
+    ...(updated ? { updated } : {}),
     metadata_urls: indicator === null ? [] : [...(findIndicator(indicator)?.metadataUrls ?? [])],
   };
 }
@@ -265,7 +266,7 @@ function toRows(
 
 function toLine(line: AnswerLine, { end, start }: YearWindow, catalog: Catalog): LineEntry {
   const { area, breakdown, figures, first, last, series, window } = line;
-  const change = changeBetween(first, last, catalog.labels);
+  const change = changeBetween(first, last, catalog.labels, series.info.title);
   const years = new Set(figures.map(({ year }) => year));
   // No year outside the source's own span can have a value, and the ends asked for may be any number.
   const from = Math.max(start ?? first.year, catalog.years.first);
@@ -274,6 +275,7 @@ function toLine(line: AnswerLine, { end, start }: YearWindow, catalog: Catalog):
     series: series.info.code,
     m49: area.m49,
     breakdown,
+    years_covered: { first_year: first.year, last_year: last.year },
     years_without_value: Array.from(
       { length: Math.max(0, to - from + 1) },
       (_, index) => from + index,
@@ -405,7 +407,7 @@ const outputSchema = z.object({
     ),
   resolved_areas: z
     .array(z.object(resolvedAreaShape).describe('One place.'))
-    .describe('Places listed under another name than the one sent.'),
+    .describe('Places sent as a code or under another name, with the name the source uses.'),
   unresolved_areas: z
     .array(z.object(unresolvedAreaShape).describe('One input.'))
     .describe('Places that could not be settled. Nothing was read for them.'),
@@ -563,7 +565,7 @@ export const queryDataTool = tool('sdg_query_data', {
           {
             reason: 'canvas_capacity_exhausted',
             code: JsonRpcErrorCode.RateLimited,
-            when: 'The server holds as many canvases as it allows, or the canvas has no room for the table',
+            when: 'The server holds as many canvases or staged rows as it allows, or the canvas has no room for the table',
             retryable: true,
             recovery:
               'Pass a canvas_id you already hold, or send the call without stage and page through rows with offset.',
@@ -608,12 +610,21 @@ export const queryDataTool = tool('sdg_query_data', {
 
     const catalog = await getCatalogService().get(call);
     const plan = planSeries(input.series, catalog, areas.length);
+    const targets = describeTargets(plan.unknown);
     if (plan.read.length + plan.empty.length + plan.choices.length === 0) {
+      const others = plan.unknown.filter((entry) => !findTarget(entry));
       throw ctx.fail(
         'unknown_series',
         plan.unknown.length === 0
           ? 'series has only blank entries.'
-          : `The source lists no series or indicator ${plan.unknown.map((entry) => `"${entry}"`).join(', ')}.`,
+          : [
+              ...targets,
+              ...(others.length > 0
+                ? [
+                    `The source lists no series or indicator ${others.map((entry) => `"${entry}"`).join(', ')}.`,
+                  ]
+                : []),
+            ].join(' '),
       );
     }
     const asked = {
@@ -625,7 +636,7 @@ export const queryDataTool = tool('sdg_query_data', {
     const left = [...plan.overPairs, ...plan.overSeries];
 
     if (plan.choices.length > 0) {
-      notify([choiceNotice(plan), emptySeriesNotice(asked.series_without_data)]);
+      notify([choiceNotice(plan), ...targets, emptySeriesNotice(asked.series_without_data)]);
       return {
         ...asked,
         outcome: 'choose_series' as const,
@@ -692,6 +703,7 @@ export const queryDataTool = tool('sdg_query_data', {
           isStaged: staged !== undefined,
         }),
       deferralNotice(plan, deferred, areas.length),
+      ...targets,
       ...unknownTexts,
       rows.length === 0 ? nothingFoundNotice(answers, { end, start }) : undefined,
       comparisonNotice(answers, catalog.labels),
@@ -753,7 +765,7 @@ export const queryDataTool = tool('sdg_query_data', {
         Map.groupBy(options, ({ indicator }) => indicator),
         ([indicator, group]) =>
           `### Series of indicator ${escapeMarkdownInline(indicator)} to pick from\n\n${group
-            .map(({ code, title }) => `- **${escapeMarkdownInline(code)}** ${renderTitle(title)}`)
+            .map((option) => `- ${renderSeriesName(option)}`)
             .join('\n')}`,
       ),
       ...Array.from(codes, (code) =>
@@ -793,9 +805,6 @@ export const queryDataTool = tool('sdg_query_data', {
   },
 });
 
-const renderTitle = (title: string | null): string =>
-  title === null ? '(no title published)' : escapeMarkdownInline(title);
-
 /** `entry` holds the facts on the series. The rows and lines name it by its code alone. */
 function renderSeries(
   code: string,
@@ -805,16 +814,11 @@ function renderSeries(
 ): string {
   const facts = entry && [
     `Indicator: ${entry.indicator === null ? 'none' : escapeMarkdownInline(entry.indicator)}`,
-    ...(entry.unit === undefined ? [] : [`unit: ${escapeMarkdownInline(entry.unit)}`]),
-    ...(entry.base_period === undefined
-      ? []
-      : [`base period: ${escapeMarkdownInline(entry.base_period)}`]),
+    ...renderUnitFacts(entry),
     ...(entry.no_total_for.length > 0 ? [`no total for: ${entry.no_total_for.join(', ')}`] : []),
     ...(entry.updated === undefined ? [] : [`updated: ${escapeMarkdownInline(entry.updated)}`]),
     ...(entry.metadata_urls.length > 0
-      ? [
-          `definition: ${entry.metadata_urls.map((url) => markdownLink(url.slice(url.lastIndexOf('/') + 1), url)).join(', ')}`,
-        ]
+      ? [`definition: ${renderPdfLinks(entry.metadata_urls)}`]
       : []),
   ];
   return [
@@ -861,20 +865,19 @@ function renderLine({
   change,
   comparability,
   m49,
+  years_covered: { first_year, last_year },
   years_without_value,
 }: LineEntry): string {
   const place = escapeMarkdownInline(`${findArea(m49)?.name ?? 'Place'} (M49 ${m49})`);
   const facts = [
     `**${place}**, ${renderBreakdown(breakdown) || 'overall'}`,
     ...(change ? [`change: ${renderChange(change)}`] : []),
+    `values from ${first_year === last_year ? `${first_year} only` : `${first_year} to ${last_year}`}`,
     `years without a value: ${renderYears(years_without_value)}`,
   ];
-  return [
-    `- ${facts.join(' · ')}`,
-    ...(comparability.length > 0
-      ? [renderComparability(comparability).replace(/^/gm, '    ')]
-      : []),
-  ].join('\n');
+  const line = `- ${facts.join(' · ')}`;
+  if (comparability.length === 0) return line;
+  return `${line}. What changed behind the figures:\n${renderComparability(comparability).replace(/^/gm, '    ')}`;
 }
 
 /** "2001, 2003 to 2007": a run of three years or more by its ends. */
