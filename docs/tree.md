@@ -1,6 +1,6 @@
 # un-sdg-indicators-mcp-server - Directory Structure
 
-Generated on: 2026-12-24 10:51:23
+Generated on: 2026-12-24 20:14:51
 
 ```text
 un-sdg-indicators-mcp-server/
@@ -165,12 +165,15 @@ un-sdg-indicators-mcp-server/
 │   │       ├── area-profile-notices.ts
 │   │       ├── area-profile-selection.ts
 │   │       ├── area-profile-series.ts
+│   │       ├── category-list.ts
 │   │       ├── describe-indicator-notices.ts
 │   │       ├── describe-indicator-reads.ts
+│   │       ├── group-membership.ts
 │   │       ├── limit-clamp.ts
 │   │       ├── query-data-notices.ts
 │   │       ├── query-data-selection.ts
 │   │       ├── query-data-staging.ts
+│   │       ├── rank-countries-entries.ts
 │   │       ├── rank-countries-notices.ts
 │   │       ├── rank-countries-selection.ts
 │   │       ├── render.ts
@@ -178,6 +181,7 @@ un-sdg-indicators-mcp-server/
 │   ├── services/
 │   │   ├── canvas/
 │   │   │   ├── canvas-store.ts
+│   │   │   ├── m49-regions.ts
 │   │   │   ├── sql-functions.ts
 │   │   │   ├── sql-guard.ts
 │   │   │   └── sql-size.ts
@@ -188,6 +192,8 @@ un-sdg-indicators-mcp-server/
 │   │   │   ├── areas.ts
 │   │   │   ├── catalog.ts
 │   │   │   ├── closest.ts
+│   │   │   ├── daily-amount.ts
+│   │   │   ├── english.ts
 │   │   │   ├── figures.ts
 │   │   │   ├── fold.ts
 │   │   │   ├── framework.ts
@@ -197,7 +203,8 @@ un-sdg-indicators-mcp-server/
 │   │   │   ├── sdmx-parse.ts
 │   │   │   ├── search-index.ts
 │   │   │   ├── shapes.ts
-│   │   │   └── types.ts
+│   │   │   ├── types.ts
+│   │   │   └── where.ts
 │   │   ├── call-budget.ts
 │   │   ├── shared-load.ts
 │   │   ├── upstream-error.ts
@@ -232,6 +239,7 @@ un-sdg-indicators-mcp-server/
 │   │   │   ├── README.md
 │   │   │   ├── report-disasters.xml
 │   │   │   ├── report-electronic-waste.xml
+│   │   │   ├── report-gender-budget.xml
 │   │   │   ├── report-internet.xml
 │   │   │   ├── report-judiciary.xml
 │   │   │   ├── report-macroeconomy.xml
@@ -239,6 +247,8 @@ un-sdg-indicators-mcp-server/
 │   │   │   ├── report-poverty.xml
 │   │   │   ├── report-public-service.xml
 │   │   │   ├── report-slums.xml
+│   │   │   ├── report-statistical-plans.xml
+│   │   │   ├── report-tariffs.xml
 │   │   │   ├── report-unemployment.xml
 │   │   │   ├── report-working-poverty.xml
 │   │   │   └── table-spans.html.txt
@@ -247,8 +257,16 @@ un-sdg-indicators-mcp-server/
 │   │   │   ├── README.md
 │   │   │   ├── report-agricultural-area.xml
 │   │   │   ├── report-medicines-coverage.xml
+│   │   │   ├── report-safe-water.xml
+│   │   │   └── series-codes.xml
+│   │   ├── figures/
+│   │   │   ├── category-codes.xml
+│   │   │   ├── coverage-series.xml
+│   │   │   ├── figures.csv
+│   │   │   ├── README.md
 │   │   │   └── series-codes.xml
 │   │   ├── ranking/
+│   │   │   ├── change.csv
 │   │   │   ├── place-codes.xml
 │   │   │   └── README.md
 │   │   ├── search/
@@ -283,8 +301,10 @@ un-sdg-indicators-mcp-server/
 │   │   ├── fake-sources.ts
 │   │   ├── fixtures.ts
 │   │   ├── listed-series.ts
+│   │   ├── named-categories.ts
 │   │   ├── offline-fetch.preload.ts
 │   │   ├── query-answers.ts
+│   │   ├── rank-answers.ts
 │   │   ├── reference-sources.ts
 │   │   ├── search-catalog.ts
 │   │   ├── staged-rows.ts
@@ -308,11 +328,14 @@ un-sdg-indicators-mcp-server/
 │   │       │   ├── query-data-selection.tool.test.ts
 │   │       │   ├── query-data-staging.tool.test.ts
 │   │       │   ├── query-data.tool.test.ts
+│   │       │   ├── rank-countries-change.tool.test.ts
 │   │       │   ├── rank-countries.tool.test.ts
 │   │       │   └── search-indicators.tool.test.ts
 │   │       ├── area-inputs.test.ts
 │   │       ├── area-profile-notices.test.ts
 │   │       ├── area-profile-selection.test.ts
+│   │       ├── category-list.test.ts
+│   │       ├── group-membership.test.ts
 │   │       ├── limit-clamp.test.ts
 │   │       ├── render.test.ts
 │   │       └── staging-gate.test.ts
@@ -330,6 +353,8 @@ un-sdg-indicators-mcp-server/
 │       ├── sdg/
 │       │   ├── areas.test.ts
 │       │   ├── catalog.test.ts
+│       │   ├── closest.test.ts
+│       │   ├── daily-amount.test.ts
 │       │   ├── figures.test.ts
 │       │   ├── fold.test.ts
 │       │   ├── framework.test.ts
@@ -338,7 +363,8 @@ un-sdg-indicators-mcp-server/
 │       │   ├── observations.test.ts
 │       │   ├── sdmx-client.test.ts
 │       │   ├── sdmx-parse.test.ts
-│       │   └── search-index.test.ts
+│       │   ├── search-index.test.ts
+│       │   └── where.test.ts
 │       ├── call-budget.test.ts
 │       ├── shared-load.test.ts
 │       ├── upstream.test.ts
