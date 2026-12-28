@@ -6,14 +6,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { unknownCategoryText as queryText } from '@/mcp-server/tools/query-data-notices.js';
-import {
-  unknownCategoryText as rankText,
-  withoutTotal,
-} from '@/mcp-server/tools/rank-countries-notices.js';
+import { unknownCategoryText as rankText } from '@/mcp-server/tools/rank-countries-notices.js';
 import type { UnmatchedCategory } from '@/services/sdg/where.js';
-import { readLabels } from '../../helpers/fixtures.js';
-
-const LABELS = readLabels();
 
 const SENTENCES = [
   [
@@ -44,7 +38,7 @@ describe.each(SENTENCES)('a miss in %s', (_, textOf, leadIn, notSplit) => {
     value: string,
     available: readonly string[],
   ): string => {
-    const text = textOf({ available, name, value });
+    const text = textOf({ available, hasTotal: false, name, value });
     const start = `${name} "${value}" ${leadIn}`;
     expect(text.slice(0, start.length)).toBe(start);
     expect(text.at(-1)).toBe('.');
@@ -52,7 +46,7 @@ describe.each(SENTENCES)('a miss in %s', (_, textOf, leadIn, notSplit) => {
   };
 
   it('says so when there is no category at all', () => {
-    expect(textOf({ available: [], name: 'place', value: 'Atlantis' })).toBe(
+    expect(textOf({ available: [], hasTotal: false, name: 'place', value: 'Atlantis' })).toBe(
       `place "Atlantis" ${notSplit}place.`,
     );
   });
@@ -112,12 +106,16 @@ describe.each(SENTENCES)('a miss in %s', (_, textOf, leadIn, notSplit) => {
       expect(listFor('age', value, ages)).toBe(listed(ages));
     },
   );
-});
 
-describe('the total', () => {
-  it('is no category to offer in a ranking', () => {
-    const available = ['Both sexes or no breakdown by sex', 'Female', 'Male'];
-    const miss = { available, name: 'sex', value: 'other' } as const;
-    expect(withoutTotal(miss, LABELS)).toEqual({ ...miss, available: ['Female', 'Male'] });
+  it('offers the total beside the nearest labels without losing a match', () => {
+    const miss = {
+      available: citiesUpTo(26),
+      hasTotal: true,
+      name: 'place',
+      value: 'Atlantis',
+    } as const;
+    expect(textOf(miss)).toBe(
+      `place "Atlantis" ${leadIn}${listed(citiesUpTo(25))}; "Total"; and 1 more.`,
+    );
   });
 });

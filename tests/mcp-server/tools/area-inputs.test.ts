@@ -289,19 +289,15 @@ describe('the countries of a group', () => {
 describe('the list input', () => {
   const schema = areaListInput('Places to compare.');
 
-  it('takes 250 places and no more, or as many as the tool says', () => {
-    const takes = (list: typeof schema, length: number) =>
-      list.safeParse(Array.from({ length }, String)).success;
-    expect([250, 251].map((length) => takes(schema, length))).toEqual([true, false]);
-    const short = areaListInput('Places to check.', 50);
-    expect([50, 51].map((length) => takes(short, length))).toEqual([true, false]);
-    expect(short.description).toContain('at most 50;');
+  it('takes 500 places and no more', () => {
+    const takes = (length: number) => schema.safeParse(Array.from({ length }, String)).success;
+    expect([50, 51, 250, 251, 500, 501].map(takes)).toEqual([true, true, true, true, true, false]);
   });
 
   it('may be left out, and says what it is for and where to find a name', () => {
     expect(schema.safeParse(undefined).success).toBe(true);
     expect(schema.description).toMatch(/^Places to compare\. /);
-    expect(schema.description).toContain('at most 250;');
+    expect(schema.description).toContain('at most 500;');
     expect(schema.description).toContain('sdg_list_reference with topic areas');
   });
 });

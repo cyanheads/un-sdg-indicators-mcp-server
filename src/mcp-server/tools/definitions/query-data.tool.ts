@@ -40,6 +40,7 @@ import {
   type SeriesInfo,
 } from '@/services/sdg/types.js';
 import { areaListInput, resolveAreaSelection } from '../area-inputs.js';
+import { expiredNotice, missingLinksNotice } from '../catalog-notices.js';
 import { membershipOfFigures } from '../group-membership.js';
 import { type CountSpec, countInput, serveCount } from '../limit-clamp.js';
 import {
@@ -47,6 +48,7 @@ import {
   comparisonNotice,
   deferralNotice,
   emptySeriesNotice,
+  gapCoverageNotice,
   gapNotice,
   nothingFoundNotice,
   stagingNotice,
@@ -57,8 +59,11 @@ import {
   type AnswerLine,
   type AskedSeries,
   answerPairs,
+  availableBreakdowns,
+  type Gap,
   MAX_PAIRS,
   MAX_SERIES,
+  MAX_SERIES_INPUTS,
   MAX_SERIES_PER_NUMBER,
   MISSING_REASONS,
   type PairAnswer,
@@ -88,12 +93,12 @@ import {
 } from '../render.js';
 
 /** The most exact years one call names. */
-const MAX_YEARS = 50;
+const MAX_YEARS = 200;
 
 const LIMIT: CountSpec = {
   cap: 5000,
   defaultValue: 100,
-  description: 'Rows to return.',
+  description: 'Rows to return. Also limits the entries of missing and the alternatives per entry.',
   name: 'limit',
 };
 
@@ -167,7 +172,7 @@ const lineSchema = z
     years_without_value: z
       .array(z.number().int())
       .describe(
-        'Years with no published value. Not zero, only unpublished. With years, those of them. Otherwise from start_year or the first value to end_year or the last value, so that without end_year it says nothing of the years after the last value.',
+        'Years with no published value. Not zero, only unpublished. With years, every requested year without a figure. Otherwise only within the catalogue, from start_year or the first value to end_year or the last value. The notice names any excluded years.',
       ),
     change: z
       .object(changeShape)
@@ -189,10 +194,15 @@ const missingSchema = z
     series: z.string().describe('Series code.'),
     area: z.string().describe('Name of the place as the source writes it.'),
     m49: z.string().describe('M49 code of the place.'),
+    breakdown: breakdownSchema
+      .optional()
+      .describe(
+        'The line without a figure when others have one. Empty for the overall line. Absent when the whole series and place lack a figure.',
+      ),
     reason: z
       .enum(MISSING_REASONS)
       .describe(
-        'no_data: nothing is published for this place. no_value_in_years: nothing in the years asked for. no_headline_row: only categories, with no overall figure. no_such_category: nothing for the categories in where.',
+        'no_data: nothing is published for this place or the indicated line. no_value_in_years: nothing in the years asked for. no_headline_row: only categories, with no overall figure. no_such_category: nothing for the categories in where.',
       ),
     years_available: z
       .object(reachShape)
@@ -209,14 +219,21 @@ const missingSchema = z
       )
       .optional()
       .describe(
-        'What does have figures for this place. For no_headline_row, every combination of categories; for no_such_category, the categories of the dimensions named in where.',
+        'First combinations with figures for this place, up to limit. For no_headline_row, all dimensions. For no_such_category, only the dimensions named in where.',
+      ),
+    available_breakdowns_total: z
+      .number()
+      .int()
+      .optional()
+      .describe(
+        'Distinct combinations before applying limit. Present with available_breakdowns. For a shortened list, follow notice to look up full combinations.',
       ),
     source_note: z
       .string()
       .optional()
       .describe("The source's own words on the missing figure, when it gives any."),
   })
-  .describe('One series without a figure for one place.');
+  .describe('One series or line without a figure for one place.');
 type MissingEntry = z.infer<typeof missingSchema>;
 
 /** Unit, base period and dates as the rows of the whole answer have them, not only those of the page. */
@@ -292,26 +309,22 @@ function yearsToCheck(
   return Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => from + index);
 }
 
-function toMissing(answer: PairAnswer): MissingEntry[] {
-  if (answer.kind === 'figures') return [];
-  const { area, series } = answer;
-  const { available, reason, sourceNote, years } = answer.gap;
-  return [
-    {
-      series: series.info.code,
-      area: area.name,
-      m49: area.m49,
-      reason,
-      ...(years && { years_available: years }),
-      ...(available && {
-        available_breakdowns: available.map(({ breakdown, lastYear }) => ({
-          breakdown,
-          last_year: lastYear,
-        })),
-      }),
-      ...(sourceNote !== undefined && { source_note: sourceNote }),
-    },
-  ];
+function toMissing(
+  { area, series, gap }: Pick<PairAnswer, 'area' | 'series'> & { gap: Gap },
+  labels: Labels,
+  limit: number,
+): MissingEntry {
+  const { available, breakdown, reason, sourceNote, years } = gap;
+  return {
+    series: series.info.code,
+    area: area.name,
+    m49: area.m49,
+    reason,
+    ...(breakdown && { breakdown }),
+    ...(years && { years_available: years }),
+    ...(available && availableBreakdowns(available, labels, limit)),
+    ...(sourceNote !== undefined && { source_note: sourceNote }),
+  };
 }
 
 /** Names the series of the page, or on a page without rows every one the answer speaks of. */
@@ -327,9 +340,9 @@ const inputSchema = z.object({
   series: z
     .array(z.string())
     .min(1)
-    .max(MAX_SERIES)
+    .max(MAX_SERIES_INPUTS)
     .describe(
-      `Series codes such as SH_STA_MORT, or indicator numbers such as 3.1.1, as sdg_search_indicators returns them. A number stands for all its published series; with more than ${MAX_SERIES_PER_NUMBER} of them the answer is the list to pick from. One call reads at most ${MAX_SERIES} series and ${MAX_PAIRS} combinations of series and place, and lists the rest in deferred_series.`,
+      `Up to ${MAX_SERIES_INPUTS} series codes such as SH_STA_MORT or indicator numbers such as 3.1.1, as sdg_search_indicators returns them. A number stands for all its published series; with more than ${MAX_SERIES_PER_NUMBER} of them the answer is the list to pick from. One call reads at most ${MAX_SERIES} series and ${MAX_PAIRS} combinations of series and place, and lists the rest in deferred_series.`,
     ),
   areas: areaListInput(
     'Countries, regions or groups, each for its own published figure. Send this, members_of or both.',
@@ -344,12 +357,16 @@ const inputSchema = z.object({
     .number()
     .int()
     .optional()
-    .describe('First year wanted, such as 2015. Left out: from the first figure there is.'),
+    .describe(
+      'First year wanted, such as 2015. Left out: from the first figure there is. Gap checks start no earlier than the catalogue.',
+    ),
   end_year: z
     .number()
     .int()
     .optional()
-    .describe('Last year wanted, such as 2023. Left out: up to the newest figure there is.'),
+    .describe(
+      'Last year wanted, such as 2023. Left out: up to the newest figure there is. Gap checks stop at the end of the catalogue.',
+    ),
   years: z
     .array(z.number().int())
     .max(MAX_YEARS)
@@ -412,7 +429,9 @@ const outputSchema = z.object({
     .describe('Comments the source attaches to rows on this page. Numbered afresh on each page.'),
   missing: z
     .array(missingSchema)
-    .describe('Series and places without a figure, each once. Paged by the same limit and offset.'),
+    .describe(
+      'Series and places without a figure, or individual lines with only placeholders beside lines with figures. Paged by the same limit and offset.',
+    ),
   missing_total: z.number().int().describe('Entries of missing, on all pages.'),
   series_without_data: z
     .array(z.object(emptySeriesShape).describe('One series.'))
@@ -462,7 +481,9 @@ const outputSchema = z.object({
       row_count: z.number().int().describe('Rows in the table: every selected row, on all pages.'),
       expires_at: z
         .string()
-        .describe('When the canvas expires, as ISO 8601. Using the canvas moves this later.'),
+        .describe(
+          'Scheduled expiry in ISO 8601. Using the canvas can extend it up to its lifetime limit. An unauthenticated HTTP server at capacity can reclaim an idle canvas sooner.',
+        ),
     })
     .optional()
     .describe('The SQL table. Only with stage, and absent when there is no figure to stage.'),
@@ -646,7 +667,16 @@ export const queryDataTool = tool('sdg_query_data', {
           ? 'canvas_id was ignored, because it applies only with stage set to true.'
           : undefined;
       const notice = joinNotices(
-        [...texts, ignored, limit.notice].map((text) => text && escapeMarkdownInline(text)),
+        [
+          ...texts,
+          expiredNotice(catalog),
+          missingLinksNotice(
+            catalog,
+            plan.empty.flatMap((info) => info.indicators),
+          ),
+          ignored,
+          limit.notice,
+        ].map((text) => text && escapeMarkdownInline(text)),
       );
       if (notice) ctx.enrich.notice(notice);
     };
@@ -738,8 +768,18 @@ export const queryDataTool = tool('sdg_query_data', {
     }
 
     const rows = rowsOf(answers);
-    const missing = answers.flatMap(toMissing);
+    const missing = answers.flatMap((answer) => {
+      const gaps = answer.kind === 'figures' ? answer.gaps : [answer.gap];
+      return gaps.map((gap) => ({ area: answer.area, series: answer.series, gap }));
+    });
     const nextOffset = offset + limit.value;
+    const missingPage = missing
+      .slice(offset, nextOffset)
+      .map((entry) => toMissing(entry, catalog.labels, limit.value));
+    const shortened = missingPage.some(
+      ({ available_breakdowns_total }) =>
+        available_breakdowns_total !== undefined && available_breakdowns_total > limit.value,
+    );
     const count = Math.max(rows.length, missing.length);
     const page = rows.slice(offset, nextOffset);
     const staged =
@@ -756,17 +796,19 @@ export const queryDataTool = tool('sdg_query_data', {
     notify([
       store &&
         stagingNotice({
-          hasMorePages: nextOffset < rows.length,
+          hasMorePages: nextOffset < count,
           isPartial: deferred.length + left.length > 0,
           isStaged: staged !== undefined,
         }),
       deferralNotice(plan, deferred, areas.length),
       ...targets,
       ...unknownTexts,
-      rows.length === 0 ? nothingFoundNotice(answers, years) : undefined,
+      rows.length === 0
+        ? nothingFoundNotice(answers, years)
+        : gapCoverageNotice(years, catalog.years),
       comparisonNotice(answers, catalog.labels),
-      unsplitNotice(answers, breakdown),
-      gapNotice(answers),
+      unsplitNotice(answers, breakdown, input.where),
+      gapNotice(answers, shortened),
       emptySeriesNotice(asked.series_without_data),
       series.length > 0 ? membershipOfFigures(places.group) : undefined,
       count > 0 && offset >= count
@@ -787,7 +829,7 @@ export const queryDataTool = tool('sdg_query_data', {
         : page
             .filter(({ line, observation }) => observation === line.first)
             .map(({ line }) => toLine(line, years, catalog)),
-      missing: missing.slice(offset, nextOffset),
+      missing: missingPage,
       missing_total: missing.length,
       options: [],
       series: series.map((one) => toSeries(one, answers, catalog.labels)),
@@ -962,11 +1004,14 @@ function renderMissing(entries: readonly MissingEntry[]): string {
   const places = entries.map((entry) => {
     const { available_breakdowns, source_note, years_available } = entry;
     const details = [
+      ...(entry.breakdown ? [`line: ${renderBreakdown(entry.breakdown) || 'overall'}`] : []),
       ...(years_available
         ? [`first value ${years_available.first_year}, last value ${years_available.last_year}`]
         : []),
       ...(source_note === undefined ? [] : [`source: ${escapeMarkdownInline(source_note)}`]),
-      ...(available_breakdowns ? ['figures there are:'] : []),
+      ...(available_breakdowns
+        ? [`breakdowns: ${available_breakdowns.length} of ${entry.available_breakdowns_total}`]
+        : []),
     ];
     const place = escapeMarkdownInline(`${entry.area} (M49 ${entry.m49})`);
     return { details, place, splits: available_breakdowns ?? [] };

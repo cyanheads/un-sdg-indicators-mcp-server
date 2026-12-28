@@ -57,6 +57,7 @@ import {
   TOTAL,
 } from '@/services/sdg/types.js';
 import { areaListInput, resolveAreaNames } from '../area-inputs.js';
+import { expiredNotice, missingLinksNotice } from '../catalog-notices.js';
 import {
   emptySeriesNotice,
   missingSectionNotice,
@@ -431,8 +432,7 @@ export const describeIndicatorTool = tool('sdg_describe_indicator', {
         'An indicator number such as 6.1.1, for all its published series, or a series code such as SH_H2O_SAFE, for that series alone.',
       ),
     areas: areaListInput(
-      'Places to check: for each, whether a series has figures, for which years and in which categories. Left out: no place is checked.',
-      MAX_PLACES,
+      `Check the years and categories of the first ${MAX_PLACES} distinct places found. Send deferred_areas next for the rest. Left out: no place is checked.`,
     ),
     sections: z
       .array(z.enum(SECTION_NAMES))
@@ -492,6 +492,12 @@ export const describeIndicatorTool = tool('sdg_describe_indicator', {
     unresolved_areas: z
       .array(z.object(unresolvedAreaShape).describe('One input.'))
       .describe('Places that could not be settled. Nothing was read for them.'),
+    deferred_areas: z
+      .array(z.string().describe('M49 code.'))
+      .optional()
+      .describe(
+        'Places beyond the first batch, in request order. Send as areas for the same series page.',
+      ),
     total_series: z.number().int().describe('Entries of series, on all pages.'),
     next_offset: z.number().int().optional().describe('Present while more series remain.'),
     citation: z.string().describe('How to cite what is on this page.'),
@@ -543,7 +549,7 @@ export const describeIndicatorTool = tool('sdg_describe_indicator', {
   async handler(input, ctx) {
     const { id, include, offset } = input;
     if (id.trim() === '') throw ctx.fail('unknown_id', 'id is blank.');
-    const { areas, resolved_areas, unresolved_areas } = resolveAreaNames(input.areas);
+    const { areas: resolved, resolved_areas, unresolved_areas } = resolveAreaNames(input.areas);
     const limit = serveCount(input.limit, LIMIT);
     if (limit.notice) ctx.enrich({ applied_limit: limit.value });
 
@@ -563,6 +569,8 @@ export const describeIndicatorTool = tool('sdg_describe_indicator', {
     }
     const { indicator, series, unpublished } = subject;
     const page = series.slice(offset, offset + limit.value);
+    const areas = resolved.slice(0, MAX_PLACES);
+    const deferred = page.some(isPublished) ? resolved.slice(MAX_PLACES).map(({ m49 }) => m49) : [];
     const { definitions, figures, places, unread } = await readPage(page, areas, call);
 
     const row = indicator === null ? undefined : findIndicator(indicator);
@@ -594,16 +602,23 @@ export const describeIndicatorTool = tool('sdg_describe_indicator', {
       };
     });
 
+    const missing = missingLinksNotice(catalog, indicator ? [indicator] : []);
     const notice = joinNotices(
       [
+        expiredNotice(catalog),
+        missing,
         emptySeriesNotice(
           page
             .filter((info) => !isPublished(info))
             .map((info) => describeEmptySeries(catalog, info)),
+          Boolean(missing),
         ),
         reportScopeNotice(definitions),
         unreadDefinitionNotice(definitions, hasPdf),
         unreadFiguresNotice(unread),
+        deferred.length > 0
+          ? `One call checks up to ${MAX_PLACES} places. Send deferred_areas as areas with the same limit and offset to check the rest.`
+          : undefined,
         severalReportsNotice(definitions),
         missingSectionNotice(definitions, wanted),
         omittedImagesNotice(definitions, wanted, hasPdf),
@@ -634,6 +649,7 @@ export const describeIndicatorTool = tool('sdg_describe_indicator', {
       })),
       resolved_areas,
       unresolved_areas,
+      ...(deferred.length > 0 && { deferred_areas: deferred }),
       total_series: series.length,
       ...(page.length > 0 && nextOffset < series.length && { next_offset: nextOffset }),
       citation: citationOf(
@@ -682,6 +698,9 @@ export const describeIndicatorTool = tool('sdg_describe_indicator', {
           ]
         : []),
       renderAreaResolution(result.resolved_areas, result.unresolved_areas),
+      ...(result.deferred_areas
+        ? [`Deferred places (M49): ${escapeMarkdownInline(result.deferred_areas.join(', '))}`]
+        : []),
       `Cite as: ${escapeMarkdownInline(result.citation)}`,
     ];
     return [{ type: 'text', text: parts.filter((part) => part !== '').join('\n\n') }];

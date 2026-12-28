@@ -126,6 +126,40 @@ describe('an indicator that is found', () => {
   const hosts = shareTools([]);
   beforeAll(() => listMoreSeries(hosts.sources));
 
+  it('refuses punctuation and empty folds before lookup', async () => {
+    for (const query of [
+      '!!!',
+      '—',
+      '?!',
+      '\u0301',
+      'ʼ',
+      ...[500, 1001].map((size) => `${'!'.repeat(size)}water`),
+    ]) {
+      const error = await refuse({ query });
+      expect(error.reason).toBe('empty_query');
+      expect(error.text).toContain('word or code');
+      expect(error.recovery).toContain('omit query');
+    }
+    expect(hosts.sources.news()).toEqual([]);
+    const cut = await search({ query: `${'! '.repeat(249)}water` });
+    expect(cut.data.total).toBe(0);
+    expect(cut.notice).toContain('500 characters');
+  });
+
+  it('discloses both limits alongside a past-end notice', async () => {
+    const words = Array.from({ length: 40 }, (_, i) => `zzq${i}`).join(' ');
+    const query = `${`water ${words}`.padEnd(500)}SECRET_SUFFIX`;
+    const answer = await search({ query, offset: 5000 });
+    for (const surface of [answer.notice, answer.text]) {
+      expect(surface).toContain('500 characters');
+      expect(surface).toContain('40 distinct terms');
+      expect(surface).toContain('zzq39');
+      expect(surface).toContain('past the last');
+      expect(surface).not.toContain('SECRET');
+    }
+    expect(answer.data.unmatched_words).not.toContain('zzq39');
+  });
+
   it('has its number, titles, series and official definition', async () => {
     const answer = await search({ query: '6.1.1' });
     expect(answer.data).toEqual({
@@ -405,15 +439,12 @@ describe('a query', () => {
     expect(readMarkdown(answer.notice)).toBe('Did you mean "malaria deaths"?');
   });
 
-  it.each(['how many of the', '?!', '2030'])(
-    'without a subject, "%s", asks for one',
-    async (query) => {
-      const answer = await search({ query });
-      expect(answer.data).toMatchObject({ indicators: [], total: 0, unmatched_words: [] });
-      expect(answer.notice).toMatch(/no word to search for.*topic goals/);
-      expect(answer.notice).not.toContain('does not use these words');
-    },
-  );
+  it.each(['how many of the', '2030'])('without a subject, "%s", asks for one', async (query) => {
+    const answer = await search({ query });
+    expect(answer.data).toMatchObject({ indicators: [], total: 0, unmatched_words: [] });
+    expect(answer.notice).toMatch(/no word to search for.*topic goals/);
+    expect(answer.notice).not.toContain('does not use these words');
+  });
 
   it('with an unknown code shows it as it was typed', async () => {
     const answer = await search({ query: 'zz_not_*real*' });

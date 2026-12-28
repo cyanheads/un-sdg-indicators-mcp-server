@@ -109,6 +109,7 @@ function surfacesOf({ data, text }: QueryAnswer): { data: Surface; text: Surface
         // The lists are compared entry by entry, which finds more and takes less time.
         ...missingFrom(text, {
           ...data,
+          notice: data.notice && readMarkdown(data.notice),
           lines: [],
           missing: [],
           missing_total: null,
@@ -217,6 +218,10 @@ const readGap = (gap: Data['missing'][number]): Record<string, unknown> => ({
   place: `${gap.area} (M49 ${gap.m49})`,
   reason: gap.reason,
   series: gap.series,
+  ...(gap.available_breakdowns && {
+    counts: `breakdowns: ${gap.available_breakdowns.length} of ${gap.available_breakdowns_total}`,
+  }),
+  ...(gap.breakdown && { line: labelOf(gap.breakdown) }),
   ...(gap.source_note !== undefined && { note: oneLine(gap.source_note) }),
   ...(gap.years_available && {
     years: `first value ${gap.years_available.first_year}, last value ${gap.years_available.last_year}`,
@@ -241,11 +246,15 @@ function shownGaps(section: string): Record<string, unknown>[] {
     } else if (line.startsWith('    - ')) {
       const [place = '', ...facts] = line.slice(6).split(' · ');
       const note = facts.find((fact) => fact.startsWith('source: '));
+      const split = facts.find((fact) => fact.startsWith('line: '));
+      const counts = facts.find((fact) => fact.startsWith('breakdowns: '));
       const years = facts.find((fact) => fact.startsWith('first value '));
       gaps.push({
         breakdowns: [],
         place,
         ...group,
+        ...(counts !== undefined && { counts }),
+        ...(split !== undefined && { line: split.slice('line: '.length) }),
         ...(note !== undefined && { note: oneLine(note.slice('source: '.length)) }),
         ...(years !== undefined && { years }),
       });

@@ -106,6 +106,83 @@ describe('another name of a category in where', () => {
   });
 });
 
+describe('a missing city beside a match', () => {
+  const series = 'SP_TRN_PUBL';
+  const input = {
+    areas: ['Mexico', 'Colombia', 'Kenya', 'Canada'],
+    latest_only: true,
+    series: [series],
+    where: { place: 'Nairobi' },
+  };
+  shareTools([
+    ...manyCities(2300),
+    writeFigure({ area: '484', series }),
+    writeFigure({ area: '484', series, dims: { SEX: 'F' }, year: 2022 }),
+    writeFigure({ area: '484', series, dims: { CUST_BREAKDOWN: 'C01' }, place: 'Aguascalientes' }),
+    writeFigure({ area: '484', series, dims: { CUST_BREAKDOWN: 'C02' }, place: 'Monterrey' }),
+    writeFigure({ area: '404', series, dims: { CUST_BREAKDOWN: 'C01' }, place: 'Nairobi' }),
+  ]);
+
+  it('counts distinct places and keeps their latest year across the other dimensions', async () => {
+    const result = await ask(input);
+    expect(result.data.total).toBe(1);
+    expect(result.data.missing_total).toBe(3);
+    expect(result.data.missing[0]?.available_breakdowns).toEqual([
+      { breakdown: {}, last_year: 2022 },
+      { breakdown: { place: 'Aguascalientes' }, last_year: 2020 },
+      { breakdown: { place: 'Monterrey' }, last_year: 2020 },
+    ]);
+    expect(result.data.missing[2]).not.toHaveProperty('available_breakdowns');
+  });
+
+  it('limits each preview independently, even at the default size', async () => {
+    const usual = await ask(input);
+    expect(usual.data.missing[1]?.available_breakdowns).toHaveLength(100);
+    expect(usual.text).toContain('100 of 2300');
+    const two = await ask({ ...input, limit: 2 });
+    expect(two.data.missing.map((gap) => gap.available_breakdowns?.length)).toEqual([2, 2]);
+    expect(two.data.missing.map((gap) => gap.available_breakdowns_total)).toEqual([3, 2300]);
+    expect(two.notice.match(/sdg_query_data/g)).toHaveLength(1);
+    expect(two.data.next_offset).toBe(2);
+    const complete = await ask({ ...input, limit: 2300 });
+    expect(complete.data.missing[1]?.available_breakdowns).toHaveLength(2300);
+    expect(complete.notice).not.toContain('sdg_query_data');
+  });
+
+  it('uses the outer offset only to choose entries, and gives one fresh lookup on visible cuts', async () => {
+    const first = await ask({ ...input, limit: 1 });
+    expect(only(first.data.missing)).toMatchObject({
+      available_breakdowns: [{ breakdown: {}, last_year: 2022 }],
+      available_breakdowns_total: 3,
+      reason: 'no_such_category',
+    });
+    expect(first.data).toMatchObject({ total: 1, missing_total: 3, next_offset: 1 });
+    expect(first.text).toContain('1 of 3');
+    const next = await ask({ ...input, limit: 1, offset: 1 });
+    expect(next.data.rows).toEqual([]);
+    expect(only(next.data.missing).available_breakdowns).toEqual([
+      { breakdown: { place: 'Region_City 1' }, last_year: 2020 },
+    ]);
+    for (const term of [
+      'sdg_query_data',
+      'areas',
+      'breakdown',
+      'latest_only',
+      'where',
+      'offset 0',
+      'next_offset',
+    ]) {
+      expect(next.notice).toContain(term);
+    }
+    for (const offset of [2, 3]) {
+      const last = await ask({ ...input, limit: 1, offset });
+      expect(last.data.missing[0]?.available_breakdowns_total).toBeUndefined();
+      expect(last.notice).not.toContain('sdg_query_data');
+      expect(last.data).not.toHaveProperty('next_offset');
+    }
+  });
+});
+
 describe('where', () => {
   shareTools(PUBLISHED);
 
@@ -192,6 +269,8 @@ describe('where', () => {
   it.each([
     ['blank entries', { age: ' ', sex: '' }],
     ['the word Total', { sex: 'total' }],
+    ['both sexes', { sex: 'both sexes' }],
+    ['both', { sex: 'both' }],
     ['the code of the total', { sex: '_T' }],
     ['the label of the total', { sex: 'Both sexes or no breakdown by sex' }],
   ])('leaves the overall figure for %s', async (_, where) => {
@@ -230,6 +309,7 @@ describe('where', () => {
       {
         area: 'Kenya',
         available_breakdowns: [{ breakdown: {}, last_year: 2022 }],
+        available_breakdowns_total: 1,
         m49: '404',
         reason: 'no_such_category',
         series: 'SI_POV_NAHC',
@@ -248,6 +328,7 @@ describe('where', () => {
     expect(only(answer.data.missing)).toEqual({
       area: 'Naoero',
       available_breakdowns: [{ breakdown: {}, last_year: 2024 }],
+      available_breakdowns_total: 1,
       m49: '520',
       reason: 'no_such_category',
       series: 'SH_DYN_MORT',
@@ -289,13 +370,23 @@ describe('where', () => {
     expect(refusal).toMatchObject({
       code: JsonRpcErrorCode.ValidationError,
       message:
-        'sex "other" fits no category of the figures read for these places. They have: "Female"; "Male".',
+        'sex "other" fits no category of the figures read for these places. They have: "Female"; "Male"; "Total".',
       reason: 'unknown_breakdown',
       recovery:
         'Use one of the categories listed in the message, or call sdg_describe_indicator with include all_categories for all of them. For place, name the country in its areas too.',
     });
     expect(refusal.text).toContain('"Female"; "Male"');
     expect(refusal.text).toContain('Use one of the categories listed in the message');
+  });
+
+  it('offers only a total in use for the requested places', async () => {
+    const child = { areas: ['Kenya'], series: ['SH_DYN_MORT'] };
+    const miss = await refuse({ ...child, where: { sex: 'all' } });
+    expect(miss.reason).toBe('unknown_breakdown');
+    expect(miss.message).toContain('"Total"');
+    expect(miss.text).toContain(miss.message);
+    const age = await refuse({ ...child, where: { age: 'both' } });
+    expect(age.message).not.toContain('"Total"');
   });
 
   it('that fits nothing names every entry at fault, and only those', async () => {
@@ -307,7 +398,7 @@ describe('where', () => {
     expect(message).toMatch(/sex "girls" [^.]*split by sex\./);
     expect(message).toMatch(/location "rural" [^.]*split by location\./);
     expect(message).not.toMatch(/\bage\b/);
-    // The message lists no category, so the hint sends nobody to look for one there.
+    expect(message).toContain('Only "Total" applies.');
     expect(recovery).toBe(
       'Leave out of where what the figures are not split by. sdg_describe_indicator with the series and areas shows the dimensions and categories each place has.',
     );

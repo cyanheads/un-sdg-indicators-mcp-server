@@ -38,6 +38,7 @@ const VERSION = 'version';
 const STRUCTURE = 'structure 1.26';
 const COVERAGE = `coverage ${EVERYTHING}`;
 const REPORT = 'report ER_UNCLOS_IMPLE26';
+const SECOND_REPORT = 'report ER_UNCLOS_RATACC26';
 const WHOLE_LOAD = [VERSION, STRUCTURE, COVERAGE, REPORT];
 
 const DOWN: Reply = { body: 'Service Unavailable', status: 503 };
@@ -344,6 +345,112 @@ describe('a series', () => {
 });
 
 describe('a published series that the code list leaves out', () => {
+  it('keeps known links on failed reports but uses the new UNdata coverage', async () => {
+    const previous = await loadExpired();
+    publish('ER_MRN_MARIN');
+    disturb({ report: 'hang' });
+    const next = await resultOf(get(), 10 * SECOND);
+    expect(next.series.get('ER_MRN_MARIN')?.state).toBe('published');
+    expect(seriesOfIndicator(next, '14.c.1')).toEqual(seriesOfIndicator(previous, '14.c.1'));
+    expect(next.unreadReports).toEqual([]);
+  });
+
+  it('shares retries for unread links only, without extending coverage or changing the old copy', async () => {
+    disturb({ report: 'hang' });
+    const copy = await resultOf(get(), 10 * SECOND);
+    sources.news();
+    await vi.advanceTimersByTimeAsync(10 * MINUTE - 1);
+    expect(await resultOf(get())).toBe(copy);
+    expect(sources.news()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    const { afterMs } = await endOf(get(), 10 * SECOND);
+    expect(afterMs).toBe(10_000);
+    // The first report consumed the entire time allowance, so the other code goes first.
+    expect(sources.news()).toEqual([SECOND_REPORT]);
+    disturb({ report: { delayMs: SECOND } });
+    await vi.advanceTimersByTimeAsync(10 * MINUTE);
+    const leaving = createCaller();
+    const left = watch(services.catalog.get(leaving.call));
+    const remaining = watch(Promise.all([get(), get()]));
+    await vi.advanceTimersByTimeAsync(1);
+    const reason = new Error('Left the retry.');
+    leaving.cancel(reason);
+    await vi.advanceTimersByTimeAsync(SECOND);
+    expect(left.error).toBe(reason);
+    expect(sources.news()).toEqual([REPORT]);
+    const repaired = await resultOf(get());
+    expect(remaining.value?.[0]).toBe(repaired);
+    expect(remaining.value?.[1]).toBe(repaired);
+    expect(repaired.loadedAt).toBe(copy.loadedAt);
+    expect(copy.unreadReports).toEqual(['ER_UNCLOS_RATACC26', 'ER_UNCLOS_IMPLE26']);
+    expect(copy.series.get('ER_UNCLOS_IMPLE26')?.title).toBeNull();
+    expect(repaired.unreadReports).toEqual([]);
+    for (const code of copy.unreadReports) {
+      expect(repaired.series.get(code)?.indicators).toEqual(['14.c.1']);
+    }
+    await vi.advanceTimersByTimeAsync(copy.loadedAt + DAY - Date.now());
+    expect((await resultOf(get())).loadedAt).toBe(Date.now());
+    expect(sources.news()).toEqual([VERSION, STRUCTURE, COVERAGE]);
+  });
+
+  it('repairs missing links even while the full refresh is paused', async () => {
+    disturb({ report: 'hang' });
+    const copy = await resultOf(get(), 10 * SECOND);
+    await vi.advanceTimersByTimeAsync(DAY);
+    disturb({ version: LONG_PAUSE });
+    sources.news();
+    const repaired = await resultOf(get());
+    expect(sources.news()).toEqual([VERSION, SECOND_REPORT, REPORT]);
+    expect(repaired.loadedAt).toBe(copy.loadedAt);
+    expect(repaired.series.get('ER_UNCLOS_IMPLE26')?.indicators).toEqual(['14.c.1']);
+    expect(await resultOf(get())).toBe(repaired);
+  });
+
+  it('never lets a late retry put a removed series back into a new catalogue', async () => {
+    disturb({ report: 'hang' });
+    await resultOf(get(), 10 * SECOND);
+    await vi.advanceTimersByTimeAsync(DAY - SECOND);
+    disturb({ report: { delayMs: 2 * SECOND } });
+    const retry = watch(get());
+    await vi.advanceTimersByTimeAsync(SECOND);
+    sources.version = '1.27';
+    sources.coverage = sources.coverage.replace(
+      /<common:Value>ER_UNCLOS_\w+26<\/common:Value>/g,
+      '',
+    );
+    const newer = await resultOf(get());
+    expect(newer.version).toBe('1.27');
+    await vi.advanceTimersByTimeAsync(4 * SECOND);
+    expect(retry.value).toBe(newer);
+    expect(await resultOf(get())).toBe(newer);
+    expect(newer.series.has('ER_UNCLOS_IMPLE26')).toBe(false);
+  });
+
+  it('cancels an abandoned metadata repair and tries again on the next call', async () => {
+    disturb({ report: 'hang' });
+    await resultOf(get(), 10 * SECOND);
+    await vi.advanceTimersByTimeAsync(10 * MINUTE);
+    const caller = createCaller();
+    const cancelled = watch(services.catalog.get(caller.call));
+    await vi.advanceTimersByTimeAsync(SECOND);
+    const reason = new Error('Leave the metadata load.');
+    caller.cancel(reason);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(cancelled.error).toBe(reason);
+    expect(sources.asked.at(-1)?.signal.aborted).toBe(true);
+    disturb({});
+    expect((await resultOf(get())).unreadReports).toEqual([]);
+  });
+  it('does not keep an obsolete link when a successful report has no entry', async () => {
+    await loadExpired();
+    sources.reports = {};
+    const copy = await resultOf(get());
+    expect(copy.series.get('ER_UNCLOS_IMPLE26')?.indicators).toEqual([]);
+    sources.news();
+    await vi.advanceTimersByTimeAsync(10 * MINUTE);
+    expect(await resultOf(get())).toBe(copy);
+    expect(sources.news()).toEqual([]);
+  });
   it('takes title and indicator from its report, which serves every series it names', async () => {
     const { series } = await resultOf(get());
     expect(series.get('ER_UNCLOS_IMPLE26')).toEqual({
@@ -426,6 +533,9 @@ describe('a published series that the code list leaves out', () => {
       for (const code of ['SH_DYN_MORT', 'SH_STA_MORT']) {
         expect(series.get(code)).toMatchObject({ indicators: [], state: 'published', title: null });
       }
+      await vi.advanceTimersByTimeAsync(10 * MINUTE);
+      expect((await resultOf(get())).unreadReports).toEqual([]);
+      expect(sources.news()).toEqual(['report SH_DYN_MORT', 'report SH_STA_MORT']);
     });
 
     it('holds up the catalogue for ten seconds, all reports together', async () => {
@@ -440,6 +550,15 @@ describe('a published series that the code list leaves out', () => {
 });
 
 describe('a copy', () => {
+  it('distinguishes fresh and expired short-budget reads even after a replacement', async () => {
+    const copy = await resultOf(get());
+    await vi.advanceTimersByTimeAsync(DAY - 1);
+    expect(services.catalog.isExpired(await resultOf(get(1)))).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(services.catalog.isExpired(await resultOf(get(1)))).toBe(true);
+    expect(services.catalog.isExpired(await resultOf(get()))).toBe(false);
+    expect(services.catalog.isExpired(copy)).toBe(true);
+  });
   it('serves every call for 24 hours, without a request', async () => {
     const copy = await resultOf(get());
     sources.news();

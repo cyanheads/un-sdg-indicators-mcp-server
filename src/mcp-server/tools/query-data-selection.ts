@@ -5,7 +5,7 @@
  * - `planSeries` settles the `series` input before anything is read.
  * - `answerPairs` gives one answer per series and place: the lines that were asked for, or why there are
  *   none. No pair is left out, so whatever is counted from the answers adds up.
- * - Nothing here is cut to a page. `rowsOf` lists every selected row in the order of the answer.
+ * - `rowsOf` lists every selected row. Alternative categories are computed only for gaps on the page.
  *
  * @module mcp-server/tools/query-data-selection
  */
@@ -25,7 +25,6 @@ import type { RowsByKey } from '@/services/sdg/observations.js';
 import type { Breakdown, Reach, Where } from '@/services/sdg/shapes.js';
 import {
   type Area,
-  type BreakdownName,
   type Catalog,
   type Decision,
   DIMENSION_IDS,
@@ -36,10 +35,12 @@ import {
   type SeriesInfo,
   TOTAL,
 } from '@/services/sdg/types.js';
-import { type PinResult, resolvePins } from '@/services/sdg/where.js';
+import { type PinResult, resolvePins, type UnmatchedCategory } from '@/services/sdg/where.js';
 
 /** The most published series one indicator number stands for before the caller has to choose. */
 export const MAX_SERIES_PER_NUMBER = 8;
+/** An expanded list of deferred codes must fit back into the input. */
+export const MAX_SERIES_INPUTS = 1_000;
 /** The most series one call reads. */
 export const MAX_SERIES = 20;
 /** The most combinations of series and place one call reads. */
@@ -164,15 +165,17 @@ export const MISSING_REASONS = [
   'no_such_category',
 ] as const;
 
-/** A combination of categories that does have figures. */
-export interface AvailableBreakdown {
-  readonly breakdown: Breakdown;
-  readonly lastYear: number;
+/** The rows and dimensions from which to list alternatives for a visible gap. */
+interface Alternatives {
+  readonly dimensions: readonly DimensionId[];
+  readonly rows: readonly Observation[];
 }
 
 /** What is known where there is nothing to return. */
 export interface Gap {
-  readonly available?: readonly AvailableBreakdown[];
+  readonly available?: Alternatives;
+  /** Present for one line beside others with figures, empty for the overall line. */
+  readonly breakdown?: Breakdown;
   readonly reason: (typeof MISSING_REASONS)[number];
   readonly sourceNote?: string;
   readonly years?: Reach;
@@ -183,25 +186,18 @@ export type PairAnswer = { readonly area: Area; readonly series: AskedSeries } &
   | {
       readonly kind: 'figures';
       readonly decision: Decision;
+      readonly gaps: readonly Gap[];
       /** The overall one first. At least one, each with at least one figure. */
       readonly lines: readonly AnswerLine[];
     }
   | { readonly kind: 'gap'; readonly gap: Gap }
 );
 
-/** An entry of `where` that fits no category of any series read, in the places asked for. */
-export interface UnknownCategory {
-  /** The categories there are, over all series, without the total. */
-  readonly available: readonly string[];
-  readonly name: BreakdownName;
-  readonly value: string;
-}
-
 /** Every answer of a call. */
 export interface PairAnswers {
   /** One per series read and place, by series, then place, both in the order asked. */
   readonly answers: readonly PairAnswer[];
-  readonly unknownCategories: readonly UnknownCategory[];
+  readonly unknownCategories: readonly UnmatchedCategory[];
 }
 
 /** `read` holds the rows by series, then place, as `readPairs` returns them. */
@@ -224,18 +220,18 @@ export function answerPairs(
       return answerPair({ area, series }, rows, pins, request);
     });
   });
-  return { answers, unknownCategories: unknownCategoriesOf(pinResults, labels) };
+  return { answers, unknownCategories: unknownCategoriesOf(pinResults) };
 }
 
-function unknownCategoriesOf(results: readonly PinResult[], labels: Labels): UnknownCategory[] {
+function unknownCategoriesOf(results: readonly PinResult[]): UnmatchedCategory[] {
   return DIMENSION_IDS.flatMap((dimension) => {
     const name = DIMENSION_NAMES[dimension];
     const misses = results.flatMap(({ unmatched }) => unmatched.filter((one) => one.name === name));
     const [miss] = misses;
     if (!miss || misses.length < results.length) return [];
     const available = new Set(misses.flatMap((one) => one.available));
-    available.delete(categoryLabel(dimension, TOTAL, labels));
-    return [{ available: [...available], name, value: miss.value }];
+    const hasTotal = misses.some((one) => one.hasTotal);
+    return [{ available: [...available], hasTotal, name, value: miss.value }];
   });
 }
 
@@ -263,7 +259,7 @@ function answerPair(
   if (pinned.length === 0) {
     const named = DIMENSION_IDS.filter((id) => where?.[DIMENSION_NAMES[id]]?.trim());
     return gap({
-      available: availableBreakdowns(published, named, labels),
+      available: { rows: published, dimensions: named },
       reason: 'no_such_category',
     });
   }
@@ -271,12 +267,13 @@ function answerPair(
   const { rows: selected, ...decision } = selectRows(rows, { open, pins });
   if (!selected.some(hasValue)) {
     return gap({
-      available: availableBreakdowns(pinned, DIMENSION_IDS, labels),
+      available: { rows: pinned, dimensions: DIMENSION_IDS },
       reason: 'no_headline_row',
     });
   }
 
   const headline = [...(open.size === 0 ? decision : selectRows(rows, { pins })).used];
+  const gaps: Gap[] = [];
   const lines = groupLines(selected)
     .toSorted((a, b) => compareCategories(a.categories, b.categories, labels))
     .flatMap(({ categories, rows: line }): AnswerLine[] => {
@@ -284,13 +281,25 @@ function answerPair(
       const figures = years.kind === 'span' && years.latestOnly ? values.slice(-1) : values;
       const [first] = figures;
       const last = figures.at(-1);
-      if (!first || !last) return [];
+      if (!first || !last) {
+        // Only the source can establish an unpublished cell. No row means no such claim.
+        const placeholders = line.filter(isAskedFor);
+        if (placeholders.length > 0) {
+          const reach = reachOf(line);
+          gaps.push({
+            breakdown: breakdownOf(categories, labels),
+            ...(reach ? { reason: 'no_value_in_years', years: reach } : { reason: 'no_data' }),
+            ...sourceNoteOf(placeholders),
+          });
+        }
+        return [];
+      }
       const breakdown = breakdownOf(categories, labels);
       const isHeadline = headline.every(([id, category]) => categories.get(id) === category);
       const span = line.slice(line.indexOf(first), line.indexOf(last) + 1);
       return [{ ...pair, breakdown, categories, figures, first, isHeadline, last, span }];
     });
-  if (lines.length > 0) return { ...pair, decision, kind: 'figures', lines };
+  if (lines.length > 0) return { ...pair, decision, gaps, kind: 'figures', lines };
 
   const reach = reachOf(selected);
   return gap({
@@ -300,12 +309,12 @@ function answerPair(
   });
 }
 
-/** The combinations in these dimensions, with the last year of each. For rows that have a value. */
-function availableBreakdowns(
-  rows: readonly Observation[],
-  dimensions: readonly DimensionId[],
+/** Count the distinct combinations before taking the first ones in category order. */
+export function availableBreakdowns(
+  { rows, dimensions }: Alternatives,
   labels: Labels,
-): AvailableBreakdown[] {
+  limit: number,
+) {
   const found = new Map<string, { categories: Line['categories']; lastYear: number }>();
   for (const row of rows) {
     const categories = dimensions.map((id) => [id, categoryOf(row, id)] as const);
@@ -314,9 +323,14 @@ function availableBreakdowns(
     if (known) known.lastYear = Math.max(known.lastYear, row.year);
     else found.set(key, { categories: new Map(categories), lastYear: row.year });
   }
-  return [...found.values()]
+  const available_breakdowns = [...found.values()]
     .sort((a, b) => compareCategories(a.categories, b.categories, labels))
-    .map(({ categories, lastYear }) => ({ breakdown: breakdownOf(categories, labels), lastYear }));
+    .slice(0, limit)
+    .map(({ categories, lastYear }) => ({
+      breakdown: breakdownOf(categories, labels),
+      last_year: lastYear,
+    }));
+  return { available_breakdowns, available_breakdowns_total: found.size };
 }
 
 /** The same order for every place, which the order of the source's rows is not. A total comes before its parts. */

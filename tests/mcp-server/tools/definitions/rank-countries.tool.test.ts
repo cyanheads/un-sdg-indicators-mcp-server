@@ -629,10 +629,103 @@ describe('a measure that has categories only', () => {
   });
 });
 
+describe('a place with only unpublished city figures', () => {
+  const series = 'SP_TRN_PUBL';
+  listPlaces(
+    shareTools([
+      writeFigure({
+        area: '170',
+        series,
+        dims: { CUST_BREAKDOWN: 'C01' },
+        place: 'Antioquia_Medellín',
+        value: 'NaN',
+      }),
+      writeFigure({ area: '12', series, dims: { CUST_BREAKDOWN: 'C02' }, place: 'Adrar' }),
+    ]),
+  );
+
+  it('suggests checking the figures without promising a usable category', async () => {
+    const answer = await rank({ series, areas: ['Colombia'] });
+    expect(answer.data).toMatchObject({ outcome: 'category_needed', options_total: 0 });
+    expect(answer.notice).toContain('sdg_query_data');
+    expect(answer.text).not.toContain('options');
+  });
+});
+
+describe('a measure with no categories to offer from coverage', () => {
+  const series = 'SP_TRN_PUBL';
+  listPlaces(
+    shareTools([
+      writeFigure({ area: '484', series }),
+      writeFigure({
+        area: '170',
+        series,
+        dims: { CUST_BREAKDOWN: 'C01' },
+        place: 'Antioquia_Medellín',
+        value: 98.9,
+      }),
+      writeFigure({ area: '12', series, dims: { CUST_BREAKDOWN: 'C01' }, place: 'Adrar' }),
+    ]),
+  );
+
+  it.each([
+    { areas: ['Colombia'] },
+    { members_of: 'Northern Africa' },
+    { areas: ['Colombia'], members_of: 'Northern Africa' },
+  ])('looks up place labels for %j', async (places) => {
+    const answer = await rank({ series, ...places });
+    expect(answer.data).toMatchObject({
+      outcome: 'category_needed',
+      options: [],
+      options_total: 0,
+    });
+    expect(answer.text).not.toContain('options');
+    for (const part of [
+      'sdg_query_data',
+      series,
+      'areas',
+      'members_of',
+      'breakdown',
+      'latest_only',
+      'next_offset',
+      'where.place',
+    ]) {
+      expect(answer.notice).toContain(part);
+    }
+  });
+
+  it('ranks the country by the label from the query', async () => {
+    const result = await rank({ series, members_of: 'Northern Africa', where: { place: 'Adrar' } });
+    expect(orderOf(result)).toEqual([[1, 'Algeria', 1]]);
+  });
+});
+
 describe('a measure whose overall figure the places asked for lack', () => {
   listPlaces(shareTools(PUBLISHED));
 
   const TRANSIT = 'SP_TRN_PUBL';
+
+  it('keeps an exhausted page distinct from an empty menu', async () => {
+    const result = await rank({ areas: ['Kenya'], series: TRANSIT, offset: 2 });
+    expect(result.data).toMatchObject({ options: [], options_total: 2 });
+    expect(result.notice).toContain('options has the categories');
+    expect(result.notice).toContain('past the end');
+  });
+
+  it('accepts both as the sex total and offers it on a miss', async () => {
+    const input = { areas: ['Kenya'], series: 'SH_DYN_MORT' };
+    for (const sex of ['both', 'both sexes', 'Total']) {
+      expect(orderOf(await rank({ ...input, where: { sex } }))).toEqual([
+        [1, 'Kenya', 38.84781015],
+      ]);
+    }
+    const miss = await refuse({ ...input, where: { sex: 'all' } });
+    expect(miss.reason).toBe('unknown_breakdown');
+    expect(miss.message).toContain('"Total"');
+    expect(miss.text).toContain(miss.message);
+    const age = await refuse({ ...input, where: { age: 'both' } });
+    expect(age.message).not.toContain('"Total"');
+  });
 
   it('is never ranked by a city', async () => {
     // Malaysia and Mexico have national figures. The others have cities, Andorra and Nauru one each.
@@ -1415,8 +1508,9 @@ describe('a call that cannot be answered', () => {
     const none = await refuse({ series: HUNGER, where: { place: 'Nairobi' } });
     expect(none).toMatchObject({
       ...UNKNOWN_BREAKDOWN,
-      message: 'place "Nairobi" fits nothing, because SN_ITK_DEFC is not split by place.',
-      // The message lists no category, so the hint sends nobody to look for one there.
+      message:
+        'place "Nairobi" fits nothing, because SN_ITK_DEFC is not split by place. Only "Total" applies.',
+      // There is no split to choose from, so keep the advice to leave it out.
       recovery:
         'Leave out of where what the series is not split by. sdg_describe_indicator with the series shows the dimensions and categories it has.',
     });
@@ -1427,7 +1521,7 @@ describe('a call that cannot be answered', () => {
     ['offset', { offset: -1 }],
     ['order', { order: 'best' }],
     ['year', { year: 2020.5 }],
-    ['areas', { areas: Array.from({ length: 251 }, () => 'Kenya') }],
+    ['areas', { areas: Array.from({ length: 501 }, () => 'Kenya') }],
     ['gender', { where: { gender: 'female' } }],
     // Kenya alone would have rank 1 of 1, and Africa is not ranked itself.
     ['country', { country: 'Kenya' }],
@@ -1441,6 +1535,13 @@ describe('a call that cannot be answered', () => {
 
 describe('the pages', () => {
   shareTools(PUBLISHED);
+
+  it.each([250, 500])('ranks the last of %i names before paging', async (length) => {
+    const areas = [...Array<string>(length - 1).fill('Kenya'), 'Madagascar'];
+    const result = await rank({ areas, limit: 1, series: HUNGER, year: 2022 });
+    expect(result.data.total_ranked).toBe(2);
+    expect(orderOf(result)).toEqual([[1, 'Madagascar', 39.2]]);
+  });
 
   it('walk both lists of places together until the longer one ends', async () => {
     const pages = await walk({ limit: 100, series: HUNGER });

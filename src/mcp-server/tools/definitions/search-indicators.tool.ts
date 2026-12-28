@@ -25,8 +25,10 @@ import {
   type SearchResult,
 } from '@/services/sdg/search-index.js';
 import { type Catalog, SERIES_STATES, type SeriesInfo } from '@/services/sdg/types.js';
+import { expiredNotice, missingLinksNotice } from '../catalog-notices.js';
 import { type CountSpec, countInput, serveCount } from '../limit-clamp.js';
 import { joinNotices, renderPdfLinks, renderSeriesName } from '../render.js';
+import { cutNotice, lacksSubject, SEARCH_LIMITS } from '../search-input.js';
 
 const LIMIT: CountSpec = {
   cap: 251,
@@ -81,7 +83,7 @@ export const searchIndicatorsTool = tool('sdg_search_indicators', {
       .string()
       .optional()
       .describe(
-        'A subject in plain English words such as clean water, an indicator, target or goal number, or a series code. Leave it out to list indicators in order.',
+        `A subject in plain English words such as clean water, an indicator, target or goal number, or a series code. ${SEARCH_LIMITS} Leave it out to list indicators in order.`,
       ),
     goal: z
       .number()
@@ -125,6 +127,12 @@ export const searchIndicatorsTool = tool('sdg_search_indicators', {
   },
   errors: [
     {
+      reason: 'empty_query',
+      code: JsonRpcErrorCode.ValidationError,
+      when: 'query contains no word or code',
+      recovery: 'Supply a word or code, or omit query to browse indicators.',
+    },
+    {
       reason: 'unknown_target',
       code: JsonRpcErrorCode.NotFound,
       when: 'target is not the number of a target',
@@ -161,6 +169,7 @@ export const searchIndicatorsTool = tool('sdg_search_indicators', {
   async handler(input, ctx) {
     const { goal, offset } = input;
     const query = input.query?.trim() ?? '';
+    if (lacksSubject(query)) throw ctx.fail('empty_query');
     const wantedTarget = input.target?.trim() ?? '';
     const target = findTarget(wantedTarget);
     if (wantedTarget !== '' && !target) {
@@ -197,8 +206,16 @@ export const searchIndicatorsTool = tool('sdg_search_indicators', {
     );
     const page = inScope.slice(offset, offset + limit.value);
     const unpublished = search?.unpublished ?? [];
+    const expired = expiredNotice(catalog);
+    const missing = missingLinksNotice(
+      catalog,
+      page.map(({ row }) => row.indicator),
+    );
 
     notify([
+      cutNotice(search?.cut),
+      expired && escapeMarkdownInline(expired),
+      missing && escapeMarkdownInline(missing),
       search && missNotice(search.form),
       search?.form.kind === 'series' && hits.length === 0 && unpublished.length === 0
         ? `The source publishes figures for ${escapeMarkdownInline(search.form.value)}, but it could not be read which indicator the series belongs to. sdg_query_data takes the code as it is.`
@@ -360,7 +377,9 @@ function unpublishedNotice(
         indicator === null
           ? 'The source ties no indicator to it.'
           : beside.length === 0
-            ? `Indicator ${indicator} has no published series.`
+            ? catalog.unreadReports.length
+              ? `No published series could be linked to ${indicator}.`
+              : `Indicator ${indicator} has no published series.`
             : `Published for ${indicator}: ${listOf(beside)}.`;
       return `The source lists ${listOf(names)} with no figure for any place. ${siblings}`;
     }),

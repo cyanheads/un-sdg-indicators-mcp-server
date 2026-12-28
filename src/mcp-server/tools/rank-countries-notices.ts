@@ -11,12 +11,10 @@
 
 import { findArea, membersOf } from '@/services/sdg/areas.js';
 import { listOf } from '@/services/sdg/english.js';
-import { categoryLabel, natureOf } from '@/services/sdg/figures.js';
+import { natureOf } from '@/services/sdg/figures.js';
 import {
   type Area,
   type Coverage,
-  DIMENSION_IDS,
-  DIMENSION_NAMES,
   type Labels,
   type SeriesInfo,
   TOTAL,
@@ -52,18 +50,11 @@ export function unpublishedNotice({ code, sourceNote }: SeriesInfo, hasSiblings:
   ].join(' ');
 }
 
-/** The same miss without the total, which is no category to offer. */
-export function withoutTotal(miss: UnmatchedCategory, labels: Labels): UnmatchedCategory {
-  const dimension = DIMENSION_IDS.find((id) => DIMENSION_NAMES[id] === miss.name);
-  const total = dimension && categoryLabel(dimension, TOTAL, labels);
-  return { ...miss, available: miss.available.filter((label) => label !== total) };
-}
-
 /** An entry of `where` that fits nothing, with what there is instead. The text of an error. */
 export function unknownCategoryText(code: string, miss: UnmatchedCategory): string {
   const { available, name, value } = miss;
   return available.length === 0
-    ? `${name} "${value}" fits nothing, because ${code} is not split by ${name}.`
+    ? `${name} "${value}" fits nothing, because ${code} is not split by ${name}.${miss.hasTotal ? ' Only "Total" applies.' : ''}`
     : `${name} "${value}" fits no category of ${code}. It has: ${listNearest(miss)}.`;
 }
 
@@ -119,6 +110,9 @@ export function categoryNotice(
   coverage: Coverage,
   { change, where = {} }: Pick<RankRequest, 'change' | 'where'>,
 ): string {
+  if (choice.options.length === 0) {
+    return `No category can be offered for this ranking. To check which figures are published, call sdg_query_data with series: ["${code}"], the same areas, members_of or both (members_of: "World" if neither was sent), breakdown: ["all"], latest_only: true and offset 0. Omit where and year filters. Follow next_offset. If a row has a place label, send that label in where.place to rank by it.`;
+  }
   const pinned = Object.entries(where).filter(([, value]) => value?.trim());
   switch (choice.cause) {
     case 'no_total':

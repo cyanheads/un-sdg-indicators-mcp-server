@@ -45,6 +45,9 @@ import {
   renderUnitFacts,
 } from './render.js';
 
+/** Largest category list the profile can show without a separate query. */
+export const MAX_PROFILE_ROWS = 200;
+
 const breakdownSchema = z.object(breakdownShape);
 const figureSchema = z.object(figureShape);
 const reachSchema = z.object(reachShape);
@@ -125,7 +128,7 @@ export const profileSeriesSchema = z
       .int()
       .optional()
       .describe(
-        'How many entries rows or available_breakdowns has in all. Raise rows_per_series for more, or call sdg_query_data with breakdown. Absent when status is ok.',
+        `How many entries rows or available_breakdowns has in all. For a partial list, raise rows_per_series if this total is at most ${MAX_PROFILE_ROWS}. For larger totals, follow notice to page through sdg_query_data. Absent when status is ok.`,
       ),
     available_breakdowns: z
       .array(
@@ -369,7 +372,12 @@ function renderScope({
       ? `by ${dimensions}`
       : `for combinations of categories${dimensions === '' ? '' : `, with no total by ${dimensions}`}`;
   const listed = rows.length + available_breakdowns.length;
-  const more = listed < rows_total ? ', newest first. Raise rows_per_series for more' : '';
+  const more =
+    rows_total > MAX_PROFILE_ROWS
+      ? ', newest first. See the notice for how to page through sdg_query_data'
+      : listed < rows_total
+        ? ', newest first. Raise rows_per_series for more'
+        : '';
   return [`No overall figure, only figures ${kinds}: ${listed} of ${rows_total} listed${more}.`];
 }
 

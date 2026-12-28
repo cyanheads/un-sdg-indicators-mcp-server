@@ -247,6 +247,7 @@ describe('a category that the caller names', () => {
     expect(read.unmatched).toEqual([
       {
         available: expect.arrayContaining(['Female', 'Male']),
+        hasTotal: true,
         name: 'sex',
         value: 'purple',
       },

@@ -20,7 +20,10 @@ const readOnes = (definitions: readonly Definition[]): readonly ReadDefinition[]
   definitions.filter((definition) => definition.status === 'ok');
 
 /** For a series named by its code that nobody has figures for. */
-export function emptySeriesNotice(series: readonly EmptySeries[]): string | undefined {
+export function emptySeriesNotice(
+  series: readonly EmptySeries[],
+  uncertain: boolean,
+): string | undefined {
   const [first] = series;
   if (!first) return;
   const { indicator, same_indicator: siblings } = first;
@@ -28,7 +31,9 @@ export function emptySeriesNotice(series: readonly EmptySeries[]): string | unde
     indicator === null
       ? 'No indicator is tied to it.'
       : siblings.length === 0
-        ? `Indicator ${indicator} has no published series.`
+        ? uncertain
+          ? `No published series could be linked to ${indicator}.`
+          : `Indicator ${indicator} has no published series.`
         : `Published for indicator ${indicator}: ${listOf(siblings.map(({ code }) => code))}.`;
   return `The source lists ${listOf(series.map(({ code }) => code))} and publishes no observation for any place. ${elsewhere}`;
 }

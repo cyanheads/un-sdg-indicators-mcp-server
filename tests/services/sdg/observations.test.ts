@@ -829,7 +829,7 @@ describe('the one service of the process', () => {
     expect(() => getObservationService()).toThrow('initObservationService');
     const ask = vi.fn(() => Promise.reject(new Error('Nothing is asked for yet.')));
     const service = initObservationService({
-      catalog: { get: ask },
+      catalog: { get: ask, isExpired: vi.fn(() => false) },
       sdmx: {
         getCoverage: ask,
         getObservations: ask,

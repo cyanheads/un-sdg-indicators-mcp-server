@@ -153,9 +153,8 @@ const isNumber = (text: string): boolean => /^\d+$/.test(text);
 const withoutCodeName = (text: string): string => /^m49:? ?(\d+)$/i.exec(text)?.[1] ?? text;
 
 /** The places a name or code stands for: one, several for an ambiguous name, or none. */
-function placesCalled(text: string): readonly Area[] {
+function placesCalled(text: string, folded = foldText(withoutArticle(text))): readonly Area[] {
   const name = withoutCodeName(withoutArticle(text));
-  const folded = foldText(name);
   const area = isNumber(name)
     ? findArea(name)
     : // ASCII letters only: upper-casing turns some others into a pair, `ß` into the code `SS`.
@@ -173,11 +172,18 @@ function placesCalledBoth(text: string): readonly Area[] {
   return placesCalled(text.slice(0, open).trim()).filter((area) => others.includes(area));
 }
 
+/** Reuse the normalised name on a miss. A pasted name may expand considerably in NFKD. */
+function lookup(asked: string) {
+  const folded = foldText(withoutArticle(asked));
+  const called = placesCalled(asked, folded);
+  const places = called.length > 0 ? called : placesCalledBoth(asked);
+  return { folded, places };
+}
+
 /** Names, ISO codes or an M49 code with or without leading zeros. */
 export function resolveArea(input: string): AreaResolution {
   const asked = input.trim();
-  const called = placesCalled(asked);
-  const places = called.length > 0 ? called : placesCalledBoth(asked);
+  const { folded, places } = lookup(asked);
   const [area, ...others] = places;
   if (area && others.length === 0) {
     return { kind: 'resolved', area, ...(asked !== area.name && { from: input }) };
@@ -185,17 +191,14 @@ export function resolveArea(input: string): AreaResolution {
   if (area) return { kind: 'ambiguous', candidates: places };
   // A wrong code is close to no name.
   if (isNumber(asked)) return { kind: 'unknown', candidates: [] };
-  const folded = foldText(withoutArticle(asked));
   const candidates = new Set([...candidatesFor(folded), ...misspeltAs(folded)]);
   return { kind: 'unknown', candidates: [...candidates].slice(0, MAX_CANDIDATES) };
 }
 
 /** The place an input settles on, or else every place it could mean, closest first. For a list, which has room for all. */
 export function areasCalled(input: string): readonly Area[] {
-  const found = resolveArea(input);
-  if (found.kind === 'resolved') return [found.area];
-  if (found.kind === 'ambiguous') return found.candidates;
-  return candidatesFor(foldText(withoutArticle(input.trim())));
+  const { folded, places } = lookup(input.trim());
+  return places.length > 0 ? places : candidatesFor(folded);
 }
 
 /** Blank entries are skipped. */

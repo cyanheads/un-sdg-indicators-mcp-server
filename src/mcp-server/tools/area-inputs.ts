@@ -53,17 +53,17 @@ export interface AreaSelection extends NamedAreas {
   readonly named: readonly Area[];
 }
 
-/** Every country can be named in one call, as World in `members_of` names them all. */
-const MAX_AREAS = 250;
+/** Enough to name every country, region and group in one call. */
+const MAX_AREAS = 500;
 
 /** The `areas` input. `purpose` is a full sentence on what the tool does with the places. */
-export const areaListInput = (purpose: string, max = MAX_AREAS) =>
+export const areaListInput = (purpose: string) =>
   z
     .array(z.string())
-    .max(max)
+    .max(MAX_AREAS)
     .optional()
     .describe(
-      `${purpose} Names, ISO codes or M49 codes such as Kenya, KEN or 404, at most ${max}; sdg_list_reference with topic areas lists them. A name that fits no single place is listed in unresolved_areas.`,
+      `${purpose} Names, ISO codes or M49 codes such as Kenya, KEN or 404, at most ${MAX_AREAS}; sdg_list_reference with topic areas lists them. A name that fits no single place is listed in unresolved_areas.`,
     );
 
 /** `resolved_from` is the input when it differs from the label, ready to spread into the output. */

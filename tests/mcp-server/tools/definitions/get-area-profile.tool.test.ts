@@ -10,6 +10,7 @@ import { getAreaProfileTool } from '@/mcp-server/tools/definitions/get-area-prof
 import type { Reply } from '../../../helpers/fake-host.js';
 import { readLines } from '../../../helpers/fake-sources.js';
 import { listMoreSeries, listRangesAndScores } from '../../../helpers/listed-series.js';
+import { manyCities } from '../../../helpers/named-categories.js';
 import { figureCells, missingFrom, readMarkdown, tablesOf } from '../../../helpers/surfaces.js';
 import {
   answerOf,
@@ -65,6 +66,16 @@ const blanksOf = ({ data }: Profile) => data.without_data.map(({ code }) => code
 
 describe('a measure with an overall figure', () => {
   shareTools(PUBLISHED);
+
+  it.each([20, 300])('selects a code at the end of %i entries just once', async (length) => {
+    const indicators = [...Array<string>(length - 1).fill(' '), 'SP_ACS_BSRVH2O'];
+    expect(codesOf(await profile({ area: 'Kenya', indicators }))).toEqual(['SP_ACS_BSRVH2O']);
+  });
+
+  it('rejects 301 indicator entries before reading', async () => {
+    const indicators = Array<string>(301).fill('1.1.1');
+    expect((await refuse({ area: 'Kenya', indicators })).code).toBe(JsonRpcErrorCode.InvalidParams);
+  });
 
   it('has its latest figure, the baseline, the change, the source and the dates', async () => {
     const answer = await profile({ area: 'Kenya', indicators: ['SP_ACS_BSRVH2O'] });
@@ -358,6 +369,69 @@ describe('a measure that has categories only', () => {
   });
 });
 
+describe('a profile with more categories than one call can show', () => {
+  const indicators = ['SP_TRN_PUBL', 'SH_DYN_MORT'];
+  const area = 'Colombia';
+  shareTools([
+    ...manyCities(201),
+    ...Array.from({ length: 201 }, (_, i) =>
+      writeFigure({
+        area: '170',
+        dims: { CUST_BREAKDOWN: `C${i + 1}`, ...(i ? { SEX: 'F' } : { AGE: 'Y0T4' }) },
+        place: `City ${i}`,
+        series: 'SH_DYN_MORT',
+      }),
+    ),
+    ...manyCities(200).map((line) => line.replace(',170,', ',404,')),
+  ]);
+
+  it('still offers a larger preview when the whole list fits at the cap', async () => {
+    const short = await profile({ area: 'Kenya', indicators: ['SP_TRN_PUBL'] });
+    expect(onlySeries(short).rows_total).toBe(200);
+    expect(short.text).toContain('Raise rows_per_series for more');
+    const full = await profile({
+      area: 'Kenya',
+      indicators: ['SP_TRN_PUBL'],
+      rows_per_series: 200,
+    });
+    expect(full.text).toContain('200 of 200 listed.');
+    expect(full.text).not.toContain('Raise rows_per_series');
+    expect(full.notice).toBe('');
+  });
+
+  it.each([1, 200, 201])(
+    'gives one new query for both lists at rows_per_series %i',
+    async (size) => {
+      const answer = await profile({ area, indicators, rows_per_series: size });
+      expect(seriesOf(answer).map(({ status, rows_total }) => [status, rows_total])).toEqual([
+        ['no_headline_row', 201],
+        ['no_total', 201],
+      ]);
+      expect(answer.text).not.toContain('Raise rows_per_series');
+      expect(answer.notice.match(/sdg_query_data/g)).toHaveLength(1);
+      for (const part of [
+        ...indicators,
+        '170',
+        'breakdown',
+        'latest_only',
+        'offset 0',
+        'next_offset',
+      ]) {
+        expect(answer.notice).toContain(part);
+      }
+      if (size === 201) expect(answer.notice).toContain('200 was applied');
+    },
+  );
+
+  it('names only the lists on the page', async () => {
+    const second = await profile({ area, indicators, limit: 1, offset: 1 });
+    expect(second.notice).toContain('SP_TRN_PUBL');
+    expect(second.notice).not.toContain('SH_DYN_MORT');
+    const end = await profile({ area, indicators, offset: 2 });
+    expect(end.notice).not.toContain('sdg_query_data');
+  });
+});
+
 describe('a measure whose categories never meet in one figure', () => {
   shareTools(PUBLISHED);
 
@@ -479,6 +553,35 @@ describe('a measure without a figure for the place', () => {
 
 describe('a topic', () => {
   shareTools(PUBLISHED);
+
+  it('refuses punctuation and empty folds before lookup', async () => {
+    for (const topic of [
+      '!!!',
+      '—',
+      '?!',
+      '\u0301',
+      'ʼ',
+      ...[500, 1001].map((size) => `${'!'.repeat(size)}water`),
+    ]) {
+      const error = await refuse({ area: 'Kenya', topic });
+      expect(error.reason).toBe('empty_topic');
+      expect(error.text).toContain('word or code');
+      expect(error.recovery).toContain('omit topic');
+    }
+  });
+
+  it('discloses both limits and never quotes an unread suffix on an empty page', async () => {
+    const words = Array.from({ length: 42 }, (_, i) => `zzq${i}`).join(' ');
+    const topic = `${words.padEnd(500)}SECRET_SUFFIX`;
+    const answer = await profile({ area: 'Kenya', topic });
+    for (const surface of [answer.notice, answer.text]) {
+      expect(surface).toContain('500 characters');
+      expect(surface).toContain('40 distinct terms');
+      expect(surface).toContain('zzq41');
+      expect(surface).not.toContain('SECRET');
+    }
+    expect(answer.data.unmatched_words).toHaveLength(40);
+  });
 
   it('that no indicator meets whole says what was left out', async () => {
     const answer = await profile({ area: 'Kenya', topic: 'malaria deaths in children' });

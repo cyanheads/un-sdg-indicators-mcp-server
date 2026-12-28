@@ -286,7 +286,9 @@ describe('a place is known by its label', () => {
     const rows = await readRows('eleven-series.csv', 'SP_TRN_PUBL', '20');
     expect(resolvePins({ place: 'C01' }, categoriesInUse(rows), LABELS)).toEqual({
       pins: new Map(),
-      unmatched: [{ available: ['Andorra la Vella'], name: 'place', value: 'C01' }],
+      unmatched: [
+        { available: ['Andorra la Vella'], hasTotal: false, name: 'place', value: 'C01' },
+      ],
     });
   });
 });

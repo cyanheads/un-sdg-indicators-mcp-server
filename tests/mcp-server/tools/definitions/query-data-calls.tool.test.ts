@@ -268,6 +268,42 @@ describe('one call', () => {
     SE_TOT_CPLR SH_H2O_SAFE EN_WWT_TREAT_SF`.split(/\s+/);
   const BEYOND_20 = ['SH_IHR_CAPS', 'SE_TOT_PRFL', 'SE_TOT_CPLR', 'SH_H2O_SAFE', 'EN_WWT_TREAT_SF'];
 
+  it('takes the full lists of series, places and years before choosing rows', async () => {
+    const answer = await ask({
+      areas: [...Array<string>(499).fill('KEN'), 'Argentina'],
+      series: [...Array<string>(999).fill('SI_POV_NAHC'), 'SH_STA_MORT'],
+      years: [...Array<number>(199).fill(2015), 2022],
+    });
+    expect(answer.data.series.map(({ code }) => code)).toEqual(['SI_POV_NAHC', 'SH_STA_MORT']);
+    expect(new Set(pairsOf(answer))).toEqual(
+      new Set(['SI_POV_NAHC.404', 'SI_POV_NAHC.32', 'SH_STA_MORT.404', 'SH_STA_MORT.32']),
+    );
+    expect(answer.data.lines[0]?.change).toMatchObject({ first_year: 2015, last_year: 2022 });
+  });
+
+  it('accepts the entire deferred list alongside choices and deduplicates before reading', async () => {
+    const areas = ['Kenya'];
+    const menu = await ask({ areas, series: [...MANY, '1.5.1'], limit: 1 });
+    expect(menu.data.options).toHaveLength(10);
+    expect(menu.data.deferred_series).toHaveLength(25);
+    expect(menu.notice).toContain('1000');
+    expect(seriesRead()).toEqual([]);
+    const batch = await ask({
+      areas,
+      series: [
+        ...menu.data.deferred_series,
+        'SI_POV_NAHC',
+        'VC_DSR_MTMP',
+        'NO_SUCH',
+        'ER_MRN_MARIN',
+      ],
+    });
+    expect(batch.data.series).toHaveLength(20);
+    expect(batch.data.unknown_series).toEqual(['NO_SUCH']);
+    expect(batch.data.series_without_data.map(({ code }) => code)).toEqual(['ER_MRN_MARIN']);
+    expect(batch.data.deferred_series).toEqual([...BEYOND_20, 'VC_DSR_MTMP']);
+  });
+
   it('reads 20 series, and names those that it left for the next', async () => {
     const answer = await ask({ areas: ['Kenya'], latest_only: true, series: MANY });
     expect(answer.data.series).toHaveLength(20);
@@ -326,6 +362,9 @@ describe('one call', () => {
     expect(answer.data.deferred_series).toHaveLength(21);
     expect(answer.data.deferred_series.slice(-5)).toEqual(BEYOND_20);
     expect(answer.notice).toMatch(/at most 1000 combinations .* at most 20 series/);
+    const next = await ask({ members_of: 'World', series: answer.data.deferred_series });
+    expect(next.data.series).toHaveLength(4);
+    expect(next.data.deferred_series).toEqual(answer.data.deferred_series.slice(4));
   });
 
   it('asks the source once for a series and place, whatever it is asked for later', async () => {
@@ -407,12 +446,24 @@ describe('a request that fails', () => {
     expect(answer.data.missing.find(({ m49 }) => m49 === '404')).toEqual({
       area: 'Kenya',
       available_breakdowns: [{ breakdown: {}, last_year: 2022 }],
+      available_breakdowns_total: 1,
       m49: '404',
       reason: 'no_such_category',
       series: 'SI_POV_NAHC',
     });
     expect(answer.notice).toContain('age "15+" fits nothing');
+    expect(answer.notice).toContain('Only "Total" applies.');
     expect(answer.notice).toContain('UNdata did not answer for SL_EMP_EARN.');
+  });
+
+  it('offers the total beside known splits while another series is deferred', async () => {
+    hosts.sources.disturb = (label) => (isForEarnings(label) ? DOWN : undefined);
+    const answer = await ask(
+      { ...AFRICA, series: ['SH_DYN_MORT', 'SL_EMP_EARN'], where: { sex: 'all' } },
+      RETRIES,
+    );
+    expect(answer.data.deferred_series).toEqual(['SL_EMP_EARN']);
+    expect(answer.notice).toContain('"Female"; "Male"; "Total"');
   });
 
   it('names the nearest categories while a series is still to be read', async () => {
@@ -604,15 +655,15 @@ describe('a call that names nothing to read', () => {
 
   it.each<[string, Record<string, unknown>]>([
     ['series', { series: [] }],
-    ['series', { series: Array.from({ length: 21 }, () => 'SI_POV_NAHC') }],
-    ['areas', { areas: Array.from({ length: 251 }, () => 'Kenya') }],
+    ['series', { series: Array.from({ length: 1001 }, () => 'SI_POV_NAHC') }],
+    ['areas', { areas: Array.from({ length: 501 }, () => 'Kenya') }],
     // Its own figure, or those of its countries.
     ['region', { region: 'Sub-Saharan Africa' }],
     ['group', { group: 'Sub-Saharan Africa' }],
     ['breakdown', { breakdown: ['gender'] }],
     ['start_year', { start_year: 2015.5 }],
     ['years', { years: [2015.5] }],
-    ['years', { years: Array.from({ length: 51 }, (_, index) => 1970 + index) }],
+    ['years', { years: Array.from({ length: 201 }, (_, index) => 1970 + index) }],
     ['limit', { limit: 0 }],
     ['offset', { offset: -1 }],
   ])('has %s named as the input at fault for %j', async (name, input) => {

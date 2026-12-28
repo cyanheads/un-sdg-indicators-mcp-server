@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { AREA_ALIASES } from '@/data/area-aliases.js';
 import { COUNTRIES } from '@/data/m49.generated.js';
 import {
+  areasCalled,
   findArea,
   groupsOf,
   listAreas,
@@ -35,6 +36,13 @@ const missesOf = (wanted: Iterable<readonly [input: string, m49: string]>): stri
     .map(([input, m49]) => `${input} (${m49}): ${outcomeOf(input)}`);
 
 describe('a place given as a number', () => {
+  it('keeps strict, ambiguous, partial and misspelt names distinct in a filter', () => {
+    expect(codesOf(areasCalled('Kenya (M49 404)'))).toEqual(['404']);
+    expect(codesOf(areasCalled('Кения'))).toEqual(['404']);
+    expect(codesOf(areasCalled('America'))).toEqual(['19', '840']);
+    expect(areasCalled('&')).toHaveLength(38);
+    expect(areasCalled('Keniaa')).toEqual([]);
+  });
   it.each([
     ['404', '404'],
     ['004', '4'],

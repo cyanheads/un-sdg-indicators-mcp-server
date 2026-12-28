@@ -157,6 +157,8 @@ export interface Catalog {
   readonly observations: number;
   /** Every listed series in the source's order, by upper-cased code. */
   readonly series: ReadonlyMap<string, SeriesInfo>;
+  /** Published codes without an indicator whose metadata could not yet be read. */
+  readonly unreadReports: readonly string[];
   /** Version of the structure, which changes with a release. */
   readonly version: string;
   readonly years: { readonly first: number; readonly last: number };

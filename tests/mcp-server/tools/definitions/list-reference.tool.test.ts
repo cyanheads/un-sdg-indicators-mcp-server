@@ -217,6 +217,40 @@ describe('a topic', () => {
 });
 
 describe('a filter', () => {
+  it('keeps place names that only become letters when folded', async () => {
+    const filter = 'Ⓚⓔⓝⓨⓐ';
+    expect(codesOf(await list({ topic: 'areas', filter }))).toEqual(['404']);
+    const groups = await list({ topic: 'area_groups', filter });
+    expect(codesOf(groups)).toContain('2');
+    expect(groups.notice).toContain('Kenya');
+    expect((await list({ topic: 'areas', filter: 'ⓍⓎⓏ' })).data.total).toBe(0);
+  });
+
+  it('rejects empty place filters even when a mark counts as a Unicode letter', async () => {
+    for (const topic of ['areas', 'area_groups'] as const) {
+      for (const filter of ['?!', 'ʼ', '—', '\u0301', '™']) {
+        expect((await refuse({ topic, filter })).reason).toBe('empty_filter');
+      }
+    }
+  });
+
+  it('refuses punctuation and empty folds before looking up a catalogue', async () => {
+    for (const filter of ['!!!', '—', '?!', '\u0301', 'ʼ']) {
+      const error = await refuse({ topic: 'codes', filter });
+      expect(error.reason).toBe('empty_filter');
+      expect(error.text).toContain('word or code');
+      expect(error.recovery).toContain('omit filter');
+    }
+  });
+  it('keeps punctuation that names a code prefix or word', async () => {
+    for (const filter of ['_', '*_*']) {
+      expect(codesOf(await list({ topic: 'breakdowns', filter }))).toContain('_T');
+    }
+    for (const filter of ['&', '(&)']) {
+      expect(codesOf(await list({ topic: 'areas', filter }))).toContain('28');
+      expect(codesOf(await list({ topic: 'area_groups', filter }))).toContain('53');
+    }
+  });
   it.each([
     ['one long word', '\u{FDFA}'.repeat(100_000)],
     ['many words', 'SI_POV_NAHC, '.repeat(50_000)],
@@ -339,10 +373,12 @@ describe('a filter', () => {
   });
 
   it.each(['?', '\u{2014}', '" "'])(
-    'of marks only (%s) matches nothing and says so',
+    'of marks only (%s) is refused before browsing goals',
     async (filter) => {
-      const answer = await list({ filter, topic: 'goals' });
-      expect(answer.data).toEqual({ notice: NO_MATCH, rows: [], topic: 'goals', total: 0 });
+      const error = await refuse({ filter, topic: 'goals' });
+      expect(error.code).toBe(JsonRpcErrorCode.ValidationError);
+      expect(error.reason).toBe('empty_filter');
+      expect(error.text).toContain('omit filter');
     },
   );
 

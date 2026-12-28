@@ -99,17 +99,19 @@ describe('a category as people type it', () => {
       pins: new Map(),
       unmatched: [
         {
-          available: ['Both sexes or no breakdown by sex', 'Female', 'Male'],
+          available: ['Female', 'Male'],
+          hasTotal: true,
           name: 'sex',
           value: 'Unknown',
         },
-        { available: [], name: 'age', value: '15 to 24' },
+        { available: [], hasTotal: false, name: 'age', value: '15 to 24' },
         {
           available: [
             'Primary education (ISCED11_1)',
             'Primary education (ISCED11_10)',
             'Lower secondary education',
           ],
+          hasTotal: false,
           name: 'education',
           value: 'Tertiary',
         },
@@ -232,10 +234,21 @@ function categoriesFor(name: keyof Where, text: string, inUse = allInUse()): rea
 }
 
 describe('another name of a category', () => {
+  it('never supplies an unpublished total or replaces a matching source label', () => {
+    const split = inUseOf('SEX', 'F', 'M');
+    for (const sex of ['both', 'both sexes', 'Total']) {
+      expect(categoriesFor('sex', sex, split)).toEqual([]);
+    }
+    const labels: Labels = new Map([['SEX', new Map([['B', 'Both']])]]);
+    const result = resolvePins({ sex: 'both' }, inUseOf('SEX', '_T', 'B'), labels);
+    expect(result.pins.get('SEX')).toEqual(new Set(['B']));
+    expect(categoriesFor('age', 'both')).toEqual([]);
+  });
+
   it.each<[keyof Where, string, readonly string[]]>([
     ['sex', 'F', ['females', 'Females', 'woman', 'women', 'girl', 'girls']],
     ['sex', 'M', ['males', 'man', 'men', 'boy', 'boys']],
-    ['sex', '_T', ['both sexes', 'Both Sexes']],
+    ['sex', '_T', ['both sexes', 'Both Sexes', 'both', ' BOTH ']],
     ['age', 'Y0T4', ['0-4', '0 to 4', '0\u{2013}4 years', 'aged 0 to 4', 'ages 0-4']],
     ['age', 'Y0T4', ['below 5', 'less than 5 years', 'younger than 5', 'aged under 5']],
     ['age', 'Y0T4', ['under 5 years of age', 'under the age of 5', 'below the age of 5']],
@@ -281,7 +294,7 @@ describe('another name of a category', () => {
   });
 
   it.each<[keyof Where, readonly string[]]>([
-    ['sex', ['both', 'all', 'women and men', 'adult', 'persons']],
+    ['sex', ['all', 'women and men', 'adult', 'persons']],
     ['age', ['15', '5', '0', '4', 'over 15', 'older than 15', '0-3', 'over', 'under', 'plus']],
     ['age', ['old', 'aged', 'years', 'all', 'all years', 'and over', '+', 'of']],
     ['age', ['kids', 'children', 'youth', 'adults', 'working age', 'infants']],

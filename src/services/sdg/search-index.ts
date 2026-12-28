@@ -70,6 +70,8 @@ export type QueryForm =
 
 /** Outcome of a search. No match is a result. */
 export interface SearchResult {
+  /** Only on a bounded search. The retained text is also the scope for spelling suggestions. */
+  readonly cut?: SearchCut;
   readonly form: QueryForm;
   /** Best first; in numeric order for a goal or a target. */
   readonly matches: readonly IndicatorMatch[];
@@ -95,8 +97,48 @@ export interface SearchIndex {
   similarTo(series: string, candidates: ReadonlySet<string>, limit: number): readonly SeriesInfo[];
 }
 
-const MAX_QUERY_LENGTH = 500;
-const MAX_WORDS = 40;
+/** Unicode code points of trimmed input to consider, including exact codes. */
+export const MAX_QUERY_LENGTH = 500;
+/** Distinct stemmed terms of a word search. */
+export const MAX_WORDS = 40;
+
+/** Unicode code points in the search window and its one boundary lookahead. */
+export function searchWindow(text: string): string[] {
+  const chars: string[] = [];
+  for (const char of text) {
+    chars.push(char);
+    if (chars.length > MAX_QUERY_LENGTH) break;
+  }
+  return chars;
+}
+
+/** Omitted terms are known only inside the character limit. */
+export interface SearchCut {
+  readonly omitted: readonly string[];
+  readonly text: string;
+  readonly tooLong: boolean;
+}
+
+/** Look one character ahead to avoid reading a fragment as a word, number or series code. */
+function prefix(query: string): { text: string; tooLong: boolean } {
+  const trimmed = query.trim();
+  if (trimmed.length <= MAX_QUERY_LENGTH) return { text: trimmed, tooLong: false };
+  const chars = searchWindow(trimmed);
+  const next = chars[MAX_QUERY_LENGTH];
+  if (!next) return { text: trimmed, tooLong: false };
+  const token = /[\p{L}\p{M}\p{N}._'’‘ʼ]/u;
+  let end = MAX_QUERY_LENGTH;
+  if (token.test(next)) {
+    while (end > 0 && token.test(chars[end - 1] ?? '')) end--;
+  }
+  return {
+    text: chars
+      .slice(0, end || MAX_QUERY_LENGTH)
+      .join('')
+      .trimEnd(),
+    tooLong: true,
+  };
+}
 
 const WEIGHTS = { series: 4, indicator: 3, target: 1.5, goal: 1 } as const;
 type Field = keyof typeof WEIGHTS;
@@ -186,19 +228,23 @@ const stemOf = (word: string): string =>
 /** One word of a title or a query. */
 interface Word {
   readonly folded: string;
+  readonly start: number;
   readonly stem: string;
   readonly typed: string;
 }
 
-function readWords(text: string): readonly Word[] {
-  return (text.match(/&|[\p{L}\p{M}\p{N}'\u{2018}\u{2019}\u{2BC}]+/gu) ?? []).flatMap((part) => {
-    const typed = part.replace(/^['\u{2018}\u{2019}]+|['\u{2018}\u{2019}]+$/gu, '');
-    // Before folding, which drops the apostrophe and would leave "womens".
-    return foldText(typed.replace(/['\u{2018}\u{2019}\u{2BC}]s$/iu, ''))
-      .split(' ')
-      .filter((folded) => folded !== '')
-      .map((folded) => ({ folded, stem: stemOf(folded), typed }));
-  });
+function readWords(text: string, offset = 0): readonly Word[] {
+  return text
+    .matchAll(/&|[\p{L}\p{M}\p{N}'\u{2018}\u{2019}\u{2BC}]+/gu)
+    .flatMap(({ 0: part, index }) => {
+      const typed = part.replace(/^['\u{2018}\u{2019}]+|['\u{2018}\u{2019}]+$/gu, '');
+      // Before folding, which drops the apostrophe and would leave "womens".
+      return foldText(typed.replace(/['\u{2018}\u{2019}\u{2BC}]s$/iu, ''))
+        .split(' ')
+        .filter((folded) => folded !== '')
+        .map((folded) => ({ folded, stem: stemOf(folded), typed, start: index + offset }));
+    })
+    .toArray();
 }
 
 /** Stems without those of filler words. */
@@ -309,15 +355,16 @@ function readQuery(query: string): readonly QueryWord[] {
     if (!isAboutWage && PLAIN_DOLLAR_A_DAY.test(typed)) continue;
     const amount = isLimit && !isPrice ? 'limit' : 'price';
     // The "below" of "wage below $15 a day" is not the one in the title on the poverty line.
-    words.push(...readWords(text.slice(from, isPrice ? limitStart : start)), {
+    words.push(...readWords(text.slice(from, isPrice ? limitStart : start), from), {
       amount,
+      start,
       folded: typed,
       stem: typed,
       typed,
     });
     from = end;
   }
-  return [...words, ...readWords(text.slice(from))];
+  return [...words, ...readWords(text.slice(from), from)];
 }
 
 /** A word searched for. */
@@ -328,6 +375,7 @@ interface Term {
   readonly phrase: Phrase | undefined;
   /** What it says when it belongs to no phrase. Only a subject is always searched for. */
   readonly role: 'base' | 'measure' | 'subject';
+  readonly start: number;
   readonly stem: string;
   readonly typed: string;
 }
@@ -347,11 +395,18 @@ function readTerms(query: string): readonly Term[] {
   );
   const chosen = subjects.length > 0 ? subjects : candidates.filter((word) => !isNumber(word));
   const terms = new Map<string, Term>();
-  for (const { amount, folded, phrase, stem, typed } of chosen) {
+  for (const { amount, folded, phrase, stem, typed, start } of chosen) {
     if (terms.has(stem)) continue;
-    terms.set(stem, { amount, phrase, role: phrase ? 'subject' : roleOf(folded), stem, typed });
+    terms.set(stem, {
+      amount,
+      phrase,
+      role: phrase ? 'subject' : roleOf(folded),
+      stem,
+      typed,
+      start,
+    });
   }
-  return [...terms.values()].slice(0, MAX_WORDS);
+  return [...terms.values()];
 }
 
 const roleOf = (folded: string): Term['role'] =>
@@ -528,7 +583,13 @@ function buildSearchIndex(catalog: Catalog): SearchIndex {
     );
 
   function searchWords(query: string): SearchResult {
-    const asked = readTerms(query);
+    const all = readTerms(query);
+    const firstOmitted = all[MAX_WORDS];
+    // Re-read the prefix alone: a late wage or synonym can change the meaning of earlier words.
+    const text = firstOmitted
+      ? query.replace(/\s+/gu, ' ').slice(0, firstOmitted.start).trimEnd()
+      : query;
+    const asked = firstOmitted ? readTerms(text).slice(0, MAX_WORDS) : all;
     const subject = asked.filter(({ role }) => role === 'subject');
     const terms = asked.filter(
       (term) => term.role === 'subject' || subject.length === 0 || shareTitle([...subject, term]),
@@ -539,7 +600,7 @@ function buildSearchIndex(catalog: Catalog): SearchIndex {
     const hasEvery = ({ stems }: Title): boolean =>
       terms.length > 0 && terms.every(({ stem }) => stems.has(stem));
 
-    const queryStems = new Set(readWords(query).map(({ stem }) => stem));
+    const queryStems = new Set(readWords(text).map(({ stem }) => stem));
     const isHeldWhole = (place: Place): boolean =>
       isOwn(place) && place.title.stems.size > 0 && place.title.stems.isSubsetOf(queryStems);
     const limit = terms.find(({ amount }) => amount === 'limit');
@@ -556,6 +617,9 @@ function buildSearchIndex(catalog: Catalog): SearchIndex {
       // The sort is stable, so ties stay in the numeric order of the framework.
       .sort((a, b) => a.tier - b.tier || (a.tier === TIERS.namedByGoal ? 0 : b.score - a.score));
     return {
+      ...(firstOmitted && {
+        cut: { text, omitted: all.slice(MAX_WORDS).map((term) => term.typed), tooLong: false },
+      }),
       form: { kind: 'words' },
       matches: ranked.map(({ match }) => match),
       unmatchedWords: reported.filter((term) => !findable.has(term)).map(({ typed }) => typed),
@@ -591,7 +655,13 @@ function buildSearchIndex(catalog: Catalog): SearchIndex {
   }
 
   function search(query: string): SearchResult {
-    const asked = query.trim().slice(0, MAX_QUERY_LENGTH);
+    const { text, tooLong } = prefix(query);
+    const result = searchPrefix(text);
+    if (!tooLong) return result;
+    return { ...result, cut: { text, omitted: [], ...result.cut, tooLong } };
+  }
+
+  function searchPrefix(asked: string): SearchResult {
     const subjects = subjectsOf(asked);
     const [subject] = subjects;
     if (subject === undefined || subjects.length > 1) {
@@ -685,15 +755,17 @@ function buildSearchIndex(catalog: Catalog): SearchIndex {
         ...[...INDICATORS, ...TARGETS, ...published].map(({ title }) => title ?? ''),
         ...SYNONYMS.map(({ phrase }) => phrase),
       ]
-        .flatMap(readWords)
+        .flatMap((text) => readWords(text))
         .map(({ folded }) => folded)
         .filter((folded) => /^\p{L}{4,}$/u.test(folded) && !FILLER_WORDS.has(folded)),
     ),
   ];
 
   function respell(query: string): string | undefined {
-    const asked = query.trim().slice(0, MAX_QUERY_LENGTH);
-    const unmatched = new Set(searchWords(asked).unmatchedWords);
+    const { text } = prefix(query);
+    const result = searchWords(text);
+    const asked = result.cut?.text ?? text;
+    const unmatched = new Set(result.unmatchedWords);
     let isChanged = false;
     const words = readTerms(asked).map(({ amount, typed }) => {
       if (amount) return typed;
@@ -709,7 +781,7 @@ function buildSearchIndex(catalog: Catalog): SearchIndex {
   }
 
   function nearest(input: string, limit: number) {
-    const asked = input.trim().slice(0, MAX_QUERY_LENGTH);
+    const { text: asked } = prefix(input);
     const subjects = subjectsOf(asked);
     const subject = subjects.length === 1 ? (subjects[0] ?? '') : '';
     if (subject.includes('_')) {

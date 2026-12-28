@@ -13,7 +13,7 @@ import { areasCalled, groupsOf, listAreas, membersOf, resolveArea } from '@/serv
 import { getCatalogService } from '@/services/sdg/catalog.js';
 import { inFigures, listOf } from '@/services/sdg/english.js';
 import { NATURE_TEXTS } from '@/services/sdg/figures.js';
-import { foldText, withoutEdgeMarks } from '@/services/sdg/fold.js';
+import { foldText, hasSearchText, withoutEdgeMarks } from '@/services/sdg/fold.js';
 import { breakdownShape } from '@/services/sdg/shapes.js';
 import {
   AREA_KINDS,
@@ -28,6 +28,7 @@ import {
   TOTAL,
 } from '@/services/sdg/types.js';
 import { describeMiss } from '../area-inputs.js';
+import { expiredNotice } from '../catalog-notices.js';
 import { membershipOf, membershipSourcesText } from '../group-membership.js';
 import { type CountSpec, countInput, serveCount } from '../limit-clamp.js';
 import { buildCitation, joinNotices } from '../render.js';
@@ -90,7 +91,7 @@ export const listReferenceTool = tool('sdg_list_reference', {
       .string()
       .optional()
       .describe(
-        'Words that must all appear in an entry: "water", "goal 6", "age 15 to 24". Case and accents are ignored, and the start of a word is enough. With areas or area_groups, any name or ISO code of a place works; with area_groups, a country lists the regions and groups it belongs to. Left out: every entry of the topic.',
+        'Supply a word or code. All words must appear in an entry: "water", "goal 6", "age 15 to 24". Case and accents are ignored, and the start of a word is enough. With areas or area_groups, any name or ISO code of a place works; with area_groups, a country lists the regions and groups it belongs to. Left out: every entry of the topic.',
       ),
     group: z
       .string()
@@ -117,6 +118,12 @@ export const listReferenceTool = tool('sdg_list_reference', {
       .describe('The limit served. Present only when the one sent was lowered.'),
   },
   errors: [
+    {
+      reason: 'empty_filter',
+      code: JsonRpcErrorCode.ValidationError,
+      when: 'filter contains no word or code',
+      recovery: 'Supply a word or code, or omit filter to browse the topic.',
+    },
     {
       reason: 'unknown_group',
       code: JsonRpcErrorCode.NotFound,
@@ -155,6 +162,16 @@ export const listReferenceTool = tool('sdg_list_reference', {
     const { offset, topic } = input;
     const wantedGroup = input.group?.trim() ? input.group : undefined;
     const filter = input.filter?.trim() ?? '';
+    if (filter && !hasSearchText(filter)) {
+      const codePrefix =
+        (topic === 'codes' || topic === 'breakdowns') &&
+        filter.split(/\s+/).some((word) => withoutEdgeMarks(word) === '_');
+      // Place lookup folds symbols. Keep alphabetic ones even on a miss, and others like & on a hit.
+      const place =
+        (topic === 'areas' || topic === 'area_groups') &&
+        (/[\p{Alphabetic}&&\p{S}]/v.test(filter) || areasCalled(filter).length > 0);
+      if (!codePrefix && !place) throw ctx.fail('empty_filter');
+    }
     const limit = serveCount(input.limit, LIMIT);
 
     let group: Group | undefined;
@@ -180,13 +197,20 @@ export const listReferenceTool = tool('sdg_list_reference', {
     }
 
     const needsCatalog = topic === 'breakdowns' || topic === 'codes' || topic === 'about';
-    const all = needsCatalog
-      ? catalogRows(topic, await getCatalogService().get(createCallBudget(ctx, ctx.signal)))
-      : bundledRows(topic, group);
+    let expired: string | undefined;
+    let all: readonly ReferenceRow[];
+    if (needsCatalog) {
+      const catalog = await getCatalogService().get(createCallBudget(ctx, ctx.signal));
+      expired = expiredNotice(catalog);
+      all = catalogRows(topic, catalog);
+    } else {
+      all = bundledRows(topic, group);
+    }
     const { groups, notices, rows: found } = findRows(all, { filter, group, topic });
     const rows = found.slice(offset, offset + limit.value);
 
     const notice = joinNotices([
+      expired && escapeMarkdownInline(expired),
       group && group.area.name !== wantedGroup
         ? `These are the countries of ${nameOf(group.area)}.`
         : undefined,
@@ -380,7 +404,7 @@ function aboutRows(catalog: Catalog): ReferenceRow[] {
     },
     {
       code: 'release',
-      label: `Only the current release. Its structure is version ${version}, read from UNdata on ${new Date(loadedAt).toISOString().slice(0, 16).replace('T', ' at ')} UTC.`,
+      label: `${getCatalogService().isExpired(catalog) ? 'Cached release.' : 'Only the current release.'} Its structure is version ${version}, read from UNdata on ${new Date(loadedAt).toISOString().slice(0, 16).replaceAll('T', ' at ')} UTC.`,
     },
     {
       code: 'update_dates',

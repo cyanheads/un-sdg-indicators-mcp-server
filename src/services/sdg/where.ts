@@ -29,8 +29,9 @@ import {
 
 /** An entry of `where` that names nothing in use. */
 export interface UnmatchedCategory {
-  /** Labels in use in that dimension, for the message. */
+  /** Labels of the parts, separate from the total so an unsplit dimension stays identifiable. */
   readonly available: readonly string[];
+  readonly hasTotal: boolean;
   readonly name: BreakdownName;
   readonly value: string;
 }
@@ -65,7 +66,12 @@ export function resolvePins(
     if (matches.length > 0) {
       pins.set(dimension, new Set(matches.map(({ key }) => key)));
     } else {
-      unmatched.push({ available: categories.map(({ label }) => label), name, value });
+      unmatched.push({
+        available: categories.flatMap(({ key, label }) => (key === TOTAL ? [] : [label])),
+        hasTotal: inUse.get(dimension)?.has(TOTAL) === true,
+        name,
+        value,
+      });
     }
   }
   return { pins, unmatched };
@@ -91,7 +97,9 @@ function matchesOf(
 
   const asWritten = called((category) => namesAtSource(name, category));
   if (asWritten.length > 0) return asWritten;
-  if (foldText(value) === TOTAL_NAMES[name]) return categories.filter(({ key }) => key === TOTAL);
+  if (TOTAL_NAMES[name]?.includes(foldText(value))) {
+    return categories.filter(({ key }) => key === TOTAL);
+  }
   const others = called((category) => otherNames(name, category));
   return name === 'place' ? inOwnRegion(wanted, others, categories) : others;
 }
@@ -115,7 +123,10 @@ function namesIn(label: string): readonly string[] {
 }
 
 /** What the total is called, folded. Matched whole: "all" alone could also ask for every age group. */
-const TOTAL_NAMES: Partial<Record<BreakdownName, string>> = { age: 'all ages', sex: 'both sexes' };
+const TOTAL_NAMES: Partial<Record<BreakdownName, readonly string[]>> = {
+  age: ['all ages'],
+  sex: ['both sexes', 'both'],
+};
 
 /**
  * What else a category is called, from its label or its code. None for an occupation, an activity or a

@@ -7,6 +7,7 @@
 
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SOURCE_AREAS } from '@/data/m49.generated.js';
 import { describeIndicatorTool } from '@/mcp-server/tools/definitions/describe-indicator.tool.js';
 import type { Reply } from '../../../helpers/fake-host.js';
 import { type FakeSources, readLines } from '../../../helpers/fake-sources.js';
@@ -1083,14 +1084,39 @@ describe('the places asked for', () => {
     expect(onlySeries(answer).areas?.map(({ area }) => area.m49)).toEqual(['384']);
   });
 
-  it('are at most 50', async () => {
+  it('takes up to 500 entries and checks the first 50 distinct places', async () => {
     const codes = (count: number) => Array.from({ length: count }, (_, index) => String(index + 1));
-    const refusal = await refuse({ areas: codes(51), id: '6.1.1' });
+    const refusal = await refuse({ areas: codes(501), id: '6.1.1' });
     expect(refusal.code).toBe(JsonRpcErrorCode.InvalidParams);
     expect(refusal.message).toContain('areas');
-    expect(refusal.message).toContain('50');
+    expect(refusal.message).toContain('500');
     const { data } = await describeId({ areas: codes(50), id: 'SH_H2O_SAFE' });
     expect((data.series[0]?.areas?.length ?? 0) + data.unresolved_areas.length).toBe(50);
+    expect(data).not.toHaveProperty('deferred_areas');
+  });
+
+  it('keeps the series page fixed while the caller requests deferred places', async () => {
+    const first = SOURCE_AREAS.map(({ m49 }) => m49)
+      .filter((id) => !['404', '520'].includes(id))
+      .slice(0, 50);
+    const areas = [...Array<string>(447).fill(' '), 'Atlantis', ...first, 'KEN', '520'];
+    const page = { id: '3.2.1', limit: 1 };
+    const answer = await describeId({ ...page, areas });
+    expect(answer.data.next_offset).toBe(1);
+    expect(onlySeries(answer).areas?.map(({ area }) => area.m49)).toEqual(first);
+    expect(answer.data.unresolved_areas.map(({ input }) => input)).toEqual(['Atlantis']);
+    expect(answer.data.deferred_areas).toEqual(['404', '520']);
+    expect(noticeOf(answer)).toContain('deferred_areas');
+    expect(readMarkdown(answer.text)).toContain('404, 520');
+    const retry = await describeId({ ...page, areas: answer.data.deferred_areas });
+    expect(onlySeries(retry).areas?.map(({ has_data }) => has_data)).toEqual([true, false]);
+    expect(retry.data).not.toHaveProperty('deferred_areas');
+    const next = await describeId({ ...page, areas, offset: 1 });
+    expect(next.data.deferred_areas).toEqual(['404', '520']);
+    expect(next.data).not.toHaveProperty('next_offset');
+    expect((await describeId({ ...page, areas, offset: 2 })).data).not.toHaveProperty(
+      'deferred_areas',
+    );
   });
 });
 
@@ -1394,6 +1420,21 @@ describe('the two hosts', () => {
     const answer = await describeId({ id: 'SH_DYN_MORT' }, { ms: 50 * SECOND });
     expect(onlyDefinition(answer).status).toBe('unavailable');
     expect(onlySeries(answer)).toMatchObject({ coverage: 'ok', observations: 17 });
+  });
+
+  it('separates timed-out coverage from places beyond the read limit', async () => {
+    hosts.sources.disturb = (label) => (isForPlaces(label) ? 'hang' : undefined);
+    const first = SOURCE_AREAS.map(({ m49 }) => m49)
+      .filter((id) => id !== '404')
+      .slice(0, 50);
+    const answer = await describeId(
+      { areas: [...first, 'KEN'], id: 'SH_DYN_MORT' },
+      { ms: 50 * SECOND },
+    );
+    expect(onlySeries(answer)).not.toHaveProperty('areas');
+    expect(answer.data.deferred_areas).toEqual(['404']);
+    expect(noticeOf(answer)).toContain('time limit');
+    expect(noticeOf(answer)).toContain('deferred_areas');
   });
 
   it.each<[string, Reply, number, object]>([

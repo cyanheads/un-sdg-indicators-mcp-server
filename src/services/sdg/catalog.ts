@@ -26,7 +26,7 @@ import type { Catalog, SeriesInfo } from './types.js';
 /** What the catalogue is built from. */
 export interface CatalogDeps {
   readonly clock?: Clock;
-  /** Reads the titles of published series that the code list leaves out. A failure there leaves the title null. */
+  /** Resolves titles and indicators of published series missing from the code list. */
   readonly metadata: Pick<MetadataClient, 'getReport'>;
   readonly sdmx: SdmxClient;
 }
@@ -34,6 +34,7 @@ export interface CatalogDeps {
 /** Used by every tool except those answered from bundled data, and by the figures. */
 export interface CatalogService {
   get(call: CallBudget): Promise<Catalog>;
+  isExpired(copy: Catalog): boolean;
 }
 
 /** How long a copy is used before the next call refreshes it. */
@@ -53,34 +54,65 @@ const TITLES_LIMIT_MS = 10_000;
 
 const MAX_TITLE_REPORTS = 3;
 
-const CATALOG_KEY = 'catalogue';
-
 export function createCatalogService(deps: CatalogDeps): CatalogService {
   const clock = deps.clock ?? Date.now;
+  const isExpired = (copy: Catalog) => clock() - copy.loadedAt >= CATALOG_TTL_MS;
+  // Share work only. Keeping the copy here gives coverage and missing reports independent deadlines.
   const loads = new SharedLoad<Catalog>({
     clock,
     maxWeight: 1,
-    ttlMs: CATALOG_TTL_MS,
+    ttlMs: 0,
     weigh: () => 1,
   });
-  /** Outlives its entry in `loads`, for the calls that follow a failed refresh. */
   let latest: Catalog | undefined;
   let pausedUntil = 0;
+  let retryReportsAt = 0;
 
   const load = async (own: CallBudget): Promise<Catalog> => {
-    latest = await loadCatalog(deps, clock, own);
+    const fresh = await loadCatalog(deps, clock, own, latest);
+    own.signal.throwIfAborted();
+    latest = fresh;
+    retryReportsAt = clock() + REFRESH_PAUSE_MS;
+    pausedUntil = 0;
     return latest;
   };
 
+  async function repair(copy: Catalog, own: CallBudget): Promise<Catalog> {
+    const series = new Map(copy.series);
+    const unreadReports = await fillUnlisted(copy.unreadReports, deps.metadata, own, series, copy);
+    own.signal.throwIfAborted();
+    // A full refresh may have completed while the metadata host was answering.
+    if (latest && latest !== copy) return latest;
+    retryReportsAt = clock() + REFRESH_PAUSE_MS;
+    latest = { ...copy, series, unreadReports };
+    return latest;
+  }
+
   return {
+    isExpired,
     async get(call) {
-      const waiting = latest ? call.withReserve(REFRESH_RESERVE_MS) : call;
-      if (latest && (clock() < pausedUntil || waiting.remainingMs() === 0)) return latest;
+      call.signal.throwIfAborted();
+      if (!latest) return loads.get('catalogue', call, load);
+      const waiting = call.withReserve(REFRESH_RESERVE_MS);
+      if (waiting.remainingMs() === 0) return latest;
+      if (isExpired(latest) && clock() >= pausedUntil) {
+        try {
+          return await loads.get('catalogue', waiting, load);
+        } catch (error) {
+          call.signal.throwIfAborted();
+          if (!upstreamReasonOf(error)) throw error;
+          pausedUntil = clock() + REFRESH_PAUSE_MS;
+        }
+      }
+      const copy = latest;
+      if (!copy.unreadReports.length || clock() < retryReportsAt || waiting.remainingMs() === 0)
+        return copy;
       try {
-        return await loads.get(CATALOG_KEY, waiting, load);
+        return await loads.get('reports', waiting, (own) => repair(copy, own));
       } catch (error) {
-        if (!latest || !upstreamReasonOf(error)) throw error;
-        pausedUntil = clock() + REFRESH_PAUSE_MS;
+        call.signal.throwIfAborted();
+        if (!upstreamReasonOf(error)) throw error;
+        if (latest === copy) retryReportsAt = clock() + REFRESH_PAUSE_MS;
         return latest;
       }
     },
@@ -91,6 +123,7 @@ async function loadCatalog(
   { metadata, sdmx }: CatalogDeps,
   clock: Clock,
   call: CallBudget,
+  previous: Catalog | undefined,
 ): Promise<Catalog> {
   const version = await sdmx.getStructureVersion(call);
   const [structure, coverage] = await Promise.all([
@@ -105,17 +138,7 @@ async function loadCatalog(
     structure.series.map((listed) => [toKey(listed.code), toSeriesInfo(listed, published)]),
   );
   const unlisted = [...coverage.series].filter((code) => !series.has(toKey(code)));
-  const titlesCall = call.withReserve(Math.max(0, call.remainingMs() - TITLES_LIMIT_MS));
-  const entries = await readReportEntries(unlisted, metadata, titlesCall);
-  for (const code of unlisted) {
-    const entry = entries.get(toKey(code));
-    series.set(toKey(code), {
-      code,
-      indicators: entry?.indicator ? [entry.indicator] : [],
-      state: 'published',
-      title: entry ? splitTitle(entry.title).title : null,
-    });
-  }
+  const unreadReports = await fillUnlisted(unlisted, metadata, call, series, previous);
 
   return {
     areasWithData: coverage.areas,
@@ -124,6 +147,7 @@ async function loadCatalog(
     loadedAt: clock(),
     observations: coverage.observations,
     series,
+    unreadReports,
     version,
     years: coverage.years,
   };
@@ -162,28 +186,52 @@ function splitTitle(published: string): {
   };
 }
 
-/** What the reports say of these series, by upper-cased code. One report often names several of them. */
-async function readReportEntries(
+/** One report can answer for several codes, including one whose own request failed. */
+async function fillUnlisted(
   codes: readonly string[],
   metadata: CatalogDeps['metadata'],
   call: CallBudget,
-): Promise<ReadonlyMap<string, ReportSeries>> {
+  series: Map<string, SeriesInfo>,
+  previous: Catalog | undefined,
+): Promise<string[]> {
+  const budget = call.withReserve(Math.max(0, call.remainingMs() - TITLES_LIMIT_MS));
   const entries = new Map<string, ReportSeries>();
+  const failed: string[] = [];
+  const unread = new Set<string>();
   let requests = 0;
   for (const code of codes) {
-    if (entries.has(toKey(code)) || requests === MAX_TITLE_REPORTS) continue;
+    if (entries.has(toKey(code))) continue;
+    if (requests === MAX_TITLE_REPORTS || budget.remainingMs() === 0) {
+      unread.add(code);
+      continue;
+    }
     requests += 1;
     try {
-      const report = await metadata.getReport(code, call);
+      const report = await metadata.getReport(code, budget);
       for (const entry of report?.series ?? []) {
         if (entry.code) entries.set(toKey(entry.code), entry);
       }
     } catch (error) {
-      // An upstream failure costs only the title, which is then null.
+      call.signal.throwIfAborted();
       if (!upstreamReasonOf(error)) throw error;
+      failed.push(code);
     }
   }
-  return entries;
+  // Start the next pass with the codes that did not get a turn.
+  for (const code of failed) unread.add(code);
+  for (const code of codes) {
+    const key = toKey(code);
+    const entry = entries.get(key);
+    const prior = !entry && unread.has(code) ? previous?.series.get(key) : undefined;
+    if (entry || prior?.indicators.length) unread.delete(code);
+    series.set(key, {
+      code,
+      indicators: entry?.indicator ? [entry.indicator] : (prior?.indicators ?? []),
+      state: 'published',
+      title: entry ? splitTitle(entry.title).title : (prior?.title ?? null),
+    });
+  }
+  return [...unread];
 }
 
 let _service: CatalogService | undefined;

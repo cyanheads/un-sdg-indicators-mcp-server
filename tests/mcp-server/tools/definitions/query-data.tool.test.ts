@@ -187,6 +187,30 @@ describe('a measure over time', () => {
     // The catalogue reaches from 1963 to 2026, and eight of those 64 years have a figure.
     const gaps = only(answer.data.lines).years_without_value;
     expect([gaps.length, gaps[0], gaps.at(-1)]).toEqual([56, 1963, 2026]);
+    expect(answer.notice).toContain('1963 to 2026');
+    expect(answer.notice).toContain('2027 to 9007199254740991');
+  });
+
+  it.each([
+    [{ start_year: 1960, end_year: 2030 }, '1960 to 1962 and 2027 to 2030'],
+    [{ start_year: 1962 }, '1962'],
+    [{ end_year: 2030 }, '2027 to 2030'],
+  ] as const)('names only the excluded intervals once per page for %o', async (span, excluded) => {
+    for (const offset of [0, 1]) {
+      const answer = await ask({ ...POVERTY, ...span, limit: 1, offset });
+      expect(readMarkdown(answer.notice)).toBe(
+        `The catalogue covers 1963 to 2026. years_without_value excludes ${excluded}.`,
+      );
+    }
+  });
+
+  it.each([
+    { start_year: 1963, end_year: 2026 },
+    { start_year: 1960, latest_only: true },
+    { end_year: 1950 },
+    { years: [1960, 2022, 2030] },
+  ])('gives no clipping notice without a clipped gap check for %o', async (input) => {
+    expect((await ask({ ...POVERTY, ...input })).notice).not.toContain('catalogue covers');
   });
 
   it('has neither a change nor a gap for a single year', async () => {
@@ -542,11 +566,29 @@ describe('the categories', () => {
         { breakdown: { occupation: 'Judges', sex: 'Male' }, last_year: 2024 },
         { breakdown: { occupation, sex: 'Male' }, last_year: 2019 },
       ],
+      available_breakdowns_total: 6,
       m49: '404',
       reason: 'no_headline_row',
       series: 'SG_DMK_JDC',
     });
     expect(answer.notice).toContain('send breakdown with all, or where with one of its');
+  });
+
+  it('previews a missing headline and recovers every combination outside the requested years', async () => {
+    const judges = { areas: ['Kenya'], series: ['SG_DMK_JDC'] };
+    const preview = await ask({ ...judges, years: [2024], limit: 1 });
+    expect(only(preview.data.missing)).toMatchObject({
+      available_breakdowns: [
+        { breakdown: { age: 'under 45 years old', occupation: 'Judges' }, last_year: 2019 },
+      ],
+      available_breakdowns_total: 6,
+      reason: 'no_headline_row',
+    });
+    expect(preview.notice).toContain('sdg_query_data');
+    expect(preview.notice).toContain('year filters');
+    expect(preview.data).not.toHaveProperty('next_offset');
+    const all = await ask({ ...judges, breakdown: ['all'], latest_only: true });
+    expect(all.data.total).toBe(6);
   });
 
   it('are found by what that answer says to send', async () => {
@@ -575,6 +617,22 @@ describe('the categories', () => {
     expect(answer.notice).toContain('No value is published up to 2023.');
     expect(valuesOf(await ask(capacity))).toEqual([[2024, 79]]);
   });
+
+  it.each(['both', 'Total', 'Female'])(
+    'does not infer a missing sex split from where.sex %s',
+    async (sex) => {
+      const child = { areas: ['Kenya'], series: ['SH_DYN_MORT'], latest_only: true };
+      const split = await ask({ ...child, breakdown: ['sex'], where: { sex: ' ' } });
+      expect(split.data.total).toBe(3);
+      expect(split.notice).toBe('');
+      const pinned = await ask({ ...child, breakdown: ['sex', 'location'], where: { sex } });
+      expect(only(pinned.data.rows).value).toBe(sex === 'Female' ? 34.6771692 : 38.84781015);
+      expect(pinned.notice).not.toContain('split by sex');
+      expect(pinned.notice).toContain('split by location');
+      const remaining = await ask({ ...child, breakdown: ['all'], where: { sex, age: '0-4' } });
+      expect(remaining.notice).toContain('any dimension left out of where');
+    },
+  );
 
   it('asked for in vain are said to have no figures', async () => {
     const answer = await ask({
@@ -690,6 +748,68 @@ describe('an answer over other sources', () => {
   const kenyan = { area: '404', series: 'SG_XPD_ESSRV' };
   const SPENDING = { areas: ['Kenya'], series: ['SG_XPD_ESSRV'] };
 
+  it.each([{ years: [2009] }, { start_year: 2009, end_year: 2009 }])(
+    'pages placeholder-only splits beside figures for %o',
+    async (years) => {
+      const rural = { ...kenyan, dims: { URBANISATION: 'R' } };
+      hosts.sources.rows = [
+        writeFigure({ ...kenyan, year: 2009 }),
+        writeFigure({ ...rural, year: 2008 }),
+        writeFigure({ ...rural, year: 2009, value: 'NaN', comment: 'Not published' }),
+        writeFigure({ ...rural, year: 2010 }),
+        writeFigure({ ...kenyan, dims: { URBANISATION: 'U' }, year: 2009, value: '' }),
+      ];
+      const input: QueryInput = { ...SPENDING, ...years, breakdown: ['location'], limit: 1 };
+      const first = await ask(input);
+      expect(first.data).toMatchObject({
+        outcome: 'ok',
+        total: 1,
+        missing_total: 2,
+        next_offset: 1,
+      });
+      expect(only(first.data.missing)).toEqual({
+        area: 'Kenya',
+        m49: '404',
+        series: 'SG_XPD_ESSRV',
+        breakdown: { location: 'Rural' },
+        reason: 'no_value_in_years',
+        source_note: 'Not published',
+        years_available: { first_year: 2008, last_year: 2010 },
+      });
+      const next = await ask({ ...input, offset: 1 });
+      expect(next.data.rows).toEqual([]);
+      expect(next.data).not.toHaveProperty('next_offset');
+      expect(only(next.data.missing)).toEqual({
+        area: 'Kenya',
+        m49: '404',
+        series: 'SG_XPD_ESSRV',
+        breakdown: { location: 'Urban' },
+        reason: 'no_data',
+      });
+      expect(next.notice).not.toContain('For a place missing');
+      expect((await ask({ ...input, offset: 2 })).notice).toContain('past the end');
+      expect((await ask({ ...input, breakdown: [] })).data.missing).toEqual([]);
+      const pinned = await ask({ ...input, where: { location: 'Rural' } });
+      expect(only(pinned.data.missing)).not.toHaveProperty('breakdown');
+      const longer = await ask({ ...SPENDING, breakdown: ['all'], years: [2008, 2009, 2010] });
+      expect(longer.data.lines[1]?.years_without_value).toEqual([2009]);
+      expect(longer.data.missing_total).toBe(1);
+    },
+  );
+
+  it('does not invent a gap for an absent cell or a range beside a placeholder', async () => {
+    const rural = { ...kenyan, dims: { URBANISATION: 'R' } };
+    hosts.sources.rows = [
+      writeFigure({ ...kenyan, year: 2009 }),
+      writeFigure({ ...rural, year: 2009, value: 'NaN' }),
+      writeFigure({ ...rural, year: 2009, value: 'NaN', lower: 1, upper: 2 }),
+      writeFigure({ ...kenyan, dims: { URBANISATION: 'U' }, year: 2010 }),
+    ];
+    const answer = await ask({ ...SPENDING, breakdown: ['all'], years: [2009] });
+    expect(answer.data.missing).toEqual([]);
+    expect(answer.data.rows[1]?.value_text).toBe('1 to 2');
+  });
+
   it('counts an overall row that holds no figure as none', async () => {
     hosts.sources.rows = [
       writeFigure({ ...kenyan, comment: 'Not published estimates', value: 'NaN', year: 2022 }),
@@ -699,6 +819,7 @@ describe('an answer over other sources', () => {
     expect(answer.data.outcome).toBe('no_data');
     expect(only(answer.data.missing)).toMatchObject({
       available_breakdowns: [{ breakdown: { sex: 'Female' }, last_year: 2021 }],
+      available_breakdowns_total: 1,
       reason: 'no_headline_row',
     });
   });

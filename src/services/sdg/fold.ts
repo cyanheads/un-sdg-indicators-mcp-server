@@ -8,6 +8,11 @@ const APOSTROPHES = /['`\u{B4}\u{2B9}\u{2BB}\u{2BC}\u{2018}\u{2019}\u{201B}\u{20
 
 const isNoMark = (character: string): boolean => /[\p{L}\p{N}_]/u.test(character);
 
+/** U+02BC and other apostrophe variants count as letters in Unicode but disappear in a name. */
+export function hasSearchText(text: string): boolean {
+  return /[\p{L}\p{N}]/u.test(text.replace(APOSTROPHES, ''));
+}
+
 /**
  * Drops the marks pasted around a number, a code or a name: "(6.1)", "6.1:" and "“6.1”" are all 6.1.
  * It looks from both ends inwards, and at no character twice.

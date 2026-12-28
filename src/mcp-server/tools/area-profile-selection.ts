@@ -14,7 +14,7 @@ import { INDICATORS } from '@/data/framework.generated.js';
 import type { IndicatorRow } from '@/data/types.js';
 import { lookUpSeries, seriesOfIndicator } from '@/services/sdg/catalog.js';
 import { bundledIndicator } from '@/services/sdg/framework.js';
-import { getSearchIndex, type MatchField } from '@/services/sdg/search-index.js';
+import { getSearchIndex, type MatchField, type SearchCut } from '@/services/sdg/search-index.js';
 import type { Catalog, SeriesInfo } from '@/services/sdg/types.js';
 
 /** A published series, under the indicator it is shown with. */
@@ -41,10 +41,13 @@ export interface PartialMatch {
 
 /** What a call asks for. */
 export interface ProfileSelection {
+  readonly cut?: SearchCut;
   /** Indicators that a topic meets in the titles of some series only, whose other series are left out. */
   readonly narrowed?: readonly string[];
   /** Absent when some indicator matches the whole topic, and when none matches any of it. */
   readonly partialMatch?: PartialMatch;
+  /** Indicators in scope even when no series can be linked to them. */
+  readonly selectedIndicators?: readonly string[];
   /** In the order of the answer: by indicator, then as the source lists them. */
   readonly series: readonly PlacedSeries[];
   /** Entries that are neither an indicator number nor a series code, as sent. */
@@ -66,6 +69,7 @@ export function selectByFramework(
 ): ProfileSelection {
   const rows = isWanted ? INDICATORS.filter(isWanted) : INDICATORS;
   return {
+    selectedIndicators: isWanted ? rows.map((row) => row.indicator) : [],
     series: place(
       rows.map((indicator) => ({ indicator, matchedOn: [] })),
       catalog,
@@ -87,10 +91,14 @@ export function selectByFramework(
  */
 export function selectByTopic(catalog: Catalog, topic: string): ProfileSelection {
   const index = getSearchIndex(catalog);
-  const { form, matches, unmatchedWords, words } = index.search(topic);
+  const { form, matches, unmatchedWords, words, cut } = index.search(topic);
   if (form.kind === 'series') {
     const named = selectByName(catalog, [form.value]);
-    return { ...named, series: named.series.map((one) => ({ ...one, matchedOn: ['series'] })) };
+    return {
+      ...named,
+      ...(cut && { cut }),
+      series: named.series.map((one) => ({ ...one, matchedOn: ['series'] })),
+    };
   }
 
   const count = Math.max(0, ...matches.map(({ matchedWords }) => matchedWords.length));
@@ -113,6 +121,8 @@ export function selectByTopic(catalog: Catalog, topic: string): ProfileSelection
       (info) => isPublished(info) && !isWanted(row, info),
     );
   return {
+    ...(cut && { cut }),
+    selectedIndicators: best.map((match) => match.indicator),
     narrowed: [...new Set(series.map(({ indicator }) => indicator))]
       .filter(isCutShort)
       .map(({ indicator }) => indicator),
@@ -142,6 +152,7 @@ export function selectByTopic(catalog: Catalog, topic: string): ProfileSelection
  */
 export function selectByName(catalog: Catalog, entries: readonly string[]): ProfileSelection {
   const unknown = new Set<string>();
+  const selectedIndicators = new Set<string>();
   const unplaced = new Set<SeriesInfo>();
   const unpublished = new Set<SeriesInfo>();
   const wanted = new Map<string, Set<SeriesInfo>>();
@@ -157,6 +168,7 @@ export function selectByName(catalog: Catalog, entries: readonly string[]): Prof
     } else if (found.kind === 'unknown' || found.series.length === 0) {
       unknown.add(entry);
     } else {
+      selectedIndicators.add(found.indicator);
       const published = found.series.filter(isPublished);
       for (const info of published) want(found.indicator, info);
       if (published.length === 0) for (const info of found.series) unpublished.add(info);
@@ -175,6 +187,7 @@ export function selectByName(catalog: Catalog, entries: readonly string[]): Prof
     matchedOn: [],
   }));
   return {
+    selectedIndicators: [...selectedIndicators],
     series: place(hits, catalog, ({ indicator }, info) =>
       Boolean(wanted.get(indicator)?.has(info)),
     ),

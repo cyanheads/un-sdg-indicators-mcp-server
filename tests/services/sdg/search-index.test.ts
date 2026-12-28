@@ -751,11 +751,24 @@ describe('series without data', () => {
 });
 
 describe('how much of a question is read', () => {
+  it('keeps the separate path for several exact numbers', () => {
+    const numbers = INDICATORS.slice(0, 41).map(({ indicator }) => indicator);
+    expect(numbersOf(index.search(numbers.join(' ')))).toEqual(numbers);
+  });
   it('reads 500 characters', () => {
     // 246 times "a " and the seven letters of "malaria" come to 499 characters.
     const filler = 'a '.repeat(246);
     expect(index.search(`${filler}malaria`).words).toEqual(['malaria']);
-    expect(index.search(`${filler}a malaria`).words).toEqual(['malari']);
+    // A cut must not turn a prefix into a different word or number.
+    expect(index.search(`${filler}a malaria`).words).toEqual([]);
+    expect(index.search(`${filler}a  6.1.10`).matches).toEqual([]);
+    expect(index.search('water '.repeat(84)).words).toEqual(['water']);
+    expect(index.search(`${'water '.repeat(82)} malaria onward`).words).toEqual([
+      'water',
+      'malaria',
+    ]);
+    expect(index.search(`${'water '.repeat(82)} malarial`).words).toEqual(['water']);
+    expect(index.search('𝒳'.repeat(501)).words).toEqual(['𝒳'.repeat(500)]);
     expect(index.search(`${filler}a a a a malaria`).words).toEqual([]);
   });
 
@@ -767,6 +780,14 @@ describe('how much of a question is read', () => {
     const { unmatchedWords, words: read } = index.search(words.join(' '));
     expect(read).toEqual(words.slice(0, 40));
     expect(unmatchedWords).toEqual(words.slice(0, 40));
+    expect(index.search(words.join(' ')).cut?.omitted).toEqual(words.slice(40));
+  });
+
+  it('ignores terms after the limit for whole-title matches and corrections', () => {
+    const prefix = `water ${Array.from({ length: 39 }, (_, i) => `zzq${i}`).join(' ')}`;
+    const overflow = `${prefix} stress level of freshwater withdrawal as a proportion of available freshwater resources`;
+    expect(numbersOf(index.search(overflow))).toEqual(numbersOf(index.search(prefix)));
+    expect(index.respell(`${prefix} malaira`)).toBeUndefined();
   });
 
   it.each([
@@ -785,7 +806,8 @@ describe('how much of a question is read', () => {
     };
     // Reads once so that nothing is built during the count.
     work(500);
-    expect(work(100_000)).toBe(work(500));
+    // Both inputs have the same one-character lookahead. At exactly 500 the final word is complete.
+    expect(work(100_000)).toBe(work(501));
   });
 });
 

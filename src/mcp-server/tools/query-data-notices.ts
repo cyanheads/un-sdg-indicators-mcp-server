@@ -10,9 +10,10 @@
 import { listOf } from '@/services/sdg/english.js';
 import { categoryLabel } from '@/services/sdg/figures.js';
 import type { DeferredSeries } from '@/services/sdg/observations.js';
-import type { EmptySeries } from '@/services/sdg/shapes.js';
+import type { EmptySeries, Where } from '@/services/sdg/shapes.js';
 import {
   type BreakdownName,
+  type Catalog,
   DIMENSION_IDS,
   DIMENSION_NAMES,
   type DimensionId,
@@ -20,18 +21,20 @@ import {
   NATIONAL_CURRENCY,
   TOTAL,
 } from '@/services/sdg/types.js';
+import type { UnmatchedCategory } from '@/services/sdg/where.js';
 import type { UpstreamReason } from '@/services/upstream-error.js';
 import { listNearest } from './category-list.js';
 import {
   type AskedSeries,
   MAX_PAIRS,
   MAX_SERIES,
+  MAX_SERIES_INPUTS,
   MAX_SERIES_PER_NUMBER,
   type PairAnswer,
   type SeriesPlan,
-  type UnknownCategory,
   type YearChoice,
 } from './query-data-selection.js';
+import { joinNotices } from './render.js';
 
 const codesOf = (series: readonly AskedSeries[]): string =>
   listOf(series.map(({ info }) => info.code));
@@ -44,7 +47,7 @@ export function choiceNotice({ choices, overPairs, overSeries, read }: SeriesPla
   const others = [...read, ...overPairs, ...overSeries];
   return [
     `Nothing was read, because one number stands for at most ${MAX_SERIES_PER_NUMBER} series here and ${numbers}.`,
-    `Pick from options and send the codes in series, at most ${MAX_SERIES} in one call.`,
+    `Pick from options and send up to ${MAX_SERIES_INPUTS} codes in series. One call reads at most ${MAX_SERIES} series and lists the rest in deferred_series.`,
     ...(others.length > 0 ? [`Send ${codesOf(others)} again with them.`] : []),
   ].join(' ');
 }
@@ -127,22 +130,37 @@ export function nothingFoundNotice(
   return `No value is published ${span}. ${reach}.`;
 }
 
+/** Describe excluded years without walking a caller-supplied span. Only for answers with figures. */
+export function gapCoverageNotice(
+  years: YearChoice,
+  { first, last }: Catalog['years'],
+): string | undefined {
+  if (years.kind === 'exact' || years.latestOnly) return;
+  const interval = (a: number, b: number) => (a === b ? String(a) : `${a} to ${b}`);
+  const excluded = [];
+  if (years.start !== undefined && years.start < first)
+    excluded.push(interval(years.start, first - 1));
+  if (years.end !== undefined && years.end > last) excluded.push(interval(last + 1, years.end));
+  if (excluded.length === 0) return;
+  return `The catalogue covers ${interval(first, last)}. years_without_value excludes ${listOf(excluded)}.`;
+}
+
 /** What to do about the places without a figure. */
-export function gapNotice(answers: readonly PairAnswer[]): string | undefined {
+export function gapNotice(answers: readonly PairAnswer[], shortened: boolean): string | undefined {
   const reasons = new Set(answers.flatMap((one) => (one.kind === 'gap' ? [one.gap.reason] : [])));
-  const sentences = [
-    ...(reasons.has('no_data')
-      ? [
-          'For a place missing with no_data, call sdg_get_area_profile with that place and the topic to see related measures that do have data.',
-        ]
-      : []),
-    ...(reasons.has('no_headline_row')
-      ? [
-          'For a place missing with no_headline_row there are figures for categories only: send breakdown with all, or where with one of its available_breakdowns.',
-        ]
-      : []),
-  ];
-  return sentences.join(' ') || undefined;
+  return joinNotices([
+    answers.some((one) => one.kind === 'figures' && one.gaps.length > 0)
+      ? 'A breakdown in missing means the source gave no value for that line in the years asked for. Other lines have figures.'
+      : undefined,
+    reasons.has('no_data')
+      ? 'For a place missing with no_data, call sdg_get_area_profile with that place and the topic to see related measures that do have data.'
+      : undefined,
+    shortened
+      ? 'For each shortened list of available_breakdowns, call sdg_query_data with that series, its M49 code in areas, breakdown: ["all"], latest_only: true and offset 0. Leave out where and year filters, then follow next_offset. This shows full combinations, which may include other categories.'
+      : reasons.has('no_headline_row')
+        ? 'For a place missing with no_headline_row there are figures for categories only: send breakdown with all, or where with one of its available_breakdowns.'
+        : undefined,
+  ]);
 }
 
 /** For series named by the caller that nobody has figures for. */
@@ -153,10 +171,10 @@ export function emptySeriesNotice(series: readonly EmptySeries[]): string | unde
 }
 
 /** An entry of `where` that fits nothing, with what there is instead. Also the text of the error. */
-export function unknownCategoryText(miss: UnknownCategory): string {
+export function unknownCategoryText(miss: UnmatchedCategory): string {
   const { available, name, value } = miss;
   return available.length === 0
-    ? `${name} "${value}" fits nothing, because none of the figures read for these places is split by ${name}.`
+    ? `${name} "${value}" fits nothing, because none of the figures read for these places is split by ${name}.${miss.hasTotal ? ' Only "Total" applies.' : ''}`
     : `${name} "${value}" fits no category of the figures read for these places. They have: ${listNearest(miss)}.`;
 }
 
@@ -164,24 +182,30 @@ export function unknownCategoryText(miss: UnknownCategory): string {
 export function unsplitNotice(
   answers: readonly PairAnswer[],
   breakdown: readonly (BreakdownName | 'all')[],
+  where: Where | undefined,
 ): string | undefined {
+  // A total requested in where says nothing about whether the source publishes its parts.
+  if (breakdown.length === 0) return;
+  const open = DIMENSION_IDS.filter((id) => !where?.[DIMENSION_NAMES[id]]?.trim());
+  if (open.length === 0) return;
+  const filtered = open.length !== DIMENSION_IDS.length;
+  const scope = filtered ? 'With these filters' : 'For these places and years';
   const bySeries = [...figuresBySeries(answers)];
-  const sentence = (dimensions: readonly DimensionId[], by: string): string[] => {
+  const sentence = (dimensions: readonly DimensionId[], by: string): string | undefined => {
     const unsplit = bySeries.filter(([, group]) =>
       group.every(({ lines }) =>
         lines.every(({ categories }) => dimensions.every((id) => categories.get(id) === TOTAL)),
       ),
     );
-    if (unsplit.length === 0) return [];
-    return [
-      `For these places and years ${listOf(unsplit.map(([code]) => code))} has no figure split by ${by}.`,
-    ];
+    if (unsplit.length === 0) return;
+    return `${scope} ${listOf(unsplit.map(([code]) => code))} has no figure split by ${by}.`;
   };
-  if (breakdown.includes('all')) return sentence(DIMENSION_IDS, 'any category')[0];
-  const sentences = DIMENSION_IDS.filter((id) => breakdown.includes(DIMENSION_NAMES[id])).flatMap(
-    (id) => sentence([id], `${DIMENSION_NAMES[id]} alone`),
-  );
-  return sentences.join(' ') || undefined;
+  if (breakdown.includes('all'))
+    return sentence(open, filtered ? 'any dimension left out of where' : 'any category');
+  const sentences = open
+    .filter((id) => breakdown.includes(DIMENSION_NAMES[id]))
+    .map((id) => sentence([id], `${DIMENSION_NAMES[id]} alone`));
+  return joinNotices(sentences);
 }
 
 /** Series whose figures do not stand for the same category, or the same currency, in every place. */

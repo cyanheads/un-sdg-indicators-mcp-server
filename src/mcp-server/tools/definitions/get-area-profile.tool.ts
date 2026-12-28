@@ -37,11 +37,13 @@ import {
   selectByTopic,
 } from '../area-profile-selection.js';
 import {
+  MAX_PROFILE_ROWS,
   profileSeriesSchema,
   type ReadOptions,
   readSeries,
   renderProfileSeries,
 } from '../area-profile-series.js';
+import { expiredNotice, missingLinksNotice } from '../catalog-notices.js';
 import { type CountSpec, countInput, serveCount } from '../limit-clamp.js';
 import {
   buildCitation,
@@ -50,6 +52,7 @@ import {
   renderPdfLinks,
   renderSeriesName,
 } from '../render.js';
+import { cutNotice, lacksSubject, SEARCH_LIMITS } from '../search-input.js';
 
 const LIMIT: CountSpec = {
   cap: 200,
@@ -60,11 +63,13 @@ const LIMIT: CountSpec = {
 };
 
 const ROWS_PER_SERIES: CountSpec = {
-  cap: 200,
+  cap: MAX_PROFILE_ROWS,
   defaultValue: 6,
   description: 'Categories to show for a series that has no overall figure.',
   name: 'rows_per_series',
 };
+
+const MAX_INDICATORS = 300;
 
 /** Numbers named per entry of `indicators` when none is known. */
 const MAX_NEAREST = 3;
@@ -223,7 +228,7 @@ export const getAreaProfileTool = tool('sdg_get_area_profile', {
       .string()
       .optional()
       .describe(
-        'A subject in plain English words, such as clean water. Send at most one of topic, goal, target and indicators; with none, every goal is covered.',
+        `A subject in plain English words, such as clean water. ${SEARCH_LIMITS} Send at most one of topic, goal, target and indicators; with none, every goal is covered.`,
       ),
     goal: z
       .number()
@@ -240,10 +245,10 @@ export const getAreaProfileTool = tool('sdg_get_area_profile', {
       ),
     indicators: z
       .array(z.string())
-      .max(20)
+      .max(MAX_INDICATORS)
       .optional()
       .describe(
-        'Indicator numbers such as 6.1.1, or series codes such as SH_STA_MORT, at most 20, as sdg_search_indicators returns them. Not with topic, goal or target.',
+        `Indicator numbers such as 6.1.1, or series codes such as SH_STA_MORT, at most ${MAX_INDICATORS}, as sdg_search_indicators returns them. Not with topic, goal or target.`,
       ),
     baseline_year: z
       .number()
@@ -308,6 +313,12 @@ export const getAreaProfileTool = tool('sdg_get_area_profile', {
       .describe('The limit served. Present only when the one sent was lowered.'),
   },
   errors: [
+    {
+      reason: 'empty_topic',
+      code: JsonRpcErrorCode.ValidationError,
+      when: 'topic contains no word or code',
+      recovery: 'Supply a word or code, or omit topic to browse all goals.',
+    },
     {
       reason: 'ambiguous_area',
       code: JsonRpcErrorCode.ValidationError,
@@ -388,6 +399,7 @@ export const getAreaProfileTool = tool('sdg_get_area_profile', {
         `The call has ${sent.join(' and ')}, and each of them chooses the measures by itself.`,
       );
     }
+    if (lacksSubject(topic)) throw ctx.fail('empty_topic');
     const target = findTarget(wantedTarget);
     if (wantedTarget !== '' && !target) {
       const indicator = findIndicator(wantedTarget);
@@ -461,8 +473,21 @@ export const getAreaProfileTool = tool('sdg_get_area_profile', {
         ),
       );
 
+    const oversized = indicators.flatMap(({ series }) =>
+      series.flatMap(({ code, rows_total }) =>
+        rows_total !== undefined && rows_total > MAX_PROFILE_ROWS ? [code] : [],
+      ),
+    );
+    const expired = expiredNotice(catalog);
+    const missing = missingLinksNotice(catalog, selection.selectedIndicators ?? []);
     const notice = joinNotices([
-      isEmpty ? noMatchNotice(topic, index) : undefined,
+      cutNotice(selection.cut),
+      expired && escapeMarkdownInline(expired),
+      missing && escapeMarkdownInline(missing),
+      oversized.length > 0
+        ? `For every breakdown of ${escapeMarkdownInline(oversized.join(', '))}, call sdg_query_data for each series with areas: ["${area.m49}"], breakdown: ["all"] and latest_only: true. Start at offset 0 because the order differs, then follow next_offset.`
+        : undefined,
+      isEmpty && !missing ? noMatchNotice(selection.cut?.text ?? topic, index) : undefined,
       partialMatchNotice(selection),
       namedNotice(selection, catalog),
       blankNotice(

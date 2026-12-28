@@ -31,6 +31,7 @@ import {
   type SeriesInfo,
 } from '@/services/sdg/types.js';
 import { areaListInput, resolveAreaSelection, resolveSingleArea } from '../area-inputs.js';
+import { expiredNotice, missingLinksNotice } from '../catalog-notices.js';
 import { membershipOfFigures } from '../group-membership.js';
 import { type CountSpec, countInput, serveCount } from '../limit-clamp.js';
 import {
@@ -58,7 +59,6 @@ import {
   startsNotice,
   unknownCategoryText,
   unpublishedNotice,
-  withoutTotal,
   yearsNotice,
 } from '../rank-countries-notices.js';
 import {
@@ -255,7 +255,7 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
     outcome: z
       .enum(['ok', 'category_needed', 'choose_series', 'not_comparable', 'no_data'])
       .describe(
-        'ok: countries are ranked. category_needed: the measure is ranked by one category at a time, so pick from options and send where. choose_series: the indicator has several series, so pick from options. not_comparable: the figures, or with baseline_year the differences between them, cannot be put in order. no_data: no country asked for has a figure that can be ranked, and not_ranked or notice says why.',
+        'ok: countries are ranked. category_needed: pick one category per required dimension from options and send where. If options_total is zero, follow notice to look up categories with sdg_query_data. choose_series: the indicator has several series, so pick from options. not_comparable: the figures, or with baseline_year the differences between them, cannot be put in order. no_data: no country asked for has a figure that can be ranked, and not_ranked or notice says why.',
       ),
     series: seriesSchema.optional().describe('The series ranked. Absent for choose_series.'),
     members_of: z
@@ -321,7 +321,7 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
     options: z
       .array(optionSchema)
       .describe(
-        'What to send next. For choose_series, series of the indicator. For category_needed, categories by dimension, those with the most countries first. For no_data on a series without any figure, published series of the same indicator. Paged by the same limit and offset.',
+        'What to send next. For choose_series, series of the indicator. For category_needed, categories by dimension, those with the most countries first when counted. Some labels depend on the country, so options_total can be zero. For no_data on a series without any figure, published series of the same indicator. Paged by the same limit and offset.',
       ),
     options_total: z.number().int().describe('Entries of options, on all pages.'),
     sources: z
@@ -469,6 +469,7 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
       const notice = joinNotices(
         [
           noCountryNotice(places),
+          expiredNotice(catalog),
           ...texts,
           change_in && !change ? CHANGE_IN_IGNORED : undefined,
           pastEnd,
@@ -530,7 +531,10 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
     const citation = buildCitation({ series: [info], sources: [] });
     if (info.state !== 'published') {
       const { same_indicator } = describeEmptySeries(catalog, info);
-      notify(same_indicator.length, [unpublishedNotice(info, same_indicator.length > 0)]);
+      notify(same_indicator.length, [
+        unpublishedNotice(info, same_indicator.length > 0),
+        missingLinksNotice(catalog, info.indicators),
+      ]);
       return {
         ...withoutRanking,
         ...more(same_indicator.length),
@@ -544,7 +548,7 @@ export const rankCountriesTool = tool('sdg_rank_countries', {
 
     const read = await getObservationService().readDecided(info.code, input.where, call);
     if (read.unmatched.length > 0) {
-      const misses = read.unmatched.map((miss) => withoutTotal(miss, labels));
+      const misses = read.unmatched;
       throw ctx.fail(
         'unknown_breakdown',
         misses.map((miss) => unknownCategoryText(info.code, miss)).join(' '),
