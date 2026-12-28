@@ -2,9 +2,9 @@
 
 **Server:** un-sdg-indicators-mcp-server
 **Version:** 0.1.2
-**Framework:** [@cyanheads/mcp-ts-core](https://www.npmjs.com/package/@cyanheads/mcp-ts-core) `^0.13.27`
-**Engines:** Bun ≥1.4.4, Node ≥24.0.0
-**MCP SDK:** `@modelcontextprotocol/server` ^2.5.0
+**Framework:** [@cyanheads/mcp-ts-core](https://www.npmjs.com/package/@cyanheads/mcp-ts-core) `^0.13.29`
+**Engines:** Bun ≥1.5.0, Node ≥24.0.0
+**MCP SDK:** `@modelcontextprotocol/server` ^2.6.0
 **Zod:** ^4.6.7
 
 Country, region and group figures from the UN Global SDG Indicators Database, read through UNdata (SDMX) and UNSD's metadata API. Read-only, no API keys. Full design: `docs/design.md`.
@@ -293,7 +293,7 @@ When you complete a skill's checklist, check the boxes and add a completion time
 | `bun run audit:fix` | `bun audit fix` — upgrade vulnerable packages to the lowest safe version within existing ranges (`--dry-run` previews, `--latest` rewrites ranges). First response when `devcheck` flags a transitive advisory; then `bun update <name>`, then `bun dedupe` |
 | `bun run audit:refresh` | Delete `bun.lock` and reinstall. Last resort after `audit:fix`, `bun update <name>`, and `bun dedupe` — re-resolves every ranged dep (the framework pin included) and rewrites the lockfile as `lockfileVersion: 2` |
 | `bun run lint:mcp` | Run the MCP definition linter standalone (rule catalog: `api-linter` skill) |
-| `bun run lint:packaging` | Packaging surface checks — `package.json` `author`, `server.json`/`manifest.json` env-var parity, `.mcpbignore` coverage, plugin manifests, the published `skills/` tree (run by devcheck) |
+| `bun run lint:packaging` | Packaging surface checks — `package.json` `author`, `server.json`/`manifest.json` env-var parity, `.mcpbignore` coverage, plugin manifests, the published `skills/` tree, one `@opentelemetry/api` version for the framework and the OTel SDK (run by devcheck) |
 | `bun run list-skills` | Print the skill registry |
 | `bun run tree` | Generate directory structure doc |
 | `bun run build:reference-data` | Refresh the bundled framework and M49 tables from the UN Statistics Division (`--check` compares only) |

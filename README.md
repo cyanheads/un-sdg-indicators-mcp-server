@@ -7,7 +7,7 @@
 
 <div align="center">
 
-[![Version](https://img.shields.io/badge/Version-0.1.2-blue.svg?style=flat-square)](./CHANGELOG.md) [![License](https://img.shields.io/badge/License-Apache%202.0-orange.svg?style=flat-square)](./LICENSE) [![Docker](https://img.shields.io/badge/Docker-ghcr.io-2496ED?style=flat-square&logo=docker&logoColor=white)](https://github.com/users/cyanheads/packages/container/package/un-sdg-indicators-mcp-server) [![MCP SDK](https://img.shields.io/badge/MCP%20SDK-^2.5.0-green.svg?style=flat-square)](https://modelcontextprotocol.io/) [![npm](https://img.shields.io/npm/v/@cyanheads/un-sdg-indicators-mcp-server?style=flat-square&logo=npm&logoColor=white)](https://www.npmjs.com/package/@cyanheads/un-sdg-indicators-mcp-server) [![TypeScript](https://img.shields.io/badge/TypeScript-^7.1.2-3178C6.svg?style=flat-square)](https://www.typescriptlang.org/) [![Bun](https://img.shields.io/badge/Bun-v1.4.4-blueviolet.svg?style=flat-square)](https://bun.sh/)
+[![Version](https://img.shields.io/badge/Version-0.1.2-blue.svg?style=flat-square)](./CHANGELOG.md) [![License](https://img.shields.io/badge/License-Apache%202.0-orange.svg?style=flat-square)](./LICENSE) [![Docker](https://img.shields.io/badge/Docker-ghcr.io-2496ED?style=flat-square&logo=docker&logoColor=white)](https://github.com/users/cyanheads/packages/container/package/un-sdg-indicators-mcp-server) [![MCP SDK](https://img.shields.io/badge/MCP%20SDK-^2.6.0-green.svg?style=flat-square)](https://modelcontextprotocol.io/) [![npm](https://img.shields.io/npm/v/@cyanheads/un-sdg-indicators-mcp-server?style=flat-square&logo=npm&logoColor=white)](https://www.npmjs.com/package/@cyanheads/un-sdg-indicators-mcp-server) [![TypeScript](https://img.shields.io/badge/TypeScript-^7.1.2-3178C6.svg?style=flat-square)](https://www.typescriptlang.org/) [![Bun](https://img.shields.io/badge/Bun-v1.5.0-blueviolet.svg?style=flat-square)](https://bun.sh/)
 
 </div>
 
@@ -63,40 +63,45 @@ An indicator has a number (`6.1.1`) and one or more data series, each with a cod
 
 ### `sdg_get_area_profile` <sub>tool</sub>
 
-- `area`, plus at most one of `topic` (plain English words), `goal`, `target`, or `indicators` (up to 20). With none, it covers every goal
+- `area`, plus at most one of `topic` (plain English words), `goal`, `target`, or `indicators` (up to 300). With none, it covers every goal
 - `baseline_year` defaults to 2015 and `limit` to 20 series (up to 200)
-- Each series has a `status`. `ok` gives the latest figure, the baseline figure, and the change between them
+- Each series has a `status`. `ok` gives the latest figure and, when available, the baseline figure and change
 - `no_total` gives one entry per category instead (6 by default, up to 200 with `rows_per_series`), and `no_headline_row` the combinations of categories that have figures
+- For more than 200 categories, start a new `sdg_query_data` call for the series and place with `breakdown: ["all"]` and `latest_only: true`. Follow `next_offset` from the first page
 - `without_data` lists matching series with no figure for the place; `unmatched_words` names the words of the topic that the answer does not cover
 
 ---
 
 ### `sdg_query_data` <sub>tool</sub>
 
-- Up to 20 `series` (codes or indicator numbers) for `areas` (up to 250), the countries in `members_of` (a region or group), or both; `limit` 100 rows (up to 5,000)
-- `years` takes exact years such as `[2000, 2023]` (up to 50), in place of `start_year`, `end_year`, and `latest_only`
-- Narrow with `start_year`, `end_year`, `latest_only`, and `where`. Split with `breakdown`: `sex`, `age`, `location`, `wealth`, `education`, and six more
-- `lines` gives each trend's first and last year, missing years, change, and whatever differs between its two ends (`comparability`). `missing` says why a series has no figure for a place
+- Send up to 1,000 `series` entries (codes or indicator numbers) and up to 500 `areas`, a group in `members_of`, or both kinds of places. `limit` defaults to 100 rows and accepts up to 5,000
+- `years` takes exact years such as `[2000, 2023]` (up to 200), in place of `start_year`, `end_year`, and `latest_only`
+- Narrow the time window with `start_year`, `end_year` or `latest_only`. Choose categories with `where`. For example, `{"sex":"both"}` selects the published total for sex
+- Use `breakdown` to split by `sex`, `age`, `location`, `wealth`, `education` or six other dimensions
+- `lines` gives each trend's first and last year, gaps, change and `comparability`. Gap checks for a span stop at the catalogue boundaries. The notice identifies excluded years. Exact years are checked individually
+- `missing` can refer to a whole place or to one `breakdown` with only unpublished observations in the window. Each list of alternatives shows up to `limit` entries out of `available_breakdowns_total`
 - An indicator with more than 8 published series returns the list to choose from (`outcome: "choose_series"`)
-- One call reads at most 1,000 combinations of series and place; the series left over come back in `deferred_series`
+- One call reads up to 20 distinct published series and 1,000 series-place pairs. Send `deferred_series` as the next `series` list
 - `stage: true` also puts every selected row in a SQL table
 
 ---
 
 ### `sdg_rank_countries` <sub>tool</sub>
 
-- One `series`, for every country, the countries in `members_of`, or named `areas` (up to 250); `order` is `highest` (default) or `lowest`; `limit` 20 countries (up to 250)
+- Rank one `series` worldwide, within `members_of`, or for up to 500 `areas`. `order` is `highest` (default) or `lowest`. `limit` defaults to 20 countries and accepts up to 250
 - `year` ranks a single year; `since_year` takes each country's latest figure from that year on. With neither, that window starts 5 years before the newest figure that can be ranked
 - `baseline_year` orders by change instead: from each country's first figure in or after that year, as an amount or, with `change_in: "percent"`, as a percentage. Each row has both figures and what differs between them (`comparability`)
 - A country in `areas` beside `members_of` is in `named` on every page, with its rank in the group
 - `reference` has the published World and regional figures, and `not_ranked` the countries left out, with the reason
-- `outcome` is `choose_series` for an indicator with several series and `category_needed` for a series with no overall figure, both with `options` to pick from. Figures in national currencies are `not_comparable`, and so are changes between numbers that are codes
+- For `choose_series`, pick a code from `options`. For `category_needed` with no options anywhere (`options_total: 0`), query the same geography with `breakdown: ["all"]` and `latest_only: true` to find the labels to use in `where`
+- Figures in national currencies are `not_comparable`, as are changes between numbers that are codes
 
 ---
 
 ### `sdg_search_indicators` <sub>tool</sub>
 
 - `query` takes plain English words, an indicator, target, or goal number, or a series code; `goal` and `target` filter; `limit` 10 indicators (up to 251)
+- Word searches and profile topics read up to 500 characters and 40 distinct terms. Check `notice` for cuts and `unmatched_words` for terms that found nothing
 - Each indicator lists its series codes with a `state`: `published`, `no_data` (listed by the source, with no figure for any place), or `retired`
 
 ---
@@ -105,7 +110,8 @@ An indicator has a number (`6.1.1`) and one or more data series, each with a cod
 
 - `id` is an indicator number or a series code; `limit` 8 series (up to 24)
 - `sections` picks parts of the official definition: `definition` and `limitations` by default, with `method`, `data_sources`, `release_calendar`, `quality`, and the rest of the report on request
-- Each series has its unit, years, breakdowns, and the number of countries with figures; `areas` (up to 50) adds coverage per place
+- Coverage includes each series’ unit, years, breakdowns and number of countries with figures
+- Send up to 500 `areas` for coverage by place. Each series page checks the first 50 distinct resolved places. Repeat that page with `deferred_areas` as `areas` for the rest
 - `names_series: false` means the definition does not list the series you asked about, so its text may define another measure
 
 ---
@@ -130,7 +136,7 @@ An indicator has a number (`6.1.1`) and one or more data series, each with a cod
 - One read-only DuckDB `SELECT` over the tables of a `canvas_id`; `limit` 100 rows (up to 5,000)
 - Joins, common table expressions, aggregates, window functions, dates, and common text functions run. Lambdas, JSON, and struct functions don't, and neither does anything that reads files or settings
 - Each row has its country's `region` and `sub_region`, so one query averages a measure by region and year
-- A canvas holds at most 20 tables and 1,000,000 rows, and expires after two hours without use (`expires_at`)
+- A canvas holds at most 20 tables and 1,000,000 rows. The default idle timeout is two hours. An unauthenticated HTTP server at capacity can reclaim an idle canvas earlier
 
 ---
 
@@ -147,6 +153,7 @@ SDG-specific:
 
 - Figures come from [UNdata](https://data.un.org), definitions from the UN Statistics Division. Only the current release is available: no past releases, forecasts, or on-track verdicts
 - Coverage differs by series. `sdg_describe_indicator` gives the years and the number of countries for each
+- A notice identifies expired catalogue data or unread reports that could change an empty result. When indicator links are uncertain, query the named series codes directly
 - The headline figure is the published total, or the only category a series has. Where there is neither, every category is returned and the answer says there is no total
 - Regional and group figures are the published ones, never averages of countries
 - At most two requests run at a time per source. Figures are cached in memory for 6 hours, the catalogue and definitions for 24
@@ -225,7 +232,7 @@ When on, the server sends a summary to `https://telemetry.cyanheads.com/v1/repor
 
 ### Local development
 
-Requires [Bun v1.4.4](https://bun.sh/) or higher (or Node.js v24+).
+Requires [Bun v1.5.0](https://bun.sh/) or higher (or Node.js v24+).
 
 - **Clone and install:**
 

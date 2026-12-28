@@ -1,6 +1,6 @@
 # un-sdg-indicators-mcp-server - Directory Structure
 
-Generated on: 2026-12-24 20:14:51
+Generated on: 2026-12-28 13:47:04
 
 ```text
 un-sdg-indicators-mcp-server/
@@ -133,7 +133,6 @@ un-sdg-indicators-mcp-server/
 │   ├── lint-mcp.ts
 │   ├── lint-packaging.ts
 │   ├── list-skills.ts
-│   ├── prune-musl-packages.ts
 │   ├── release-github.ts
 │   └── tree.ts
 ├── skills/
@@ -165,6 +164,7 @@ un-sdg-indicators-mcp-server/
 │   │       ├── area-profile-notices.ts
 │   │       ├── area-profile-selection.ts
 │   │       ├── area-profile-series.ts
+│   │       ├── catalog-notices.ts
 │   │       ├── category-list.ts
 │   │       ├── describe-indicator-notices.ts
 │   │       ├── describe-indicator-reads.ts
@@ -177,6 +177,7 @@ un-sdg-indicators-mcp-server/
 │   │       ├── rank-countries-notices.ts
 │   │       ├── rank-countries-selection.ts
 │   │       ├── render.ts
+│   │       ├── search-input.ts
 │   │       └── staging-gate.ts
 │   ├── services/
 │   │   ├── canvas/
@@ -318,6 +319,7 @@ un-sdg-indicators-mcp-server/
 │   ├── mcp-server/
 │   │   └── tools/
 │   │       ├── definitions/
+│   │       │   ├── catalog-notices.test.ts
 │   │       │   ├── dataframe-describe.tool.test.ts
 │   │       │   ├── dataframe-drop.tool.test.ts
 │   │       │   ├── dataframe-query.tool.test.ts
