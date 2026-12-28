@@ -7,7 +7,7 @@ import { tool, z } from '@cyanheads/mcp-ts-core';
 import { CanvasIdSchema } from '@cyanheads/mcp-ts-core/canvas';
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { createCallBudget } from '@/services/call-budget.js';
-import { getCanvasStore, MAX_RESULT_BYTES, MAX_SQL_CHARS } from '@/services/canvas/canvas-store.js';
+import { getCanvasStore, MAX_SQL_CHARS } from '@/services/canvas/canvas-store.js';
 import { type CountSpec, countInput, serveCount } from '../limit-clamp.js';
 import { joinNotices, renderTable } from '../render.js';
 import { whileStaging } from '../staging-gate.js';
@@ -15,7 +15,8 @@ import { whileStaging } from '../staging-gate.js';
 const LIMIT: CountSpec = {
   cap: 5000,
   defaultValue: 100,
-  description: 'Most rows to return, even when the SQL has a larger LIMIT.',
+  description:
+    'Most rows to return, even when the SQL has a larger LIMIT. The server can set a lower row limit. Page with a stable ORDER BY, LIMIT and OFFSET in the SQL.',
   name: 'limit',
 };
 
@@ -172,16 +173,13 @@ export const dataframeQueryTool = whileStaging(
       const limit = serveCount(requested, LIMIT);
       if (limit.notice) ctx.enrich({ applied_limit: limit.value });
 
-      const { columns, cutBySize, rows, truncated } = await store.query(
+      const { columns, rows, truncated } = await store.query(
         { canvasId: canvas_id, limit: limit.value, sql },
         ctx,
         createCallBudget(ctx, ctx.signal),
       );
       const notice = joinNotices([
-        cutBySize
-          ? `Only the first ${rows.length === 1 ? 'row' : `${rows.length} rows`} came back, because one result holds at most ${MAX_RESULT_BYTES / 1_000_000} MB. Select fewer columns, shorten long text with left(column, 200), or page with ORDER BY, LIMIT and OFFSET in the SQL.`
-          : undefined,
-        truncated && !cutBySize
+        truncated
           ? `The query has more rows than the ${rows.length} returned. Aggregate, add a WHERE clause, or page with ORDER BY, LIMIT and OFFSET in the SQL.${rows.length === limit.value && limit.value < LIMIT.cap ? ` A higher limit returns more, ${LIMIT.cap} at most.` : ''}`
           : undefined,
         rows.length === 0
@@ -193,7 +191,7 @@ export const dataframeQueryTool = whileStaging(
       if (truncated) {
         ctx.enrich.truncated({
           // The operator can set a lower one, `CANVAS_DEFAULT_ROW_LIMIT`.
-          cap: cutBySize ? limit.value : rows.length,
+          cap: rows.length,
           shown: rows.length,
           ...(notice && { guidance: notice }),
         });

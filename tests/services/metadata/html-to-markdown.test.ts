@@ -5,7 +5,7 @@
  * @module tests/services/metadata/html-to-markdown.test
  */
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { htmlToMarkdown, htmlToPlainLines } from '@/services/metadata/html-to-markdown.js';
 import { countWork } from '../../helpers/count-work.js';
@@ -171,9 +171,9 @@ describe('text that markdown would read as syntax', () => {
     );
   });
 
-  it('shows every character of any text: without the backslashes it is the text itself', () => {
+  it('shows every character of any text: without the backslashes it is the text itself', async () => {
     const characters = fc.constantFrom(...'ab1 *_~`[]()|\\#+-=!<>&^:;.,"\'é');
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(characters, { maxLength: 40 }), (typed) => {
         const text = typed.join('').replace(/\s+/g, ' ').trim();
         const html = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');

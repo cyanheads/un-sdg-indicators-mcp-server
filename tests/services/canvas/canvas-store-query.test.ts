@@ -61,7 +61,6 @@ describe('a query', () => {
       ),
     ).resolves.toEqual({
       columns: ['area', 'mean', 'n', 'y'],
-      cutBySize: false,
       // The eight published rates add up to 354, and their years to 16,066.
       rows: [{ area: 'Kenya', mean: 44.25, n: '8', y: '16066' }],
       truncated: false,
@@ -177,7 +176,6 @@ describe('a query', () => {
   it('without a matching row still has its columns', async () => {
     await expect(query(`SELECT area, value FROM POVERTY WHERE area = 'kenya'`)).resolves.toEqual({
       columns: ['area', 'value'],
-      cutBySize: false,
       rows: [],
       truncated: false,
     });
@@ -206,7 +204,7 @@ describe('the limit', () => {
     expect(read.rows).toEqual(
       [1992, 1994, 1997, 2005, 2015, 2020, 2021, 2022].slice(0, count).map((year) => ({ year })),
     );
-    expect(read).toMatchObject({ cutBySize: false, truncated });
+    expect(read.truncated).toBe(truncated);
   });
 
   it('counts the rows left by a LIMIT in the SQL', async () => {
@@ -230,7 +228,7 @@ describe('the limit', () => {
   });
 });
 
-describe('the 20 MB of one result', () => {
+describe('wide query results', () => {
   /** A canvas with one row for each note, dated 2001, 2002 and so on. `NOTES` stands for the table. */
   const queryNotes = async (notes: readonly string[], sql: string, limit?: number) => {
     const { canvasId: id, table } = await stage(
@@ -246,49 +244,42 @@ describe('the 20 MB of one result', () => {
     );
     expect(longest.note?.length).toBeGreaterThan(1_000);
     const wide = await stage(Array.from({ length: 5_000 }, () => longest));
-    const { cutBySize, rows, truncated } = await query(
-      `SELECT * FROM ${wide.table}`,
-      5_000,
-      wide.canvasId,
-    );
-    expect({ cutBySize, truncated }).toEqual({ cutBySize: false, truncated: false });
+    const { rows, truncated } = await query(`SELECT * FROM ${wide.table}`, 5_000, wide.canvasId);
+    expect(truncated).toBe(false);
     expect(rows).toHaveLength(5_000);
   });
 
-  it('cut a larger one between rows, and mark it', async () => {
-    const read = await queryNotes([LONG, LONG, LONG], 'SELECT year, note FROM NOTES ORDER BY year');
-    expect(read.rows.map(({ note, year }) => [year, String(note).length])).toEqual([
-      [2001, 9_999_000],
-      [2002, 9_999_000],
-    ]);
-    expect(read).toMatchObject({ columns: ['year', 'note'], cutBySize: true, truncated: true });
+  it.each([2, 3, 4])('returns up to %i complete rows, even across 20 MB', async (limit) => {
+    const read = await queryNotes(
+      [LONG, LONG, LONG],
+      'SELECT year, note FROM NOTES ORDER BY year',
+      limit,
+    );
+    expect(read.columns).toEqual(['year', 'note']);
+    expect(read.rows.map(({ note, year }) => [year, String(note).length])).toEqual(
+      [
+        [2001, 9_999_000],
+        [2002, 9_999_000],
+        [2003, 9_999_000],
+      ].slice(0, limit),
+    );
+    expect(read.truncated).toBe(limit < 3);
   });
 
-  it('are filled without a mark when nothing is left over', async () => {
-    const read = await queryNotes([LONG, LONG], 'SELECT note FROM NOTES');
-    expect(read.rows).toHaveLength(2);
-    expect(read).toMatchObject({ cutBySize: false, truncated: false });
-  });
-
-  it('do not take the blame for a result that the limit ended', async () => {
-    const read = await queryNotes([LONG, LONG, LONG], 'SELECT note FROM NOTES', 2);
-    expect(read.rows).toHaveLength(2);
-    expect(read).toMatchObject({ cutBySize: false, truncated: true });
-  });
-
-  it('count bytes, not characters', async () => {
-    // Accented letters, of two bytes each.
+  it('keeps multibyte text intact', async () => {
     const accented = 'é'.repeat(5_000_000);
     const read = await queryNotes([accented, accented], 'SELECT note FROM NOTES');
-    expect(read.rows).toHaveLength(1);
-    expect(read.cutBySize).toBe(true);
+    expect(read.rows).toHaveLength(2);
+    expect(read.rows.every((row) => row.note === accented)).toBe(true);
+    expect(read.truncated).toBe(false);
   });
 
-  it('count what is written for each row besides its texts', async () => {
+  it('returns the requested number even with a long column name', async () => {
     const name = 'n'.repeat(4_000);
     const read = await query(`SELECT 1 AS "${name}" FROM range(6000)`, 5_000);
-    expect(read.cutBySize).toBe(true);
-    expect(read.rows.length).toBeGreaterThan(4_900);
+    expect(read.truncated).toBe(true);
+    expect(read.rows).toHaveLength(5_000);
+    expect(read.rows.at(-1)?.[name]).toBe(1);
   });
 
   it('hold what texts built from the longest staged ones take, and those have a bound', async () => {
@@ -301,16 +292,11 @@ describe('the 20 MB of one result', () => {
     expect((await failureOf(count(9))).message).toContain('more than 40000 characters');
   });
 
-  it('refuse a first row that is larger, and say what helps', async () => {
-    const failure = await failureOf(queryNotes(['x'.repeat(20_000_001)], 'SELECT note FROM NOTES'));
-    expect(failure.code).toBe(JsonRpcErrorCode.ValidationError);
-    expect(failure.message).toBe(
-      'The first row alone is larger than the 20000000 bytes one result may have.',
-    );
-    expect(failure.data).toEqual({
-      reason: 'sql_execution_error',
-      recovery: { hint: 'Select fewer columns, or shorten long text with left(column, 200).' },
-    });
+  it('keeps a first row larger than 20 MB', async () => {
+    const note = 'x'.repeat(20_000_001);
+    const read = await queryNotes([note], 'SELECT note FROM NOTES');
+    expect(read.rows[0]?.note === note).toBe(true);
+    expect(read.truncated).toBe(false);
   });
 });
 

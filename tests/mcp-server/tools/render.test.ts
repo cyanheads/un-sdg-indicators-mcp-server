@@ -319,7 +319,7 @@ describe('sources and notes', () => {
         '### Sources',
         '',
         String.raw`1. WHO \[global\] \*estimates\*`,
-        '2. First line\\',
+        '2. First line&#13;\\',
         String.raw`\- second line`,
         String.raw`3. 1\. A text that starts like a list`,
       ].join('\n'),

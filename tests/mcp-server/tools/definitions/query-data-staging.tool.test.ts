@@ -478,7 +478,7 @@ describe('the canvas', () => {
 
   it.each([
     ['the name of a table', 'df_7KQ2M_X4D9P'],
-    ['an id with a space behind it', 'AAAAAAAAAA '],
+    ['an id with an internal space', 'AAAAA AAAAA'],
     ['an id in quotes', '"AAAAAAAAAA"'],
     ['a blank', ' '],
   ])('cannot be %s, and the refusal says what an id looks like', async (_, canvas_id) => {
@@ -486,6 +486,14 @@ describe('the canvas', () => {
     expect(refusal.code).toBe(JsonRpcErrorCode.InvalidParams);
     expect(refusal.message).toContain('canvas_id');
     expect(refusal.message).toMatch(/10 characters .* A table name is not a canvas ID/);
+  });
+
+  it('stages on the same canvas when the id has surrounding spaces', async () => {
+    const { staged } = await stage(POVERTY);
+    const second = await stage({ ...POVERTY, canvas_id: ` ${staged.canvas_id} ` });
+    expect(second.staged.canvas_id).toBe(staged.canvas_id);
+    expect(second.staged.table).not.toBe(staged.table);
+    expect(canvases.server.count()).toBe(1);
   });
 
   it('is a new one when canvas_id is the empty string', async () => {

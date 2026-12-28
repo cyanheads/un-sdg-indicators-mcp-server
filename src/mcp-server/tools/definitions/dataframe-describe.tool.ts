@@ -51,7 +51,9 @@ export const dataframeDescribeTool = whileStaging(
       canvas_id: z.string().describe('The canvas described.'),
       expires_at: z
         .string()
-        .describe('When the canvas expires, as ISO 8601. Using the canvas moves this later.'),
+        .describe(
+          'Scheduled expiry in ISO 8601. Using the canvas can extend it up to its lifetime limit. An unauthenticated HTTP server at capacity can reclaim an idle canvas sooner.',
+        ),
       tables: z.array(tableSchema).describe('Tables on the canvas, the oldest first.'),
       columns: z
         .array(columnSchema)

@@ -121,8 +121,9 @@ export function createUpstream({
   const faultOf = (status: number, error: McpError): McpError => {
     if (status === 429) {
       const doubled = FIRST_PAUSE_MS * 2 ** pacer.cooldown.consecutive;
+      const wait = error.data?.retryAfter;
       const seconds =
-        namedPauseSeconds(error.data?.retryAfter) ?? Math.min(doubled, LONGEST_WAIT_MS) / 1000;
+        typeof wait === 'number' && wait > 0 ? wait : Math.min(doubled, LONGEST_WAIT_MS) / 1000;
       if (seconds * 1000 > LONGEST_WAIT_MS) {
         for (const place of queued) place.abort(paused(seconds));
       }
@@ -270,14 +271,4 @@ export function createUpstream({
       }
     },
   };
-}
-
-/** Seconds a `Retry-After` header asks for, as a count or a date. Undefined when it asks for no wait at all. */
-function namedPauseSeconds(header: unknown): number | undefined {
-  if (typeof header !== 'string') return;
-  const text = header.trim();
-  const seconds = /^\d+$/.test(text)
-    ? Number(text)
-    : Math.ceil((Date.parse(text) - Date.now()) / 1000);
-  return seconds > 0 ? seconds : undefined;
 }

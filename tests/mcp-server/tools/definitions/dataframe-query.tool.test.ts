@@ -266,22 +266,18 @@ describe('sdg_dataframe_query', () => {
     });
   });
 
-  it('cut by its size says that, and does not blame the limit', async () => {
+  it('returns the whole SQL page on both surfaces even for wide rows', async () => {
+    const note = 'x'.repeat(10_000_001);
     const { canvas_id, table } = await stageRows(canvases, [
-      makeStagedRow({ note: 'short', year: 2001 }),
-      makeStagedRow({ note: 'x'.repeat(20_000_000), year: 2002 }),
+      makeStagedRow({ note, year: 2001 }),
+      makeStagedRow({ note, year: 2002 }),
     ]);
-    const answer = await queryCanvas(canvas_id, `SELECT year, note FROM ${table} ORDER BY year`);
-    expect(answer.data).toMatchObject({
-      cap: 100,
-      row_count: 1,
-      rows: [{ note: 'short', year: 2001 }],
-      shown: 1,
-      truncated: true,
-    });
-    expect(answer.notice).toMatch(/^Only the first row came back, .* at most 20 MB\./);
-    expect(answer.notice).toContain('Select fewer columns, shorten long text');
-    expect(answer.notice).not.toMatch(/higher limit|more rows than/);
+    const answer = await queryCanvas(canvas_id, `SELECT year, note FROM ${table} ORDER BY year`, 2);
+    expect(answer.data.row_count).toBe(2);
+    expect(answer.data.rows.map((row) => row.year)).toEqual([2001, 2002]);
+    expect(answer.data.rows.every((row) => row.note === note)).toBe(true);
+    expect(answer.data).not.toHaveProperty('truncated');
+    expect(answer.data).not.toHaveProperty('notice');
   });
 
   describe('a refusal', () => {
@@ -459,7 +455,7 @@ describe('sdg_dataframe_query', () => {
       expect(data.rows).toEqual([{ n: 1 }]);
     });
 
-    it.each(['AAAAAAAAAA', '----------'])(
+    it.each(['AAAAAAAAAA', '----------', 'AAAAAAAAAA '])(
       'of the unknown canvas %s says how to get one',
       async (id) => {
         const refused = await refuseQuery(id, 'SELECT 1');
@@ -474,7 +470,7 @@ describe('sdg_dataframe_query', () => {
       },
     );
 
-    it.each(['', 'df_7KQ2M_X4D9P', 'AAAAAAAAAA '])(
+    it.each(['', 'df_7KQ2M_X4D9P', 'AAAAA AAAAA'])(
       'of "%s" says what an id looks like',
       async (id) => {
         const refused = await refuseQuery(id, 'SELECT 1');

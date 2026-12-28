@@ -181,13 +181,14 @@ describe('429', () => {
   });
 
   it.each(['0', 'Wed, 23 Dec 2026 11:59:00 GMT'])(
-    'does not ask again in the same moment when Retry-After is over already (%j)',
+    'uses the initial backoff when Retry-After is over already (%j)',
     async (header) => {
       host = installHost([asksForPause(header), OK]);
       const outcome = ask();
-      await settle();
+      await pass(4_999);
       expect(host.askedAt).toEqual([0]);
-      await pass(30_000);
+      await pass(1);
+      expect(host.askedAt).toEqual([0, 5_000]);
       expect(outcome.value).toBe('parsed');
     },
   );
